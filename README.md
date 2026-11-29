@@ -358,12 +358,12 @@ Le détail est dans [`frontend/docs/design-system.md`](frontend/docs/design-syst
 
 ### Accessibilité (WCAG 2.2 AA)
 
-- **Contrastes vérifiés automatiquement** : `npm run check:contrast` calcule le contraste de 61 paires de jetons dans chaque thème, soit 122 vérifications. Le seuil est de 4,5:1 pour le texte et de 3:1 pour l'interface ; le script échoue sous ces seuils et il est exécuté par `npm run test:ci`.
-- **axe-core dans Vitest** : la coquille, la carte du Kanban, la connexion (avant et après des erreurs), l'anneau de score et l'état vide doivent passer sans aucune violation WCAG A ou AA. Un test témoin vérifie que axe détecte bien une violation. Les règles `color-contrast` et `target-size` sont désactivées dans jsdom, qui ne calcule ni rendu ni mise en page.
+- **Contrastes vérifiés automatiquement** : `npm run check:contrast` calcule le contraste de 67 paires de jetons dans chaque thème, soit 134 vérifications. Le seuil est de 4,5:1 pour le texte et de 3:1 pour l'interface ; le script échoue sous ces seuils et il est exécuté par `npm run test:ci`.
+- **axe-core dans Vitest** : la coquille, la page Candidatures (sélecteur de vue, filtres et puces, carte avec étiquettes, couloirs, colonne repliée et limite dépassée, vue Liste, panneau latéral), la connexion (avant et après des erreurs), l'anneau de score et l'état vide doivent passer sans aucune violation WCAG A ou AA. Un test témoin vérifie que axe détecte bien une violation. Les règles `color-contrast` et `target-size` sont désactivées dans jsdom, qui ne calcule ni rendu ni mise en page.
 - **Focus** visible sur tous les éléments interactifs (2 px couleur accent). Le focus est piégé puis rendu à l'élément d'origine dans les dialogues, le tiroir mobile et la palette. Après une navigation, le focus va au titre de la page.
 - **Structure** : lien « Aller au contenu », repères `header`, `nav` et `main`, `lang="fr-CA"`, titre de document par route (« Tableau de bord · JobTracker »).
 - **Pas d'information portée par la couleur seule** : un statut a un point et un libellé, un score son nombre. Les cibles font au moins 24 × 24 px.
-- **Alternative au glisser-déposer** (2.5.7) : chaque carte du Kanban a un menu « Déplacer vers… », et chaque déplacement est annoncé.
+- **Alternative au glisser-déposer** (2.5.7) : chaque carte du tableau a un menu « Déplacer vers… », et chaque déplacement est annoncé, comme le nombre de résultats après un filtrage (« 3 candidatures affichées »).
 - **Formulaires** : étiquettes visibles, erreurs reliées par `aria-describedby`, focus sur le premier champ en erreur et annonce du nombre d'erreurs.
 - **États** : squelettes de chargement, états vides avec une action, erreurs avec « Réessayer », notifications annoncées (`aria-live` poli). L'animation est réduite si l'utilisateur le demande.
 
@@ -375,7 +375,9 @@ Le détail est dans [`frontend/docs/design-system.md`](frontend/docs/design-syst
 | `↑` / `↓`, `Entrée`, `Échap` | Palette et champ « Entreprise » : parcourir, choisir, fermer |
 | `←` / `→`, `Début` / `Fin` | Onglets du détail d'une candidature |
 | `Tab` sur le lien « Aller au contenu » | Passer directement au contenu principal |
-| `Entrée` ou `Espace` sur « … » d'une carte | Menu « Déplacer vers… » du Kanban (puis flèches et `Entrée`) |
+| `Entrée` ou `Espace` sur « … » d'une carte | Menu « Déplacer vers… » du tableau (puis flèches et `Entrée`) |
+| `Entrée` sur le titre d'une carte ou d'une ligne | Ouvrir le panneau latéral ; `Échap` le ferme et rend le focus à la carte |
+| `←` / `→` dans « Tableau / Liste » | Changer de vue (groupe de boutons radio) |
 
 La palette de commandes propose les actions (« Nouvelle candidature », « Nouvelle offre seule », thème clair, sombre ou du système), la navigation (« Aller à… ») et une recherche dans les candidatures et les offres par poste ou par entreprise, sans tenir compte des accents ni de la casse.
 
@@ -385,8 +387,8 @@ La palette de commandes propose les actions (« Nouvelle candidature », « Nouv
 |---|---|
 | `/connexion` | Carte centrée, erreurs en ligne annoncées, bouton pour afficher ou masquer le mot de passe |
 | `/tableau-de-bord` | Page d'accueil après la connexion. Indicateurs (candidatures actives, entrevues, relances dues, score moyen, taux de réponse), répartition par statut, dernières candidatures, relances dues et top 5 des compétences à travailler. Un nouvel utilisateur voit deux étapes de démarrage. Les indicateurs sont calculés côté client à partir des GET existants : taux de réponse = (Entrevue + Offre + Acceptée + Refusée) / candidatures hors brouillon |
-| `/candidatures` | Kanban sur toute la largeur. Cartes compactes : avatar, poste, entreprise, score, « Relance due », date relative. Recherche, filtres (score minimal, relance due), défilement aimanté sur mobile. Glisser-déposer optimiste, annulé si l'API refuse (422) avec le message du domaine. Menu clavier « Déplacer vers… » limité aux transitions permises. Confirmation avant un statut final |
-| `/candidatures/:id` | Deux colonnes à partir de 1024 px. À gauche : en-tête (statut, entreprise, dates, changement de statut), puis les onglets Aperçu (relance et notes), Lettre (ton, génération, retouche, copie) et Historique (chronologie). À droite, un panneau collant : anneau de score, « Recalculer », points forts, points à améliorer, compétences de l'offre |
+| `/candidatures` | Fonctionne comme **Azure Boards**. Vue **Tableau** ou **Liste** (`?vue=liste`), mêmes filtres en ligne : mot-clé, entreprises, type d'emploi, mode de travail, score minimal, relance due, repris en puces retirables. Vue et filtres vivent dans l'adresse (rechargement, partage). Tableau : colonnes repliables (Refusée et Abandonnée repliées par défaut), limites par colonne (« 4/3 », « Limite dépassée »), couloirs « À relancer » / « Autres », « Nouvelle candidature » en tête de Brouillon. Cartes : barre de couleur selon le score (≥ 75, 50 à 74, < 50, aucun), numéro court `#A3F2`, champs au choix et jusqu'à 3 compétences manquantes en étiquettes. « Paramètres du tableau » (champs, couloirs, limites) est mémorisé dans `localStorage`. Glisser-déposer optimiste, annulé si l'API refuse (422) ; menu clavier « Déplacer vers… ». Un clic sur une carte ou une ligne ouvre le **panneau latéral** (`?detail=<id>`, 560 px, plein écran sur mobile) avec le détail complet ; le bouton Précédent ou `Échap` le ferme et le tableau suit chaque modification. Liste : tableau dense triable, cartes empilées sur mobile |
+| `/candidatures/:id` | Même composant de détail que le panneau latéral, en pleine page. Deux colonnes à partir de 1024 px. À gauche : en-tête (statut, entreprise, dates, changement de statut), puis les onglets Aperçu (relance et notes), Lettre (ton, génération, retouche, copie) et Historique (chronologie). À droite, un panneau collant : anneau de score, « Recalculer », points forts, points à améliorer, compétences de l'offre |
 | `/offres` | Tableau triable (`aria-sort`) avec recherche ; toute la ligne mène au détail |
 | `/offres/:id` | Description, compétences groupées (obligatoires et souhaitées), « Analyser avec l'IA », « Créer une candidature » ou « Voir la candidature » |
 | `/offres/nouvelle` | Offre seule, sans candidature. Formulaire en sections ; l'entreprise est choisie dans la liste ou saisie (combobox) |
@@ -411,7 +413,7 @@ frontend/src/
     │   ├── palette/    Palette de commandes (combobox ARIA)
     │   ├── notifications/, theme/
     │   └── services/   Un service HTTP par ressource
-    ├── features/   tableau-de-bord, candidatures (kanban, detail, creation), offres, profil, competences, connexion
+    ├── features/   tableau-de-bord, candidatures (kanban, detail, panneau, creation), offres, profil, competences, connexion
     └── shared/     ui/ (composants de présentation), libellés, dates relatives, recherche, transitions de statut
 ```
 
@@ -432,7 +434,7 @@ npm run build            # build de production dans frontend/dist/frontend
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
-- les filtres du Kanban, les indicateurs du tableau de bord et les dates relatives ;
+- les filtres du tableau et leur sérialisation dans l'adresse, les limites par colonne, les couloirs, les étiquettes tirées des manques du score, la lecture protégée des paramètres du tableau, les indicateurs du tableau de bord et les dates relatives ;
 - la palette de commandes au clavier (`aria-activedescendant`, flèches, `Entrée`, `Échap`) ;
 - le calcul du contraste WCAG et l'accessibilité axe-core.
 

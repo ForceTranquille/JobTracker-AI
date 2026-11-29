@@ -112,20 +112,26 @@ export class Coquille {
 
   constructor() {
     this.route.set(this.routeProfonde());
-    let premiere = true;
+    let cheminPrecedent: string | null = null;
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => {
+      .subscribe((e) => {
+        // Seuls les changements de page comptent : une navigation qui ne change que les paramètres
+        // (?q=…, ?vue=liste, ?detail=…) garde le focus là où il est (champ de filtre, panneau latéral).
+        const chemin = e.urlAfterRedirects.split(/[?#]/)[0];
+        if (chemin === cheminPrecedent) {
+          return;
+        }
         this.entete.effacer();
         this.route.set(this.routeProfonde());
         this.tiroirOuvert.set(false);
-        if (!premiere) {
+        if (cheminPrecedent !== null) {
           this.focaliserTitre();
         }
-        premiere = false;
+        cheminPrecedent = chemin;
       });
   }
 

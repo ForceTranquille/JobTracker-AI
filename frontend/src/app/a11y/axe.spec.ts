@@ -7,7 +7,8 @@
  *   - target-size : dépend des dimensions réelles (toutes nulles dans jsdom), vérifiée sur captures.
  */
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -17,6 +18,12 @@ import { Coquille } from '../core/layout/coquille';
 import { Candidature } from '../core/models/api.models';
 import { CarteKanban } from '../features/candidatures/kanban/carte-kanban';
 import { CarteTableau } from '../features/candidatures/kanban/carte-tableau';
+import { BarreFiltres } from '../features/candidatures/kanban/barre-filtres';
+import { PageKanban } from '../features/candidatures/kanban/kanban';
+import { ListeCandidatures } from '../features/candidatures/kanban/liste-candidatures';
+import { parametresParDefaut } from '../features/candidatures/kanban/parametres-tableau';
+import { TableauKanban } from '../features/candidatures/kanban/tableau-kanban';
+import { PanneauCandidature } from '../features/candidatures/panneau/panneau-candidature';
 import { PageConnexion } from '../features/connexion/connexion';
 import { AnneauScore } from '../shared/ui/anneau-score';
 import { EtatVide } from '../shared/ui/etat-vide';
@@ -36,10 +43,11 @@ async function violations(element: Element): Promise<string[]> {
 async function rendre<T>(
   composant: Type<T>,
   entrees: Record<string, unknown> = {},
+  fournisseurs: unknown[] = [],
 ): Promise<ComponentFixture<T>> {
   TestBed.configureTestingModule({
     imports: [composant],
-    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), ...(fournisseurs as never[])],
   });
   const fixture = TestBed.createComponent(composant);
   for (const [nom, valeur] of Object.entries(entrees)) {
@@ -122,5 +130,173 @@ describe('Accessibilité (axe-core, WCAG 2.2 A/AA)', () => {
       message: 'Ajoutez-en une.',
     });
     expect(await violations(vide.nativeElement)).toEqual([]);
+  });
+
+  describe('page Candidatures (tableau à la Azure Boards)', () => {
+    const score = (valeur: number, manques: string[]) => ({
+      valeur,
+      pointsForts: ['C#'],
+      manques,
+      calculeLeUtc: '2026-11-25T12:00:00Z',
+    });
+    const candidature = (id: string, statut: string, extra: Record<string, unknown> = {}) =>
+      ({
+        id,
+        offreEmploiId: 'o1',
+        statut,
+        dateCandidature: null,
+        score: null,
+        notes: null,
+        lettreMotivation: null,
+        dateRelance: null,
+        estTerminee: false,
+        relanceEstDue: false,
+        historique: [
+          { id: 'h1', ancienStatut: null, nouveauStatut: 'Brouillon', commentaire: null, survenuLeUtc: '2026-11-20T12:00:00Z' },
+        ],
+        createdAtUtc: '2026-11-20T12:00:00Z',
+        updatedAtUtc: null,
+        ...extra,
+      }) as unknown as Candidature;
+    const offre = {
+      id: 'o1',
+      titre: 'Développeur full stack .NET',
+      description: 'Texte',
+      url: null,
+      entrepriseId: 'e1',
+      localisation: null,
+      typeEmploi: 'TempsPlein',
+      modeTravail: 'Hybride',
+      salaire: null,
+      datePublication: null,
+      competences: [{ nom: 'C#', importance: 'Obligatoire', anneesMinimum: null }],
+      createdAtUtc: '2026-11-20T12:00:00Z',
+      updatedAtUtc: null,
+    };
+    const entreprise = { id: 'e1', nom: 'Desjardins', ville: null, secteur: null, siteWeb: null, createdAtUtc: '', updatedAtUtc: null };
+    const carteAvecEtiquettes = (id: string, statut: Candidature['statut'], relanceDue = false): CarteTableau => ({
+      statut,
+      titreOffre: `Développeur ${id}`,
+      nomEntreprise: 'Desjardins',
+      activiteLe: '2026-11-25T12:00:00Z',
+      entrepriseId: 'e1',
+      typeEmploi: 'TempsPlein',
+      modeTravail: 'Hybride',
+      candidature: candidature(`a3f2${id}-0000`, statut, {
+        relanceEstDue: relanceDue,
+        dateRelance: relanceDue ? '2026-11-27' : null,
+        score: score(64, ['Kafka (obligatoire)', 'Azure DevOps : peu d’expérience', 'Docker', 'AWS', 'Java']),
+      }),
+    });
+
+    it('page : sélecteur de vue en groupe radio, filtres étiquetés, colonnes repliées atteignables', async () => {
+      const fixture = await rendre(PageKanban);
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne('/api/candidatures').flush([
+        candidature('a3f20000-1', 'Postulee', { score: score(82, ['Kafka']) }),
+        candidature('b1000000-2', 'Refusee', { estTerminee: true }),
+      ]);
+      http.expectOne('/api/offres-emploi').flush([offre]);
+      http.expectOne('/api/entreprises').flush([entreprise]);
+      await fixture.whenStable();
+      const racine: HTMLElement = fixture.nativeElement;
+
+      const radios = racine.querySelectorAll<HTMLInputElement>('input[type="radio"][name="vue-candidatures"]');
+      expect(radios).toHaveLength(2);
+      expect(racine.querySelector('fieldset.segments legend')?.textContent).toContain('Affichage');
+      expect(racine.querySelector('[role="search"]')).not.toBeNull();
+      const deplier = racine.querySelector('button.bouton-deplier');
+      expect(deplier?.getAttribute('aria-expanded')).toBe('false');
+      expect(deplier?.getAttribute('aria-label')).toContain('Déplier la colonne Refusée');
+      expect(racine.querySelector('button.ajout')?.textContent).toContain('Nouvelle candidature');
+      expect(await violations(racine)).toEqual([]);
+    });
+
+    it('barre de filtres avec puces actives retirables', async () => {
+      const fixture = await rendre(BarreFiltres, {
+        filtres: {
+          recherche: 'angular',
+          scoreMinimum: 75,
+          relanceDue: true,
+          entreprises: ['e1'],
+          typesEmploi: ['Contrat'],
+          modesTravail: [],
+        },
+        entreprises: [{ valeur: 'e1', libelle: 'Desjardins' }],
+        resume: '1 candidature sur 4',
+      });
+      const racine: HTMLElement = fixture.nativeElement;
+      const puces = [...racine.querySelectorAll('ul[aria-label="Filtres actifs"] button')];
+      expect(puces.map((b) => b.getAttribute('aria-label'))).toContain('Retirer le filtre Entreprise : Desjardins');
+      expect(racine.querySelector('button[aria-pressed="true"]')?.textContent).toContain('Relance due');
+      expect(racine.querySelector('app-filtre-multiple button')?.getAttribute('aria-expanded')).toBe('false');
+      expect(await violations(racine)).toEqual([]);
+    });
+
+    it('carte avec étiquettes, numéro court et relance due', async () => {
+      const fixture = await rendre(CarteKanban, { carte: carteAvecEtiquettes('1', 'Postulee', true) });
+      const racine: HTMLElement = fixture.nativeElement;
+      expect(racine.querySelector('.numero')?.textContent).toBe('#A3F2');
+      const etiquettes = [...racine.querySelectorAll('ul[aria-label="Compétences manquantes"] li')].map((l) =>
+        l.textContent?.trim(),
+      );
+      expect(etiquettes.slice(0, 3)).toEqual(['Kafka', 'Azure DevOps', 'Docker']);
+      expect(etiquettes[3]).toContain('et 2 autres');
+      expect(racine.textContent).toContain('Score 64 sur 100, moyen');
+      expect(racine.querySelector('.carte')?.classList).toContain('plage-moyen');
+      expect(await violations(racine)).toEqual([]);
+    });
+
+    it('tableau avec couloirs, colonne repliée et limite dépassée (texte, pas seulement couleur)', async () => {
+      const fixture = await rendre(TableauKanban, {
+        cartes: [carteAvecEtiquettes('1', 'Postulee', true), carteAvecEtiquettes('2', 'Postulee'), carteAvecEtiquettes('3', 'Brouillon')],
+        totaux: { Brouillon: 1, Postulee: 2, Entrevue: 0, Offre: 0, Acceptee: 0, Refusee: 0, Abandonnee: 0 },
+        parametres: { ...parametresParDefaut(), couloirs: true, limites: { Postulee: 1 } },
+      });
+      const racine: HTMLElement = fixture.nativeElement;
+      expect(racine.textContent).toContain('2 candidatures, limite de 1 dépassée');
+      expect(racine.querySelector('.alerte-limite')?.textContent).toContain('Limite dépassée');
+      const couloirs = [...racine.querySelectorAll('.couloir__bouton')];
+      expect(couloirs.map((b) => b.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
+      expect(racine.querySelectorAll('button.bouton-deplier')).toHaveLength(2);
+      expect(racine.querySelector('ul[aria-label="Postulée, couloir À relancer"]')).not.toBeNull();
+      expect(await violations(racine)).toEqual([]);
+    });
+
+    it('vue Liste : en-têtes triables (aria-sort), lien dans la cellule du titre', async () => {
+      const fixture = await rendre(ListeCandidatures, {
+        cartes: [carteAvecEtiquettes('1', 'Postulee', true), carteAvecEtiquettes('2', 'Entrevue')],
+      });
+      const racine: HTMLElement = fixture.nativeElement;
+      expect(racine.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Mis à jour');
+      racine.querySelector<HTMLButtonElement>('th.col-score button')!.click();
+      await fixture.whenStable();
+      expect(racine.querySelector('th[aria-sort]')?.textContent).toContain('Score');
+      expect(racine.querySelectorAll('tbody td.col-poste a[href]')).toHaveLength(2);
+      expect(await violations(racine)).toEqual([]);
+    });
+
+    it('panneau latéral : titre, « Ouvrir en pleine page », bouton fermer nommé, détail chargé', async () => {
+      const fermer = vi.fn();
+      const fixture = await rendre(PanneauCandidature, {}, [
+        { provide: DIALOG_DATA, useValue: { id: 'a3f20000-1' } },
+        { provide: DialogRef, useValue: { close: fermer } },
+      ]);
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne('/api/candidatures/a3f20000-1').flush(candidature('a3f20000-1', 'Postulee', { score: score(82, []) }));
+      await fixture.whenStable();
+      http.expectOne('/api/offres-emploi/o1').flush(offre);
+      await fixture.whenStable();
+      http.expectOne('/api/entreprises/e1').flush(entreprise);
+      await fixture.whenStable();
+      const racine: HTMLElement = fixture.nativeElement;
+      expect(racine.querySelector('#titre-panneau-candidature')?.textContent).toContain('Développeur full stack .NET');
+      expect(racine.querySelector('h1')).toBeNull();
+      expect(racine.textContent).toContain('#A3F2');
+      expect(racine.querySelector('a[href="/candidatures/a3f20000-1"]')?.textContent).toContain('Ouvrir en pleine page');
+      racine.querySelector<HTMLButtonElement>('button[aria-label="Fermer le panneau"]')!.click();
+      expect(fermer).toHaveBeenCalled();
+      expect(await violations(racine)).toEqual([]);
+    });
   });
 });

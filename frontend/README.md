@@ -21,7 +21,7 @@ npm start          # http://localhost:4200
 
 - `/connexion` : connexion au compte unique
 - `/tableau-de-bord` : indicateurs, relances dues, dernières candidatures, compétences à travailler (page d'accueil)
-- `/candidatures` : Kanban par statut. Glisser-déposer ou menu « Déplacer vers… » (`PUT /api/candidatures/{id}/statut`), avec retour en arrière si l'API refuse. Recherche et filtres
+- `/candidatures` : à la manière d'Azure Boards. Vue Tableau (colonnes repliables, limites par colonne, couloirs « À relancer » / « Autres ») ou Liste triable, filtres en ligne synchronisés avec l'adresse (`?vue`, `?q`, `?entreprise`, `?score`, `?relance`, `?type`, `?mode`). Glisser-déposer ou menu « Déplacer vers… » (`PUT /api/candidatures/{id}/statut`), avec retour en arrière si l'API refuse. Un clic sur une carte ouvre le panneau latéral (`?detail=<id>`).
 - `/candidatures/:id` : en-tête et statut, onglets Aperçu (relance, notes), Lettre et Historique, panneau de score collant
 - `/offres`, `/offres/nouvelle`, `/offres/:id` : tableau triable, offre seule, détail avec l'analyse IA et « Créer une candidature »
 - `/profil` : sections, compétences en puces modifiables, barre d'enregistrement

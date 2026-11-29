@@ -37,7 +37,7 @@ export const routes: Routes = [
         title: 'Candidature',
         data: sectionCandidatures,
         loadComponent: () =>
-          import('./features/candidatures/detail/detail-candidature').then((m) => m.PageDetailCandidature),
+          import('./features/candidatures/detail/page-detail-candidature').then((m) => m.PageDetailCandidature),
       },
       // Ancienne adresse du Kanban.
       { path: 'tableau', pathMatch: 'full', redirectTo: 'candidatures' },

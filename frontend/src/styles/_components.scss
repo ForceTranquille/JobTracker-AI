@@ -472,6 +472,43 @@ fieldset {
   }
 }
 
+// Panneau latéral (CDK Dialog ancré à droite) : 560 px, plein écran sous 640 px.
+.panneau-lateral-cadre {
+  .cdk-dialog-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-left: 1px solid var(--couleur-bordure);
+    background: var(--couleur-surface);
+    box-shadow: var(--ombre-superposition);
+    animation: glissement-panneau var(--duree-lente) var(--courbe-sortie);
+    outline: none;
+  }
+}
+
+.panneau-lateral-fond {
+  backdrop-filter: none;
+}
+
+@keyframes glissement-panneau {
+  from {
+    opacity: 0.6;
+    transform: translateX(24px);
+  }
+}
+
+@media (max-width: 640px) {
+  .panneau-lateral-cadre {
+    width: 100vw !important;
+
+    .cdk-dialog-container {
+      border-left: 0;
+    }
+  }
+}
+
 @keyframes apparition-dialogue {
   from {
     opacity: 0;

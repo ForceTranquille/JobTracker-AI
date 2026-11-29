@@ -148,3 +148,27 @@
     width: 100%;
   }
 }
+
+// Panneau latéral du tableau : une seule colonne, quelle que soit la largeur de l'écran.
+:host {
+  display: block;
+}
+
+:host(.panneau-lateral) {
+  .mise-en-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'entete'
+      'score'
+      'contenu';
+    gap: var(--espace-5);
+  }
+
+  .zone-score {
+    position: static;
+  }
+
+  .changement-statut {
+    margin-top: 0;
+  }
+}

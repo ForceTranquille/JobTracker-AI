@@ -1,0 +1,121 @@
+<div class="defilement" cdkDropListGroup>
+  <div class="plan" [style.grid-template-columns]="gabarit()">
+    <!-- Rangée d'en-têtes de colonnes -->
+    @for (s of statuts; track s) {
+      @let l = limites()[s];
+      @if (repliees().has(s)) {
+        <div class="entete entete--repliee">
+          <button
+            type="button"
+            class="bouton-deplier"
+            aria-expanded="false"
+            [attr.aria-label]="'Déplier la colonne ' + libelles[s] + ' (' + l.description + ')'"
+            [attr.title]="'Déplier « ' + libelles[s] + ' »'"
+            (click)="basculerColonne.emit(s)"
+          >
+            <app-icone nom="chevronDroite" [taille]="14" />
+            <span class="compteur chiffres" [class.depassee]="l.depassee" aria-hidden="true">{{
+              l.texte
+            }}</span>
+          </button>
+        </div>
+      } @else {
+        <div class="entete">
+          <div class="entete__ligne">
+            <h2 class="entete__titre" [id]="'colonne-' + s">
+              <app-pastille-statut [statut]="s" [nu]="true" />
+              <span class="compteur chiffres" [class.depassee]="l.depassee">
+                @if (l.depassee) {
+                  <app-icone nom="avertissement" [taille]="14" />
+                }
+                <span aria-hidden="true">{{ l.texte }}</span>
+                <span class="visuellement-masque">{{ l.description }}</span>
+              </span>
+            </h2>
+            <button
+              type="button"
+              class="bouton-replier"
+              aria-expanded="true"
+              [attr.aria-label]="'Replier la colonne ' + libelles[s]"
+              [attr.title]="'Replier « ' + libelles[s] + ' »'"
+              (click)="basculerColonne.emit(s)"
+            >
+              <app-icone nom="chevronGauche" [taille]="14" />
+            </button>
+          </div>
+          @if (l.depassee) {
+            <p class="alerte-limite" aria-hidden="true">Limite dépassée</p>
+          }
+          @if (s === 'Brouillon') {
+            <button type="button" class="ajout" (click)="nouvelle.emit()">
+              <app-icone nom="ajouter" [taille]="14" />Nouvelle candidature
+            </button>
+          }
+        </div>
+      }
+    }
+
+    <!-- Couloirs (un seul, sans barre, quand les couloirs sont désactivés) -->
+    @for (couloir of couloirs(); track couloir.id) {
+      @if (couloir.libelle) {
+        <h2 class="couloir">
+          <button
+            type="button"
+            class="couloir__bouton"
+            [attr.aria-expanded]="!couloir.replie"
+            (click)="basculerCouloir.emit(couloir.id)"
+          >
+            <app-icone [nom]="couloir.replie ? 'chevronDroite' : 'chevronBas'" [taille]="14" />
+            {{ couloir.libelle }}
+            <span class="couloir__compteur chiffres"
+              >{{ couloir.nombre
+              }}<span class="visuellement-masque">
+                candidature{{ couloir.nombre > 1 ? 's' : '' }}</span
+              ></span
+            >
+          </button>
+        </h2>
+      }
+      @if (!couloir.replie) {
+        @for (s of statuts; track s) {
+          @if (repliees().has(s)) {
+            <div
+              class="cellule cellule--repliee"
+              cdkDropList
+              [cdkDropListData]="s"
+              (cdkDropListDropped)="deposer($event)"
+              (click)="basculerColonne.emit(s)"
+              aria-hidden="true"
+            >
+              <span [class]="'bandeau statut--' + s.toLowerCase()">
+                <span class="bandeau__point"></span>{{ libelles[s] }}
+                <span class="chiffres bandeau__compteur">{{ couloir.colonnes[s].length }}</span>
+              </span>
+            </div>
+          } @else {
+            <ul
+              class="cellule liste"
+              cdkDropList
+              [cdkDropListData]="s"
+              [attr.aria-label]="libelleListe(s, couloir)"
+              (cdkDropListDropped)="deposer($event)"
+            >
+              @for (carte of couloir.colonnes[s]; track carte.candidature.id) {
+                <li class="element" cdkDrag [cdkDragData]="carte">
+                  <app-carte-kanban
+                    [carte]="carte"
+                    [champs]="parametres().champs"
+                    (deplacer)="deplacer.emit({ carte, statut: $event })"
+                  />
+                  <div class="emplacement" *cdkDragPlaceholder></div>
+                </li>
+              } @empty {
+                <li class="vide">{{ filtrage() ? 'Aucun résultat' : 'Aucune candidature' }}</li>
+              }
+            </ul>
+          }
+        }
+      }
+    }
+  </div>
+</div>

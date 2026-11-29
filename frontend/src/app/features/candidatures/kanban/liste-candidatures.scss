@@ -1,0 +1,285 @@
+:host {
+  display: block;
+}
+
+.cadre {
+  overflow-x: auto;
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface);
+  box-shadow: var(--ombre-xs);
+}
+
+.liste {
+  th {
+    height: 36px;
+    padding: 0 var(--espace-2);
+    border-bottom-color: var(--couleur-bordure);
+    background: var(--couleur-surface);
+
+    &:first-child {
+      padding-left: var(--espace-3);
+    }
+  }
+
+  td {
+    height: 40px;
+    padding: var(--espace-1-5) var(--espace-3);
+    font-size: var(--texte-sm);
+  }
+
+  tbody tr {
+    cursor: pointer;
+  }
+
+  // Lien du titre : l'anneau de focus est dessiné sur toute la ligne.
+  tbody tr:has(.lien:focus-visible) {
+    outline: var(--focus-anneau);
+    outline-offset: -2px;
+    background: var(--couleur-surface-survol);
+  }
+}
+
+.tri {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+  height: 28px;
+  padding: 0 var(--espace-1);
+  border: 0;
+  border-radius: var(--rayon-sm);
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--couleur-surface-survol);
+    color: var(--couleur-texte);
+  }
+}
+
+.tri__icone {
+  opacity: 0.45;
+
+  &.actif {
+    opacity: 1;
+    color: var(--couleur-texte);
+  }
+}
+
+th[aria-sort] .tri {
+  color: var(--couleur-texte);
+}
+
+.num .tri {
+  flex-direction: row-reverse;
+}
+
+.col-numero {
+  width: 72px;
+}
+
+.col-poste {
+  min-width: 260px;
+}
+
+.col-statut {
+  width: 130px;
+}
+
+.col-score {
+  width: 80px;
+}
+
+.col-relance {
+  width: 132px;
+  white-space: nowrap;
+}
+
+.col-activite {
+  width: 110px;
+  white-space: nowrap;
+}
+
+.numero {
+  font-family: var(--police-mono);
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+}
+
+.lien {
+  color: var(--couleur-texte);
+  font-size: var(--texte-base);
+  font-weight: var(--graisse-moyenne);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--couleur-bordure-forte);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.entreprise {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  white-space: nowrap;
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+  font-weight: var(--graisse-demi);
+}
+
+.score__point {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--couleur-bordure-forte);
+}
+
+.plage-eleve .score__point {
+  background: var(--succes-plein);
+}
+
+.plage-moyen .score__point {
+  background: var(--avertissement-plein);
+}
+
+.plage-faible .score__point {
+  background: var(--danger-plein);
+}
+
+.relance {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+
+  &.due {
+    color: var(--avertissement-texte);
+    font-weight: var(--graisse-moyenne);
+  }
+}
+
+.neutre {
+  color: var(--couleur-texte-secondaire);
+}
+
+.ligne-vide td {
+  height: 96px;
+  text-align: center;
+  color: var(--couleur-texte-secondaire);
+  cursor: default;
+}
+
+// Petits écrans : chaque ligne devient une carte empilée.
+@media (max-width: 767.98px) {
+  .cadre {
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .liste {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody {
+      display: flex;
+      flex-direction: column;
+      gap: var(--espace-2);
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      grid-template-areas:
+        'numero statut'
+        'poste poste'
+        'entreprise entreprise'
+        'score relance'
+        'activite activite';
+      gap: var(--espace-1-5) var(--espace-3);
+      padding: var(--espace-3);
+      border: 1px solid var(--couleur-bordure-discrete);
+      border-radius: var(--rayon-md);
+      background: var(--couleur-surface);
+      box-shadow: var(--ombre-xs);
+    }
+
+    td {
+      display: block;
+      height: auto;
+      padding: 0;
+      border: 0;
+      text-align: left;
+    }
+
+    .col-numero {
+      grid-area: numero;
+      width: auto;
+    }
+
+    .col-statut {
+      grid-area: statut;
+      justify-self: end;
+      width: auto;
+    }
+
+    .col-poste {
+      grid-area: poste;
+      min-width: 0;
+    }
+
+    .col-entreprise {
+      grid-area: entreprise;
+    }
+
+    .col-score {
+      grid-area: score;
+      width: auto;
+    }
+
+    .col-relance {
+      grid-area: relance;
+      justify-self: end;
+      width: auto;
+    }
+
+    .col-activite {
+      grid-area: activite;
+      width: auto;
+      font-size: var(--texte-xs);
+    }
+
+    .col-score::before,
+    .col-relance::before,
+    .col-activite::before {
+      content: attr(data-libelle) ' ';
+      margin-right: var(--espace-1);
+      color: var(--couleur-texte-secondaire);
+      font-weight: var(--graisse-normale);
+    }
+
+    .ligne-vide {
+      display: block !important;
+    }
+
+    .col-relance.sans-valeur {
+      display: none;
+    }
+  }
+}

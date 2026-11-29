@@ -35,6 +35,13 @@ const PAIRES: Paire[] = [
   ['couleur-texte-secondaire', 'couleur-surface-superposee', T, 'texte secondaire des menus'],
   ['couleur-focus', 'couleur-surface-superposee', I, 'focus dans les menus'],
   ['couleur-texte', 'couleur-surface-active', T, 'élément de navigation actif'],
+  // Page Candidatures (tableau à la Azure Boards)
+  ['couleur-texte-secondaire', 'couleur-surface-active', T, 'compteur de couloir, bouton de colonne survolé'],
+  ['avertissement-texte', 'couleur-surface-discrete', T, '« Limite dépassée » dans l’en-tête de colonne'],
+  ['couleur-accent-texte', 'couleur-surface-discrete', T, 'filtre actif dans la barre'],
+  ['couleur-accent', 'couleur-surface', I, 'contour d’un filtre actif'],
+  ['couleur-accent', 'couleur-fond', I, 'contour d’un filtre actif (sur le fond de page)'],
+  ['couleur-bordure-forte', 'couleur-surface', I, 'barre de carte sans score'],
   // Accent
   ['couleur-sur-accent', 'couleur-accent', T, 'texte du bouton principal'],
   ['couleur-sur-accent', 'couleur-accent-survol', T, 'bouton principal survolé'],
