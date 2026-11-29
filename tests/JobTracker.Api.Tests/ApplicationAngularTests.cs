@@ -56,7 +56,7 @@ public sealed class ApplicationAngularTests(FabriqueApiAvecFrontend fabrique) : 
     [InlineData("/")]
     [InlineData("/candidatures")]
     [InlineData("/candidatures/3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
-    public async Task RouteDuClient_RetourneIndexHtmlSansCache(string chemin)
+    public async Task RouteDuClient_RetourneIndexHtml(string chemin)
     {
         var client = fabrique.CreerClient();
 
