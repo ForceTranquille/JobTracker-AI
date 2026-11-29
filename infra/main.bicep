@@ -60,7 +60,7 @@ param sqlMotDePasseAdmin string
 @description('Nom de la base de données.')
 param nomBaseSql string = 'jobtracker'
 
-@description('true : base serverless avec l\'offre gratuite Azure SQL (une seule par abonnement, mise en pause quand le quota mensuel est épuisé). false : base Basic (environ 5 $ US par mois).')
+@description('true : base serverless avec l\'offre gratuite Azure SQL (nombre de bases gratuites limité par abonnement ; mise en pause quand le quota mensuel est épuisé). false : base Basic (environ 5 $ US par mois).')
 param utiliserOffreGratuiteSql bool = true
 
 // ---------------------------------------------------------------------------

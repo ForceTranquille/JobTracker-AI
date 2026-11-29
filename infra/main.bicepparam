@@ -24,5 +24,5 @@ param compteMotDePasseHache = readEnvironmentVariable('COMPTE_MOT_DE_PASSE_HACHE
 param iaCleApi = readEnvironmentVariable('IA_CLE_API', '')
 param sqlMotDePasseAdmin = readEnvironmentVariable('SQL_MOT_DE_PASSE_ADMIN')
 
-// Offre gratuite Azure SQL (une seule base gratuite par abonnement). Mettre false pour une base Basic payante.
+// Offre gratuite Azure SQL (nombre de bases gratuites limité par abonnement). Mettre false pour une base Basic payante.
 param utiliserOffreGratuiteSql = true
