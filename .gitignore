@@ -75,3 +75,8 @@ dist/
 *~
 .DS_Store
 Thumbs.db
+
+# Fichiers de clés ou de secrets locaux : ne jamais les versionner
+*key*.txt
+*secret*.txt
+*.key
