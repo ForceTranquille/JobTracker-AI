@@ -16,7 +16,6 @@ namespace JobTracker.Api.Controllers;
 [ApiController]
 [Route("api/profil")]
 [Authorize]
-[Produces("application/json")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 public sealed class ProfilController(ISender sender) : ControllerBase
 {
@@ -48,6 +47,11 @@ public sealed class ProfilController(ISender sender) : ControllerBase
     public async Task<ActionResult<ProfilDto>> Obtenir(CancellationToken cancellationToken)
     {
         var profil = await sender.Send(new ObtenirProfilQuery(), cancellationToken);
-        return profil is null ? NotFound() : Ok(profil);
+        if (profil is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(profil);
     }
 }

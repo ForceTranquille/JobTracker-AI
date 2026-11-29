@@ -23,6 +23,7 @@ graph TD
 | `tests/JobTracker.Domain.Tests` | Tests unitaires xUnit de la couche Domain. |
 | `tests/JobTracker.Application.Tests` | Tests unitaires xUnit des cas d'utilisation (dépôts factices en mémoire, sans Moq). |
 | `tests/JobTracker.Infrastructure.Tests` | Tests d'intégration xUnit de la persistance (SQLite en mémoire) et du service d'IA factice. |
+| `tests/JobTracker.Api.Tests` | Tests d'intégration de l'API (`WebApplicationFactory`, SQLite en mémoire) : authentification, parcours principal, codes d'erreur. |
 
 ## Démarrage rapide
 
@@ -35,7 +36,9 @@ dotnet test
 dotnet run --project src/JobTracker.Api
 ```
 
-Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`.
+Avant le premier lancement, configurer la clé JWT et le compte (voir [API et authentification](#api-et-authentification)) : sans clé, l'API refuse de démarrer.
+
+Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
 ## Modèle du domaine
 
@@ -197,13 +200,89 @@ dotnet user-secrets set "Ia:Fournisseur" "Claude" --project src/JobTracker.Api
 
 (On peut aussi modifier `"Fournisseur"` dans `appsettings.Development.json`.) Autres options de la section `Ia` : `Modele` (par défaut `claude-sonnet-5-5`), `UrlBase` et `MaxTokens`.
 
+## API et authentification
+
+L'API REST expose les cas d'utilisation de la couche Application. Les contrôleurs (`src/JobTracker.Api/Controllers`) ne contiennent aucune logique : ils transmettent une commande ou une requête à MediatR (`ISender`) et traduisent le résultat en réponse HTTP. Quand l'identifiant est dans l'URL, le corps est un petit contrat (`Contracts/`, par exemple `ChangerStatutRequete`) à partir duquel la commande est construite. Les énumérations s'échangent en texte (`"Postulee"`, `"TempsPlein"`, `"Hybride"`…), les dates au format `AAAA-MM-JJ`.
+
+### Routes
+
+Toutes les routes `api/*` exigent un jeton JWT (`Authorization: Bearer <jeton>`), sauf la connexion. `/health` est anonyme.
+
+| Méthode | Route | Description | Succès |
+|---|---|---|---|
+| `POST` | `/api/auth/connexion` | Connexion `{ nomUtilisateur, motDePasse }` → `{ jeton, expireLeUtc }` (anonyme) | 200 |
+| `POST` | `/api/entreprises` | Créer une entreprise | 201 + `{ id }` |
+| `GET` | `/api/entreprises/{id}` | Obtenir une entreprise | 200 |
+| `GET` | `/api/entreprises` | Lister les entreprises | 200 |
+| `POST` | `/api/offres-emploi` | Créer une offre (compétences incluses) | 201 + `{ id }` |
+| `GET` | `/api/offres-emploi/{id}` | Obtenir une offre | 200 |
+| `GET` | `/api/offres-emploi?entrepriseId=` | Lister les offres (filtre facultatif) | 200 |
+| `PUT` | `/api/profil` | Créer ou mettre à jour le profil | 200 + `{ id }` |
+| `GET` | `/api/profil` | Obtenir le profil (404 s'il n'existe pas encore) | 200 |
+| `POST` | `/api/candidatures` | Créer une candidature (statut `Brouillon`) | 201 + `{ id }` |
+| `GET` | `/api/candidatures/{id}` | Obtenir une candidature, historique inclus | 200 |
+| `GET` | `/api/candidatures?statut=` | Lister les candidatures (filtre facultatif) | 200 |
+| `GET` | `/api/candidatures/relances-dues` | Candidatures dont la relance est échue | 200 |
+| `PUT` | `/api/candidatures/{id}/statut` | Changer le statut `{ nouveauStatut, commentaire }` | 204 |
+| `PUT` | `/api/candidatures/{id}/relance` | Planifier une relance `{ date }` | 204 |
+| `DELETE` | `/api/candidatures/{id}/relance` | Annuler la relance | 204 |
+| `PUT` | `/api/candidatures/{id}/notes` | Remplacer les notes `{ notes }` | 204 |
+
+### Configuration du compte et de la clé JWT
+
+L'application est mono-utilisateur : un seul compte, défini par configuration. Aucun secret n'est versionné ; `appsettings.json` ne contient que l'émetteur, l'audience et la durée des jetons (section `Jwt`). En développement, utiliser les secrets utilisateur :
+
+```bash
+# 1. Clé de signature HMAC-SHA256 : au moins 32 caractères aléatoires (64 recommandés)
+dotnet user-secrets set "Jwt:Cle" "<64 caractères aléatoires>" --project src/JobTracker.Api
+
+# 2. Nom d'utilisateur
+dotnet user-secrets set "Compte:NomUtilisateur" "rabi" --project src/JobTracker.Api
+
+# 3. Hachage du mot de passe (le mot de passe n'est jamais stocké en clair)
+dotnet run --project src/JobTracker.Api -- hacher-mot-de-passe "<motdepasse>"
+dotnet user-secrets set "Compte:MotDePasseHache" "<hachage affiché à l'étape précédente>" --project src/JobTracker.Api
+```
+
+Pour générer une clé aléatoire en PowerShell : `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))` (64 caractères). Le hachage est produit par `PasswordHasher` d'ASP.NET Core Identity (PBKDF2 avec sel aléatoire). Si `Jwt:Cle` est absente ou fait moins de 32 caractères, l'API s'arrête au démarrage avec un message explicite. En production, fournir les mêmes valeurs par variables d'environnement (`Jwt__Cle`, `Compte__NomUtilisateur`, `Compte__MotDePasseHache`) ou par un coffre de secrets. Les origines autorisées par CORS se règlent dans `Cors:OriginesAutorisees` (par défaut `http://localhost:4200`, le frontend Angular).
+
+### Se connecter avec Scalar
+
+1. Lancer l'API (`dotnet run --project src/JobTracker.Api`) et ouvrir <http://localhost:5080/scalar/v1>.
+2. Appeler `POST /api/auth/connexion` avec `{ "nomUtilisateur": "rabi", "motDePasse": "<motdepasse>" }` et copier la valeur de `jeton`.
+3. Dans la section d'authentification de Scalar (schéma `Bearer`), coller le jeton ; à défaut, ajouter l'en-tête `Authorization: Bearer <jeton>` à la requête.
+4. Les autres routes répondent désormais. Le jeton expire après `Jwt:DureeMinutes` minutes (60 par défaut).
+
+### Codes d'erreur
+
+Les erreurs sont renvoyées au format `application/problem+json` (RFC 9457) par `Erreurs/GestionnaireExceptions` :
+
+| Code | Cause | Exemple |
+|---|---|---|
+| 400 | Données invalides (`ValidationApplicationException`) ; détail par propriété dans `errors` | Nom d'entreprise vide |
+| 401 | Jeton absent, invalide ou expiré ; identifiants de connexion incorrects | Appel sans `Authorization` |
+| 404 | Ressource introuvable (`NotFoundException`) | Candidature inconnue |
+| 422 | Règle métier violée (`DomainException`) | Transition `Brouillon` → `Entrevue` |
+| 500 | Erreur inattendue ; aucun détail technique hors de l'environnement `Development` | Base de données indisponible |
+
+Exemple de réponse 400 :
+
+```json
+{
+  "title": "Une ou plusieurs erreurs de validation sont survenues.",
+  "status": 400,
+  "instance": "/api/entreprises",
+  "errors": { "Nom": ["Le nom de l'entreprise est obligatoire."] }
+}
+```
+
 ## Feuille de route
 
 - [x] 1. Squelette de la solution
 - [x] 2. Domain (entités et règles métier)
 - [x] 3. Application (MediatR / CQRS)
 - [x] 4. Infrastructure (EF Core + Claude)
-- [ ] 5. API (JWT, Swagger)
+- [x] 5. API (JWT, Scalar)
 - [ ] 6. Score de correspondance
 - [ ] 7. Frontend Angular
 - [ ] 8. Tests / Docker / CI-CD / Azure
