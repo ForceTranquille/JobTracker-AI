@@ -5,7 +5,7 @@ namespace JobTracker.Infrastructure.Ia;
 
 /// <summary>
 /// Service d'IA factice et déterministe, utilisé par défaut (développement, tests, démonstration hors ligne).
-/// Il détecte les compétences par mots-clés et renvoie un texte de substitution clairement identifié.
+/// Il détecte les compétences par mots-clés et renvoie une lettre de substitution fixe, clairement identifiée.
 /// </summary>
 public sealed class FakeServiceIa : IServiceIa
 {
@@ -52,11 +52,22 @@ public sealed class FakeServiceIa : IServiceIa
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var texte =
-            "[Texte factice généré par FakeServiceIa — aucune IA n'a été appelée]\n\n"
-            + "Ceci est un texte de substitution. Configurez « Ia:Fournisseur » à « Claude » et une clé d'API "
-            + "pour obtenir une génération réelle.\n\n"
-            + $"Demande reçue : {demande?.Trim()}";
+        // Texte fixe : les données reçues ne sont pas reprises, pour rester déterministe et ne rien inventer.
+        string[] lignes =
+        [
+            "[Lettre factice générée par FakeServiceIa — aucune IA n'a été appelée]",
+            "",
+            "Madame, Monsieur,",
+            "",
+            "Ceci est une lettre de motivation de substitution, produite par le service d'IA factice "
+            + "de JobTracker-AI. Elle permet de tester le parcours complet sans clé d'API ni connexion réseau.",
+            "",
+            "Pour obtenir une lettre rédigée à partir de votre profil et de l'offre, configurez « Ia:Fournisseur » "
+            + "à « Claude » et définissez « Ia:CleApi » dans les secrets utilisateur.",
+            "",
+            "Veuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.",
+        ];
+        var texte = string.Join('\n', lignes);
 
         return Task.FromResult(texte);
     }
