@@ -35,10 +35,115 @@ dotnet run --project src/JobTracker.Api
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`.
 
+## Modèle du domaine
+
+La couche Domain est un modèle riche : les entités valident leurs données à la création (fabriques `Creer`) et protègent leurs invariants (propriétés en `private set`, collections exposées en lecture seule). Toute règle violée lève une `DomainException`. `Candidature` est la racine d'agrégat : elle contrôle les transitions de statut, les relances et l'historique. Les méthodes qui dépendent de la date reçoivent `aujourdhui` en paramètre, ce qui rend le domaine déterministe et facile à tester.
+
+```mermaid
+classDiagram
+    class Entreprise {
+        +string Nom
+        +string? Ville
+        +string? Secteur
+        +string? SiteWeb
+    }
+    class OffreEmploi {
+        +string Titre
+        +string Description
+        +string? Url
+        +Guid EntrepriseId
+        +TypeEmploi TypeEmploi
+        +ModeTravail ModeTravail
+        +Salaire? Salaire
+        +DateOnly? DatePublication
+        +AjouterCompetence(CompetenceRequise)
+        +RetirerCompetence(string)
+    }
+    class Profil {
+        +string NomComplet
+        +string Titre
+        +string ResumeCv
+        +int AnneesExperience
+        +AjouterCompetence(Competence)
+        +MettreAJourCv(string)
+    }
+    class Candidature {
+        +Guid OffreEmploiId
+        +StatutCandidature Statut
+        +DateOnly? DateCandidature
+        +ScoreCorrespondance? Score
+        +DateOnly? DateRelance
+        +bool EstTerminee
+        +ChangerStatut(StatutCandidature, DateOnly)
+        +PlanifierRelance(DateOnly, DateOnly)
+        +RelanceEstDue(DateOnly) bool
+    }
+    class EvenementCandidature {
+        +StatutCandidature? AncienStatut
+        +StatutCandidature NouveauStatut
+        +string? Commentaire
+        +DateTime SurvenuLeUtc
+    }
+    class CompetenceRequise {
+        <<ObjetValeur>>
+        +string Nom
+        +ImportanceCompetence Importance
+        +int? AnneesMinimum
+    }
+    class Competence {
+        <<ObjetValeur>>
+        +string Nom
+        +int AnneesExperience
+    }
+    class Salaire {
+        <<ObjetValeur>>
+        +decimal? Minimum
+        +decimal? Maximum
+        +string Devise
+    }
+    class ScoreCorrespondance {
+        <<ObjetValeur>>
+        +int Valeur
+        +IReadOnlyList~string~ PointsForts
+        +IReadOnlyList~string~ Manques
+        +DateTime CalculeLeUtc
+    }
+    Entreprise "1" <-- "*" OffreEmploi : EntrepriseId
+    OffreEmploi "1" <-- "*" Candidature : OffreEmploiId
+    OffreEmploi *-- "*" CompetenceRequise
+    OffreEmploi *-- "0..1" Salaire
+    Profil *-- "*" Competence
+    Candidature *-- "*" EvenementCandidature : Historique
+    Candidature *-- "0..1" ScoreCorrespondance
+```
+
+Transitions de statut autorisées (`Acceptee`, `Refusee` et `Abandonnee` sont des états finaux ; y entrer annule la relance planifiée) :
+
+```mermaid
+stateDiagram-v2
+    [*] --> Brouillon
+    Brouillon --> Postulee : fixe DateCandidature
+    Brouillon --> Abandonnee
+    Postulee --> Entrevue
+    Postulee --> Offre
+    Postulee --> Refusee
+    Postulee --> Abandonnee
+    Entrevue --> Entrevue : nouvelle ronde
+    Entrevue --> Offre
+    Entrevue --> Refusee
+    Entrevue --> Abandonnee
+    Offre --> Acceptee
+    Offre --> Refusee
+    Offre --> Abandonnee
+    Acceptee --> [*]
+    Refusee --> [*]
+    Abandonnee --> [*]
+```
+
 ## Feuille de route
 
 - [x] 1. Squelette de la solution
-- [ ] 2. Domain (entités et règles métier)
+- [x] 2. Domain (entités et règles métier)
 - [ ] 3. Application (MediatR / CQRS)
 - [ ] 4. Infrastructure (EF Core + Claude)
 - [ ] 5. API (JWT, Swagger)
