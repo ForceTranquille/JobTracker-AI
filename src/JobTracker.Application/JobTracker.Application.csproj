@@ -6,6 +6,14 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <!--
+      MediatR est volontairement figé en 12.5.0 : c'est la dernière version publiée sous licence Apache-2.0.
+      À partir de la version 13, MediatR est distribué sous licence commerciale (clé de licence requise).
+      Ne pas mettre à jour sans avoir validé la question de la licence.
+    -->
+    <PackageReference Include="MediatR" Version="12.5.0" />
+    <PackageReference Include="FluentValidation" Version="12.0.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.0.0" />
   </ItemGroup>
 
 </Project>

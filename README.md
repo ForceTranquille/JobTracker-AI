@@ -21,6 +21,7 @@ graph TD
 | `src/JobTracker.Infrastructure` | Implémentations techniques : persistance EF Core / SQL Server, intégration de l'API Claude, services externes. |
 | `src/JobTracker.Api` | Point d'entrée HTTP : contrôleurs, configuration, OpenAPI, authentification. |
 | `tests/JobTracker.Domain.Tests` | Tests unitaires xUnit de la couche Domain. |
+| `tests/JobTracker.Application.Tests` | Tests unitaires xUnit des cas d'utilisation (dépôts factices en mémoire, sans Moq). |
 
 ## Démarrage rapide
 
@@ -140,11 +141,30 @@ stateDiagram-v2
     Abandonnee --> [*]
 ```
 
+## Couche Application
+
+La couche Application orchestre les cas d'utilisation selon le patron **CQRS** avec **MediatR** : chaque cas est une commande (écriture) ou une requête (lecture), traitée par un gestionnaire dédié. Le code est rangé par fonctionnalité (`Features/<Domaine>/<CasUtilisation>/` : commande ou requête, gestionnaire, validateur). Les gestionnaires chargent les entités via les interfaces de dépôt (`Abstractions/Persistence`), appellent le domaine, puis enregistrent avec `IUnitOfWork.SauvegarderAsync`. La date du jour provient de `TimeProvider` (extension `Aujourdhui()`), ce qui rend les tests déterministes. Les DTO sont construits à la main (`FromEntity`), sans AutoMapper.
+
+| Domaine | Commandes | Requêtes |
+|---|---|---|
+| Entreprises | `CreerEntrepriseCommand` | `ObtenirEntrepriseQuery`, `ListerEntreprisesQuery` |
+| Offres d'emploi | `CreerOffreEmploiCommand` (compétences incluses) | `ObtenirOffreEmploiQuery`, `ListerOffresEmploiQuery` |
+| Profil | `CreerOuMettreAJourProfilCommand` | `ObtenirProfilQuery` (`null` si aucun profil) |
+| Candidatures | `CreerCandidatureCommand`, `ChangerStatutCandidatureCommand`, `PlanifierRelanceCommand`, `AnnulerRelanceCommand`, `ModifierNotesCandidatureCommand` | `ObtenirCandidatureQuery`, `ListerCandidaturesQuery`, `ListerRelancesDuesQuery` |
+
+**Pipeline de validation.** `ValidationBehavior<TRequest, TResponse>` est un comportement de pipeline MediatR enregistré pour toutes les requêtes. Avant d'appeler le gestionnaire, il exécute tous les validateurs **FluentValidation** de la requête (messages en français, longueurs maximales reprises des constantes du domaine). S'il y a des erreurs, il lève une `ValidationApplicationException` contenant les messages regroupés par propriété, et le gestionnaire n'est jamais appelé. Trois types d'erreurs sont ainsi distingués, que l'API traduira en codes HTTP :
+
+- `ValidationApplicationException` : données d'entrée invalides (400) ;
+- `NotFoundException` : entité introuvable (404) ;
+- `DomainException` : règle métier violée, par exemple une transition de statut interdite (422 ou 409).
+
+**Pourquoi MediatR 12.5.0 ?** C'est la dernière version publiée sous licence Apache-2.0. Depuis la version 13, MediatR est distribué sous licence commerciale. La version est donc figée volontairement dans `JobTracker.Application.csproj`.
+
 ## Feuille de route
 
 - [x] 1. Squelette de la solution
 - [x] 2. Domain (entités et règles métier)
-- [ ] 3. Application (MediatR / CQRS)
+- [x] 3. Application (MediatR / CQRS)
 - [ ] 4. Infrastructure (EF Core + Claude)
 - [ ] 5. API (JWT, Swagger)
 - [ ] 6. Score de correspondance

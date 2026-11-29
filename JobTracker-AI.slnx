@@ -14,5 +14,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/JobTracker.Domain.Tests/JobTracker.Domain.Tests.csproj" />
+    <Project Path="tests/JobTracker.Application.Tests/JobTracker.Application.Tests.csproj" />
   </Folder>
 </Solution>

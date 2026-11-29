@@ -57,6 +57,18 @@ public sealed class Profil : BaseEntity
     }
 
     /// <summary>
+    /// Modifie le nom, le titre professionnel et les années d'expérience.
+    /// </summary>
+    /// <exception cref="DomainException">Si un champ est vide, trop long ou négatif.</exception>
+    public void ModifierIdentite(string nomComplet, string titre, int anneesExperience)
+    {
+        NomComplet = Guard.AgainstNullOrWhiteSpace(nomComplet, nameof(NomComplet), LongueurMaxTexteCourt);
+        Titre = Guard.AgainstNullOrWhiteSpace(titre, nameof(Titre), LongueurMaxTexteCourt);
+        AnneesExperience = Guard.AgainstNegative(anneesExperience, nameof(AnneesExperience));
+        MarquerModifie();
+    }
+
+    /// <summary>
     /// Ajoute une compétence au profil.
     /// </summary>
     /// <exception cref="DomainException">Si une compétence équivalente (même nom, casse ignorée) existe déjà.</exception>
