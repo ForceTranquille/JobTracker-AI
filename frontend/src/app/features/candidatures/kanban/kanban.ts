@@ -1,15 +1,20 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { Overlay } from '@angular/cdk/overlay';
+import { Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, forkJoin, of, switchMap } from 'rxjs';
 
 import { ServiceNouvelleCandidature } from '../../../core/actions/service-nouvelle-candidature';
@@ -27,32 +32,54 @@ import { Bouton } from '../../../shared/ui/bouton';
 import { EntetePage } from '../../../shared/ui/entete-page';
 import { EtatVide } from '../../../shared/ui/etat-vide';
 import { Icone } from '../../../shared/ui/icone';
-import { PastilleStatut } from '../../../shared/ui/pastille-statut';
 import { ServiceConfirmation } from '../../../shared/ui/service-confirmation';
 import { Squelette } from '../../../shared/ui/squelette';
-import { CarteKanban } from './carte-kanban';
+import {
+  DonneesPanneauCandidature,
+  ID_TITRE_PANNEAU,
+  PanneauCandidature,
+} from '../panneau/panneau-candidature';
+import { BarreFiltres } from './barre-filtres';
 import { CarteTableau } from './carte-tableau';
-import { FILTRES_VIDES, FiltresTableau, filtrerCartes, filtresActifs } from './filtrer-cartes';
+import { DialogueParametresTableau } from './dialogue-parametres-tableau';
+import {
+  PARAMS,
+  ParamsAdresse,
+  Vue,
+  filtresDepuisParams,
+  paramsDepuisFiltres,
+  paramsDepuisVue,
+  vueDepuisParams,
+} from './etat-url';
+import { FiltresTableau, filtrerCartes, filtresActifs } from './filtrer-cartes';
+import { OptionFiltre } from './filtre-multiple';
 import { grouperParStatut } from './grouper-par-statut';
+import { ListeCandidatures } from './liste-candidatures';
+import { ParametresTableau, ecrireParametres, lireParametres } from './parametres-tableau';
+import { Deplacement, TableauKanban } from './tableau-kanban';
 
 type Etat = 'chargement' | 'pret' | 'erreur';
 
 /**
- * Kanban des candidatures : une colonne par statut. Changer de statut par glisser-déposer
- * ou par le menu « Déplacer vers… » de chaque carte. Mise à jour optimiste, annulée si l'API
- * refuse la transition (422), avec le message du domaine. Chaque déplacement est annoncé (aria-live).
+ * Page Candidatures, à la manière d'Azure Boards : vue Tableau (colonnes par statut, couloirs, limites,
+ * colonnes repliables) ou vue Liste (tableau triable), mêmes filtres. Vue, filtres et candidature ouverte
+ * vivent dans l'adresse (?vue, ?q, ?entreprise, ?score, ?relance, ?type, ?mode, ?detail) : rechargement,
+ * partage et bouton Précédent fonctionnent. Les réglages d'affichage vivent dans localStorage.
+ *
+ * Changer de statut : glisser-déposer ou menu « Déplacer vers… » de la carte. Mise à jour optimiste,
+ * annulée si l'API refuse la transition (422). Chaque déplacement et chaque filtrage est annoncé.
  */
 @Component({
   selector: 'app-page-kanban',
   imports: [
-    DragDropModule,
     Bouton,
     EntetePage,
     EtatVide,
     Icone,
-    PastilleStatut,
     Squelette,
-    CarteKanban,
+    BarreFiltres,
+    ListeCandidatures,
+    TableauKanban,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './kanban.html',
@@ -66,11 +93,26 @@ export class PageKanban {
   private readonly confirmation = inject(ServiceConfirmation);
   private readonly annonceur = inject(LiveAnnouncer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly dialogue = inject(Dialog);
+  private readonly overlay = inject(Overlay);
   protected readonly nouvelleCandidature = inject(ServiceNouvelleCandidature);
 
   protected readonly statuts = STATUTS_CANDIDATURE;
   protected readonly etat = signal<Etat>('chargement');
-  protected readonly filtres = signal<FiltresTableau>(FILTRES_VIDES);
+  protected readonly parametres = signal<ParametresTableau>(lireParametres());
+
+  private readonly params = toSignal(this.route.queryParams, {
+    initialValue: this.route.snapshot.queryParams,
+  });
+  protected readonly vue = computed<Vue>(() => vueDepuisParams(this.params()));
+  protected readonly filtres = computed<FiltresTableau>(() => filtresDepuisParams(this.params()));
+  private readonly detail = computed(() => {
+    const id = this.params()[PARAMS.detail];
+    return typeof id === 'string' && id ? id : null;
+  });
 
   private readonly candidatures = signal<Candidature[]>([]);
   private readonly offres = signal<OffreEmploi[]>([]);
@@ -87,12 +129,21 @@ export class PageKanban {
         titreOffre: offre?.titre ?? 'Offre inconnue',
         nomEntreprise: (offre && nomsEntreprises.get(offre.entrepriseId)) ?? 'Entreprise inconnue',
         activiteLe: candidature.updatedAtUtc ?? candidature.createdAtUtc,
+        entrepriseId: offre?.entrepriseId ?? null,
+        typeEmploi: offre?.typeEmploi ?? null,
+        modeTravail: offre?.modeTravail ?? null,
       };
     });
   });
 
   protected readonly visibles = computed(() => filtrerCartes(this.cartes(), this.filtres()));
-  protected readonly colonnes = computed(() => grouperParStatut(this.visibles()));
+  protected readonly totaux = computed(() => {
+    const groupes = grouperParStatut(this.cartes());
+    return Object.fromEntries(STATUTS_CANDIDATURE.map((s) => [s, groupes[s].length])) as Record<
+      StatutCandidature,
+      number
+    >;
+  });
   protected readonly total = computed(() => this.candidatures().length);
   protected readonly filtrage = computed(() => filtresActifs(this.filtres()));
   protected readonly resume = computed(() =>
@@ -101,8 +152,37 @@ export class PageKanban {
       : pluriel(this.total(), 'candidature'),
   );
 
+  /** Entreprises qui ont au moins une candidature, par ordre alphabétique. */
+  protected readonly optionsEntreprises = computed<OptionFiltre[]>(() => {
+    const utilisees = new Set(this.cartes().map((c) => c.entrepriseId));
+    return this.entreprises()
+      .filter((e) => utilisees.has(e.id))
+      .map((e) => ({ valeur: e.id, libelle: e.nom }))
+      .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr-CA'));
+  });
+
+  private minuterieAnnonce: ReturnType<typeof setTimeout> | undefined;
+
+  // Panneau latéral
+  private panneau: DialogRef<unknown, PanneauCandidature> | null = null;
+  private panneauId: string | null = null;
+  /** Candidature ouverte par l'adresse au chargement : la fermer ne doit pas quitter la page. */
+  private readonly detailInitial = this.route.snapshot.queryParamMap.get(PARAMS.detail);
+
   constructor() {
     this.charger();
+
+    effect(() => {
+      const id = this.detail();
+      untracked(() => this.synchroniserPanneau(id));
+    });
+
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.minuterieAnnonce);
+      const panneau = this.panneau;
+      this.panneau = null;
+      panneau?.close();
+    });
   }
 
   protected charger(): void {
@@ -124,32 +204,155 @@ export class PageKanban {
       });
   }
 
-  protected definirRecherche(evenement: Event): void {
-    const recherche = (evenement.target as HTMLInputElement).value;
-    this.filtres.update((f) => ({ ...f, recherche }));
+  // ---------------------------------------------------------------------------
+  // Adresse : vue et filtres
+  // ---------------------------------------------------------------------------
+
+  protected definirVue(vue: Vue): void {
+    this.naviguer(paramsDepuisVue(vue), false);
   }
 
-  protected definirScore(evenement: Event): void {
-    const valeur = (evenement.target as HTMLSelectElement).value;
-    this.filtres.update((f) => ({ ...f, scoreMinimum: valeur ? Number(valeur) : null }));
+  protected definirFiltres(filtres: FiltresTableau): void {
+    this.naviguer(paramsDepuisFiltres(filtres), true);
+    // Annonce le nombre de résultats une fois la saisie terminée.
+    clearTimeout(this.minuterieAnnonce);
+    this.minuterieAnnonce = setTimeout(() => {
+      const nombre = this.visibles().length;
+      void this.annonceur.announce(
+        `${pluriel(nombre, 'candidature affichée', 'candidatures affichées')}.`,
+        'polite',
+      );
+    }, 600);
   }
 
-  protected definirRelance(evenement: Event): void {
-    const relanceDue = (evenement.target as HTMLInputElement).checked;
-    this.filtres.update((f) => ({ ...f, relanceDue }));
+  protected ouvrirDetail(id: string): void {
+    this.naviguer({ [PARAMS.detail]: id }, false);
   }
 
-  protected reinitialiser(): void {
-    this.filtres.set(FILTRES_VIDES);
+  private naviguer(params: ParamsAdresse, remplacer: boolean): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      queryParamsHandling: 'merge',
+      replaceUrl: remplacer,
+    });
   }
 
-  protected deposer(
-    evenement: CdkDragDrop<StatutCandidature, StatutCandidature, CarteTableau>,
-  ): void {
-    if (evenement.previousContainer === evenement.container) {
+  // ---------------------------------------------------------------------------
+  // Paramètres du tableau (localStorage)
+  // ---------------------------------------------------------------------------
+
+  private enregistrerParametres(parametres: ParametresTableau): void {
+    this.parametres.set(parametres);
+    ecrireParametres(parametres);
+  }
+
+  protected basculerColonne(statut: StatutCandidature): void {
+    const p = this.parametres();
+    const repliee = p.colonnesRepliees.includes(statut);
+    this.enregistrerParametres({
+      ...p,
+      colonnesRepliees: repliee ? p.colonnesRepliees.filter((s) => s !== statut) : [...p.colonnesRepliees, statut],
+    });
+    void this.annonceur.announce(
+      `Colonne ${LIBELLES_STATUT[statut]} ${repliee ? 'dépliée' : 'repliée'}.`,
+      'polite',
+    );
+  }
+
+  protected basculerCouloir(id: string): void {
+    const p = this.parametres();
+    const replie = p.couloirsReplies.includes(id);
+    this.enregistrerParametres({
+      ...p,
+      couloirsReplies: replie ? p.couloirsReplies.filter((c) => c !== id) : [...p.couloirsReplies, id],
+    });
+  }
+
+  protected ouvrirParametres(): void {
+    this.dialogue
+      .open<ParametresTableau, ParametresTableau>(DialogueParametresTableau, {
+        data: this.parametres(),
+        ariaLabelledBy: 'titre-parametres-tableau',
+        panelClass: 'dialogue-panneau',
+        backdropClass: 'dialogue-fond',
+        width: '560px',
+        autoFocus: 'first-tabbable',
+        restoreFocus: true,
+      })
+      .closed.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((parametres) => {
+        if (parametres) {
+          this.enregistrerParametres(parametres);
+          this.notifications.succes('Paramètres du tableau enregistrés.');
+        }
+      });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Panneau latéral (?detail=<id>)
+  // ---------------------------------------------------------------------------
+
+  private synchroniserPanneau(id: string | null): void {
+    if (id === this.panneauId) {
       return;
     }
-    this.deplacer(evenement.item.data, evenement.container.data);
+    if (this.panneau) {
+      // Fermé par l'adresse (bouton Précédent) : rien d'autre à faire.
+      const panneau = this.panneau;
+      this.panneau = null;
+      this.panneauId = null;
+      panneau.close();
+    }
+    if (id) {
+      this.ouvrirPanneau(id);
+    }
+  }
+
+  private ouvrirPanneau(id: string): void {
+    const reference = this.dialogue.open<unknown, DonneesPanneauCandidature, PanneauCandidature>(
+      PanneauCandidature,
+      {
+        data: { id, surModification: (c) => this.remplacerCandidature(c) },
+        ariaLabelledBy: ID_TITRE_PANNEAU,
+        panelClass: 'panneau-lateral-cadre',
+        backdropClass: ['dialogue-fond', 'panneau-lateral-fond'],
+        width: '560px',
+        maxWidth: '100vw',
+        height: '100%',
+        positionStrategy: this.overlay.position().global().top('0').right('0'),
+        autoFocus: '[data-fermer]',
+        restoreFocus: true,
+        closeOnNavigation: false,
+      },
+    );
+    this.panneau = reference;
+    this.panneauId = id;
+    reference.closed.subscribe(() => {
+      if (this.panneau !== reference) {
+        return;
+      }
+      // Fermé par l'utilisateur (Échap, bouton, clic sur le fond) : retirer ?detail de l'adresse.
+      this.panneau = null;
+      this.panneauId = null;
+      if (id !== this.detailInitial) {
+        this.location.back();
+      } else {
+        this.naviguer({ [PARAMS.detail]: null }, true);
+      }
+    });
+  }
+
+  private remplacerCandidature(candidature: Candidature): void {
+    this.candidatures.update((liste) => liste.map((c) => (c.id === candidature.id ? candidature : c)));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Déplacements
+  // ---------------------------------------------------------------------------
+
+  protected surDeplacement({ carte, statut }: Deplacement): void {
+    this.deplacer(carte, statut);
   }
 
   /** Déplacement commun au glisser-déposer et au menu. Statut final : confirmation d'abord. */
@@ -188,7 +391,7 @@ export class PageKanban {
           if (!aJour) {
             return;
           }
-          this.candidatures.update((liste) => liste.map((c) => (c.id === aJour.id ? aJour : c)));
+          this.remplacerCandidature(aJour);
           void this.annonceur.announce(
             `« ${titreOffre} » déplacée vers ${LIBELLES_STATUT[nouveauStatut]}.`,
             'polite',

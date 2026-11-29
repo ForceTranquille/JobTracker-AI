@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -40,12 +41,23 @@ import { SectionRelance } from './section-relance';
 type Action = 'score' | 'lettre' | 'relance' | 'notes' | 'statut';
 type Etat = 'chargement' | 'pret' | 'erreur';
 
+/** Données publiées une fois la candidature chargée (en-tête du panneau latéral). */
+export interface CandidatureChargee {
+  candidature: Candidature;
+  offre: OffreEmploi | null;
+  entreprise: Entreprise | null;
+}
+
 /**
- * Détail d'une candidature. ≥ 1024 px : contenu à gauche (en-tête, onglets Aperçu / Lettre / Historique),
- * panneau de score collant à droite. En dessous : une seule colonne, score après l'en-tête.
+ * Détail d'une candidature, réutilisé par la page pleine (/candidatures/:id) et par le panneau latéral
+ * du tableau (?detail=<id>).
+ *   - mode « page » : titre h1, fil d'Ariane et titre du document mis à jour ; ≥ 1024 px, contenu à gauche
+ *     (en-tête, onglets Aperçu / Lettre / Historique) et panneau de score collant à droite.
+ *   - mode « panneau » : une seule colonne, sans h1 (le titre est dans l'en-tête du panneau).
+ * Chaque modification (statut, score, relance, notes) est publiée par « modifiee » : le tableau se met à jour.
  */
 @Component({
-  selector: 'app-page-detail-candidature',
+  selector: 'app-detail-candidature',
   imports: [
     DatePipe,
     ReactiveFormsModule,
@@ -65,8 +77,9 @@ type Etat = 'chargement' | 'pret' | 'erreur';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './detail-candidature.html',
   styleUrl: './detail-candidature.scss',
+  host: { '[class.panneau-lateral]': 'mode() === "panneau"' },
 })
-export class PageDetailCandidature {
+export class DetailCandidature {
   private readonly serviceCandidatures = inject(ServiceCandidatures);
   private readonly serviceOffres = inject(ServiceOffresEmploi);
   private readonly serviceEntreprises = inject(ServiceEntreprises);
@@ -75,8 +88,12 @@ export class PageDetailCandidature {
   private readonly entete = inject(ServiceEntete);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Paramètre de route :id. */
   readonly id = input.required<string>();
+  readonly mode = input<'page' | 'panneau'>('page');
+  /** Candidature chargée (avec son offre et son entreprise si disponibles). */
+  readonly chargee = output<CandidatureChargee>();
+  /** Candidature modifiée (statut, score, relance, notes) : à répercuter sur les listes. */
+  readonly modifiee = output<Candidature>();
 
   protected readonly etat = signal<Etat>('chargement');
   protected readonly candidature = signal<Candidature | null>(null);
@@ -132,7 +149,9 @@ export class PageDetailCandidature {
         switchMap((candidature) => this.serviceOffres.obtenir(candidature.offreEmploiId)),
         tap((offre) => {
           this.offre.set(offre);
-          this.entete.definirCourant(offre.titre);
+          if (this.mode() === 'page') {
+            this.entete.definirCourant(offre.titre);
+          }
         }),
         switchMap((offre) => this.serviceEntreprises.obtenir(offre.entrepriseId)),
         takeUntilDestroyed(this.destroyRef),
@@ -141,14 +160,19 @@ export class PageDetailCandidature {
         next: (entreprise) => {
           this.entreprise.set(entreprise);
           this.etat.set('pret');
+          this.publierChargement();
         },
-        error: () => this.etat.set(this.candidature() ? 'pret' : 'erreur'),
+        error: () => {
+          this.etat.set(this.candidature() ? 'pret' : 'erreur');
+          this.publierChargement();
+        },
       });
   }
 
   protected calculerScore(): void {
     this.executer('score', this.serviceCandidatures.calculerScore(this.id()), (score) => {
       this.candidature.update((c) => (c ? { ...c, score } : c));
+      this.publierModification();
       this.notifications.succes(`Score recalculé : ${score.valeur} sur 100.`);
     });
   }
@@ -246,10 +270,25 @@ export class PageDetailCandidature {
       requete.pipe(switchMap(() => this.serviceCandidatures.obtenir(this.id()))),
       (candidature) => {
         this.appliquer(candidature);
+        this.publierModification();
         apres?.();
         this.notifications.succes(message);
       },
     );
+  }
+
+  private publierChargement(): void {
+    const candidature = this.candidature();
+    if (candidature) {
+      this.chargee.emit({ candidature, offre: this.offre(), entreprise: this.entreprise() });
+    }
+  }
+
+  private publierModification(): void {
+    const candidature = this.candidature();
+    if (candidature) {
+      this.modifiee.emit(candidature);
+    }
   }
 
   private appliquer(candidature: Candidature): void {

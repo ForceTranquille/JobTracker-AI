@@ -1,13 +1,52 @@
-<app-entete-page
-  titre="Candidatures"
-  description="Glissez une carte d’une colonne à l’autre, ou utilisez son menu « Déplacer vers… », pour changer son statut."
-/>
+<app-entete-page titre="Candidatures">
+  @if (etat() === 'pret' && total() > 0) {
+    <div actions class="outils">
+      <fieldset class="segments">
+        <legend class="visuellement-masque">Affichage</legend>
+        <label class="segment">
+          <input
+            type="radio"
+            name="vue-candidatures"
+            value="tableau"
+            class="visuellement-masque"
+            [checked]="vue() === 'tableau'"
+            (change)="definirVue('tableau')"
+          />
+          <app-icone nom="colonnes" [taille]="14" />Tableau
+        </label>
+        <label class="segment">
+          <input
+            type="radio"
+            name="vue-candidatures"
+            value="liste"
+            class="visuellement-masque"
+            [checked]="vue() === 'liste'"
+            (change)="definirVue('liste')"
+          />
+          <app-icone nom="liste" [taille]="14" />Liste
+        </label>
+      </fieldset>
+      @if (vue() === 'tableau') {
+        <button
+          appBouton
+          taille="sm"
+          icone="parametres"
+          type="button"
+          aria-haspopup="dialog"
+          (click)="ouvrirParametres()"
+        >
+          <span class="libelle-parametres">Paramètres du tableau</span>
+        </button>
+      }
+    </div>
+  }
+</app-entete-page>
 
 @switch (etat()) {
   @case ('chargement') {
-    <div class="tableau" aria-busy="true">
+    <div class="squelette-tableau" aria-busy="true">
       @for (s of statuts; track s) {
-        <div class="colonne colonne--squelette">
+        <div class="colonne-squelette">
           <app-squelette
             [lignes]="1"
             [hauteur]="14"
@@ -46,86 +85,31 @@
         </button>
       </app-etat-vide>
     } @else {
-      <div class="filtres" role="search" aria-label="Filtrer les candidatures">
-        <div class="saisie-recherche recherche">
-          <app-icone nom="recherche" />
-          <label class="visuellement-masque" for="kanban-recherche"
-            >Rechercher par poste ou entreprise</label
-          >
-          <input
-            id="kanban-recherche"
-            class="saisie"
-            type="search"
-            placeholder="Poste ou entreprise"
-            [value]="filtres().recherche"
-            (input)="definirRecherche($event)"
-          />
-        </div>
-        <label class="visuellement-masque" for="kanban-score">Score minimal</label>
-        <select
-          id="kanban-score"
-          class="saisie score"
-          [value]="filtres().scoreMinimum ?? ''"
-          (change)="definirScore($event)"
-        >
-          <option value="">Tous les scores</option>
-          <option value="40">Score de 40 et plus</option>
-          <option value="70">Score de 70 et plus</option>
-        </select>
-        <label class="case">
-          <input
-            type="checkbox"
-            [checked]="filtres().relanceDue"
-            (change)="definirRelance($event)"
-          />
-          Relance due
-        </label>
-        <p class="resume" aria-live="polite">{{ resume() }}</p>
-        @if (filtrage()) {
-          <button
-            appBouton
-            variante="fantome"
-            taille="sm"
-            icone="fermer"
-            type="button"
-            (click)="reinitialiser()"
-          >
-            Effacer les filtres
-          </button>
-        }
-      </div>
+      <app-barre-filtres
+        [filtres]="filtres()"
+        [entreprises]="optionsEntreprises()"
+        [resume]="resume()"
+        (filtresChange)="definirFiltres($event)"
+      />
 
-      <div class="tableau" cdkDropListGroup>
-        @for (statut of statuts; track statut) {
-          @let cartes = colonnes()[statut];
-          <section class="colonne" [attr.aria-labelledby]="'colonne-' + statut">
-            <h2 class="colonne__titre" [id]="'colonne-' + statut">
-              <app-pastille-statut [statut]="statut" [nu]="true" />
-              <span class="compteur chiffres"
-                >{{ cartes.length
-                }}<span class="visuellement-masque">
-                  {{ cartes.length > 1 ? 'candidatures' : 'candidature' }}</span
-                ></span
-              >
-            </h2>
-            <ul
-              class="liste"
-              cdkDropList
-              [cdkDropListData]="statut"
-              (cdkDropListDropped)="deposer($event)"
-            >
-              @for (carte of cartes; track carte.candidature.id) {
-                <li class="element" cdkDrag [cdkDragData]="carte">
-                  <app-carte-kanban [carte]="carte" (deplacer)="deplacer(carte, $event)" />
-                  <div class="emplacement" *cdkDragPlaceholder></div>
-                </li>
-              } @empty {
-                <li class="vide">{{ filtrage() ? 'Aucun résultat' : 'Aucune candidature' }}</li>
-              }
-            </ul>
-          </section>
-        }
-      </div>
+      @if (vue() === 'tableau') {
+        <app-tableau-kanban
+          [cartes]="visibles()"
+          [totaux]="totaux()"
+          [parametres]="parametres()"
+          [filtrage]="filtrage()"
+          (deplacer)="surDeplacement($event)"
+          (basculerColonne)="basculerColonne($event)"
+          (basculerCouloir)="basculerCouloir($event)"
+          (nouvelle)="nouvelleCandidature.ouvrir()"
+        />
+      } @else {
+        <app-liste-candidatures
+          [cartes]="visibles()"
+          [filtrage]="filtrage()"
+          (ouvrir)="ouvrirDetail($event)"
+        />
+      }
     }
   }
 }

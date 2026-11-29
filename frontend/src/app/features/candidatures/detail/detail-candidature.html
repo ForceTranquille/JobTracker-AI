@@ -17,7 +17,9 @@
       message="Elle a peut-être été supprimée, ou l’API ne répond pas."
     >
       <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
-      <a appBouton variante="fantome" routerLink="/candidatures">Retour aux candidatures</a>
+      @if (mode() === 'page') {
+        <a appBouton variante="fantome" routerLink="/candidatures">Retour aux candidatures</a>
+      }
     </app-etat-vide>
   }
   @default {
@@ -30,7 +32,9 @@
               <span class="relance-due"><app-icone nom="relance" [taille]="14" />Relance due</span>
             }
           </div>
-          <h1 class="titre" tabindex="-1" data-titre-page>{{ offre()?.titre ?? 'Candidature' }}</h1>
+          @if (mode() === 'page') {
+            <h1 class="titre" tabindex="-1" data-titre-page>{{ offre()?.titre ?? 'Candidature' }}</h1>
+          }
           <div class="meta">
             @if (entreprise(); as e) {
               <span class="meta__entreprise"

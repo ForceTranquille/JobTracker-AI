@@ -75,9 +75,24 @@ Durées `--duree-rapide` (120 ms), `--duree` (180 ms) et `--duree-lente` (260 ms
 | `ServiceConfirmation` | Confirmation (`alertdialog`). Le focus initial est sur « Annuler » ; le bouton est rouge si l’action est destructive |
 | `ServiceNotifications` | Notifications (MatSnackBar stylée) : succès, info, avertissement, erreur. Annoncées en `aria-live` poli |
 
-Composants applicatifs notables : la palette de commandes (`core/palette`), le champ « Entreprise » en combobox (`features/candidatures/creation/champ-entreprise.ts`) et la carte du Kanban (`features/candidatures/kanban/carte-kanban.ts`).
+Composants applicatifs notables : la palette de commandes (`core/palette`), le champ « Entreprise » en combobox (`features/candidatures/creation/champ-entreprise.ts`) et la page Candidatures (voir plus bas).
 
 Material n’est plus utilisé que pour MatSnackBar, dont l’apparence est réglée par les jetons. Le CDK fournit le glisser-déposer, les superpositions, les dialogues, les menus et l’accessibilité (piège à focus, `LiveAnnouncer`).
+
+## Page Candidatures (à la manière d’Azure Boards)
+
+Fichiers : `features/candidatures/kanban/` (page, tableau, liste, carte, filtres, paramètres) et `features/candidatures/panneau/`.
+
+- **Barre d’outils** : titre, sélecteur de vue **Tableau | Liste** (groupe de boutons radio natifs stylé en contrôle segmenté, flèches au clavier) et « Paramètres du tableau » (dialogue CDK). Dessous, la barre de filtres en ligne (`role="search"`) : mot-clé, Entreprise, Type d’emploi et Mode de travail (boutons de divulgation `aria-expanded` ouvrant des cases à cocher natives), score minimal (50 ou 75), « Relance due » (`aria-pressed`). Un filtre actif prend le contour accent ; les filtres actifs sont repris en puces retirables (« Retirer le filtre Entreprise : Desjardins »), suivies de « Effacer les filtres » et du résumé « 2 candidatures sur 12 ». Le nombre de résultats est annoncé 600 ms après la dernière frappe.
+- **Adresse** (`etat-url.ts`) : `?vue=liste&q=…&entreprise=e1,e2&score=75&relance=1&type=Contrat&mode=Hybride&detail=<id>`. Les filtres remplacent l’entrée d’historique ; la vue et le panneau en ajoutent une (le bouton Précédent ferme le panneau). La coquille ne déplace plus le focus quand seuls les paramètres changent.
+- **Colonnes** : en-tête avec point de statut, nom et nombre ; avec une limite, « 2/5 », et au-delà, fond avertissement + icône + texte « Limite dépassée » (nom accessible « 6 candidatures, limite de 5 dépassée »). Une colonne repliée devient un bandeau de 44 px (bouton « Déplier la colonne … » avec `aria-expanded`, libellé pivoté) qui reste une zone de dépôt. Refusée et Abandonnée sont repliées par défaut. « Nouvelle candidature » est en tête de Brouillon.
+- **Couloirs** : « À relancer » (relance due) et « Autres », chacun repliable. Le couloir est dérivé : déposer dans un autre couloir ne change que le statut. Une seule grille CSS garde les colonnes alignées entre l’en-tête et les couloirs.
+- **Cartes** : barre gauche de 3 px selon la plage de score de la carte (**≥ 75 succès, 50 à 74 avertissement, < 50 danger, sans score neutre**, `plageScoreCarte`), le score étant toujours écrit ; ligne méta (numéro `#A3F2` en chasse fixe, date relative), titre (3 lignes au plus), entreprise, champs en paires libellé/valeur (Score, Relance, Mode), puis jusqu’à 3 étiquettes de compétences manquantes (suffixes « (obligatoire) » et explications retirés) et « +N ». Chaque champ s’active ou se masque dans les paramètres.
+- **Panneau latéral** : CDK Dialog ancré à droite, 560 px, plein écran sous 640 px, fond assombri sans flou. En-tête : numéro, titre (`h2`, nom du dialogue), « Ouvrir en pleine page », fermer (focus initial). Le corps est `app-detail-candidature` en mode `panneau` (une colonne, sans `h1`), le même composant que la page `/candidatures/:id`. Chaque modification est répercutée sur le tableau.
+- **Liste** : tableau dense triable (`aria-sort`, boutons dans les en-têtes, légende masquée qui décrit le tri) ; le titre est un lien, toute la ligne est cliquable, l’anneau de focus est dessiné sur la ligne. Sous 768 px, chaque ligne devient une carte.
+- **Paramètres** (`parametres-tableau.ts`) : clé `jobtracker.tableau.parametres`, validés champ par champ à la lecture ; stockage bloqué ou JSON invalide → valeurs par défaut.
+
+Note : les seuils de la barre des cartes (75/50) suivent la demande produit et diffèrent de ceux de l’anneau et des pastilles de score (70/40, `niveau-score.ts`). Sur la page Candidatures, seule la plage de carte est utilisée (barre et point de la vue Liste).
 
 ## Règles d’accessibilité (WCAG 2.2 AA)
 
@@ -88,13 +103,13 @@ Material n’est plus utilisé que pour MatSnackBar, dont l’apparence est rég
 5. **Tout contrôle a un nom** : `<label for>` visible ou masqué, sinon `aria-label` sur les boutons-icônes.
 6. **Erreurs de formulaire** : message sous le champ, relié par `aria-describedby`, avec `aria-invalid="true"`. À l’envoi, le focus va au premier champ invalide et le nombre d’erreurs est annoncé.
 7. **Dialogues** : focus piégé, `Échap` ferme, et le focus revient à l’élément d’origine (CDK Dialog).
-8. **Alternatives au glisser-déposer** (2.5.7) : chaque carte du Kanban a un menu « Déplacer vers… ». Chaque déplacement est annoncé.
+8. **Alternatives au glisser-déposer** (2.5.7) : chaque carte du tableau a un menu « Déplacer vers… ». Chaque déplacement est annoncé.
 9. **Mises à jour annoncées** : notifications, progression de la création, résultats de recherche et déplacements, en `aria-live="polite"`.
 10. **Structure** : `lang="fr-CA"`, lien « Aller au contenu », repères (`header`, `nav`, `main`), un seul `h1` par page, titre de document par route (« Tableau de bord · JobTracker »).
 11. **Focus non masqué** (2.4.11) : `scroll-padding` compense la barre haute collante et la barre d’enregistrement.
 12. **Mouvement réduit respecté** ; aucun contenu ne clignote.
 
-Contrôles automatisés : `src/app/a11y/axe.spec.ts` exécute axe-core (règles WCAG A et AA) sur la coquille, la carte du Kanban, la connexion, l’anneau de score et l’état vide. Les règles `color-contrast` et `target-size` sont désactivées dans jsdom, qui ne calcule ni rendu ni mise en page ; le contraste est vérifié par le script sur les jetons.
+Contrôles automatisés : `src/app/a11y/axe.spec.ts` exécute axe-core (règles WCAG A et AA) sur la coquille, la page Candidatures (page entière, barre de filtres, carte avec étiquettes, couloirs et colonne repliée, vue Liste, panneau latéral), la connexion, l’anneau de score et l’état vide. Les règles `color-contrast` et `target-size` sont désactivées dans jsdom, qui ne calcule ni rendu ni mise en page ; le contraste est vérifié par le script sur les jetons.
 
 ## Rédaction
 
