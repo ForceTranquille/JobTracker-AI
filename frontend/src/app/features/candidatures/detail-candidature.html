@@ -1,0 +1,94 @@
+<a mat-button routerLink="/tableau"><mat-icon>arrow_back</mat-icon> Tableau</a>
+
+@if (candidature(); as c) {
+  <header class="entete">
+    <div>
+      <h1>
+        @if (offre(); as o) {
+          <a [routerLink]="['/offres', o.id]">{{ o.titre }}</a>
+        } @else {
+          Candidature
+        }
+      </h1>
+      <p class="sous-titre">
+        {{ entreprise()?.nom ?? '…' }}
+        @if (c.dateCandidature) { · postulée le {{ c.dateCandidature | date: 'longDate' }} }
+        · créée le {{ c.createdAtUtc | date: 'mediumDate' }}
+      </p>
+    </div>
+    <span class="statut" [class.termine]="c.estTerminee">{{ c.statut | libelle: 'statut' }}</span>
+  </header>
+
+  <div class="grille">
+    <div class="colonne">
+      <app-carte-score [score]="c.score" [enCours]="actionEnCours() === 'score'" (calculer)="calculerScore()" />
+      <app-section-lettre
+        [lettre]="lettre()"
+        [enCours]="actionEnCours() === 'lettre'"
+        (generer)="genererLettre($event)"
+        (echecCopie)="copieImpossible()"
+      />
+    </div>
+
+    <div class="colonne">
+      @if (!c.estTerminee) {
+        <mat-card>
+          <mat-card-header><mat-card-title>Changer le statut</mat-card-title></mat-card-header>
+          <mat-card-content class="pile">
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>Nouveau statut</mat-label>
+              <mat-select [formControl]="nouveauStatut">
+                @for (s of statuts; track s) {
+                  <mat-option [value]="s">{{ s | libelle: 'statut' }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>Commentaire (facultatif)</mat-label>
+              <input matInput [formControl]="commentaire" maxlength="1000" />
+            </mat-form-field>
+            <button
+              mat-flat-button
+              type="button"
+              (click)="changerStatut()"
+              [disabled]="nouveauStatut.invalid || actionEnCours() === 'statut'"
+            >
+              Appliquer
+            </button>
+          </mat-card-content>
+        </mat-card>
+      }
+
+      <app-section-relance
+        [dateRelance]="c.dateRelance"
+        [relanceDue]="c.relanceEstDue"
+        [estTerminee]="c.estTerminee"
+        [enCours]="actionEnCours() === 'relance'"
+        (planifierLe)="planifierRelance($event)"
+        (annuler)="annulerRelance()"
+      />
+
+      <mat-card>
+        <mat-card-header><mat-card-title>Notes</mat-card-title></mat-card-header>
+        <mat-card-content>
+          <mat-form-field class="plein">
+            <mat-label>Vos notes</mat-label>
+            <textarea matInput rows="6" [formControl]="notes"></textarea>
+          </mat-form-field>
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="enregistrerNotes()"
+            [disabled]="notes.pristine || actionEnCours() === 'notes'"
+          >
+            <mat-icon>save</mat-icon> Enregistrer les notes
+          </button>
+        </mat-card-content>
+      </mat-card>
+
+      <app-historique [evenements]="c.historique" />
+    </div>
+  </div>
+} @else {
+  <mat-progress-bar mode="indeterminate" />
+}

@@ -1,0 +1,48 @@
+.grille {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 1rem;
+  padding-top: 1rem;
+}
+
+.pleine {
+  grid-column: 1 / -1;
+}
+
+.competences {
+  margin-top: 1rem;
+}
+
+.ligne {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+
+  .nom {
+    flex: 1;
+  }
+
+  .annees {
+    width: 110px;
+  }
+
+  button {
+    margin-top: 0.5rem;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.info {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 799px) {
+  .grille {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

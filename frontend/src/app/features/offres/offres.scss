@@ -1,0 +1,25 @@
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.table-defilante {
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    min-width: 720px;
+  }
+}
+
+.vide {
+  color: var(--mat-sys-on-surface-variant);
+}

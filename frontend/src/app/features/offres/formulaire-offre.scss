@@ -1,0 +1,45 @@
+.grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+  padding-top: 0.5rem;
+}
+
+.pleine {
+  grid-column: 1 / -1;
+}
+
+.ligne-entreprise {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+
+  .extensible {
+    flex: 1;
+  }
+
+  button {
+    margin-top: 0.5rem;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@media (max-width: 599px) {
+  .grille {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ligne-entreprise {
+    flex-direction: column;
+    align-items: stretch;
+
+    button {
+      margin: 0 0 1rem;
+    }
+  }
+}
