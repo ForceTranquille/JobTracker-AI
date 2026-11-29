@@ -37,7 +37,10 @@ public static class DependencyInjection
                 + "dans les secrets utilisateur ou dans une variable d'environnement.");
         }
 
-        services.AddDbContext<JobTrackerDbContext>(options => options.UseSqlServer(chaineConnexion));
+        // Nouvelles tentatives sur les erreurs transitoires de SQL Server (réveil d'une base Azure SQL serverless
+        // en pause, conteneur SQL Server encore en démarrage, coupure réseau brève).
+        services.AddDbContext<JobTrackerDbContext>(options =>
+            options.UseSqlServer(chaineConnexion, sql => sql.EnableRetryOnFailure()));
 
         services.AddScoped<IEntrepriseRepository, EntrepriseRepository>();
         services.AddScoped<IOffreEmploiRepository, OffreEmploiRepository>();

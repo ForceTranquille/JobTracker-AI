@@ -21,7 +21,7 @@ namespace JobTracker.Api.Tests;
 /// La connexion SQLite reste ouverte pendant toute la durée de vie de la fabrique : la base en mémoire
 /// existe tant qu'elle l'est. Une fabrique est partagée par les tests d'une même classe (<c>IClassFixture</c>).
 /// </remarks>
-public sealed class FabriqueApi : WebApplicationFactory<Program>
+public class FabriqueApi : WebApplicationFactory<Program>
 {
     /// <summary>Nom d'utilisateur du compte de test.</summary>
     public const string NomUtilisateur = "test";
@@ -43,7 +43,7 @@ public sealed class FabriqueApi : WebApplicationFactory<Program>
     /// <summary>Crée un client HTTP sans jeton.</summary>
     public HttpClient CreerClient() => CreateClient(new WebApplicationFactoryClientOptions
     {
-        // HTTPS : la redirection HTTPS est active hors de l'environnement de développement.
+        // HTTPS : comme derrière Azure App Service (la redirection « Https:Rediriger » est désactivée par défaut).
         BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false,
     });
