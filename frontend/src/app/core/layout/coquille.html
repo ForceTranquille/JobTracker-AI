@@ -1,0 +1,44 @@
+<mat-sidenav-container class="conteneur">
+  <mat-sidenav
+    #navigation
+    class="navigation"
+    [mode]="estMobile() ? 'over' : 'side'"
+    [opened]="!estMobile()"
+    [fixedInViewport]="estMobile()"
+  >
+    <div class="marque">JobTracker-AI</div>
+    <mat-nav-list>
+      @for (lien of liens; track lien.chemin) {
+        <a
+          mat-list-item
+          [routerLink]="lien.chemin"
+          routerLinkActive
+          #actif="routerLinkActive"
+          [activated]="actif.isActive"
+          (click)="estMobile() && navigation.close()"
+        >
+          <mat-icon matListItemIcon>{{ lien.icone }}</mat-icon>
+          <span matListItemTitle>{{ lien.libelle }}</span>
+        </a>
+      }
+      <button mat-list-item type="button" (click)="deconnexion()">
+        <mat-icon matListItemIcon>logout</mat-icon>
+        <span matListItemTitle>Déconnexion</span>
+      </button>
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="barre">
+      @if (estMobile()) {
+        <button mat-icon-button type="button" aria-label="Ouvrir le menu" (click)="navigation.toggle()">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <span>Suivi des candidatures</span>
+    </mat-toolbar>
+    <main class="contenu">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

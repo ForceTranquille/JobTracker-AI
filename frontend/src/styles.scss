@@ -1,0 +1,48 @@
+@use '@angular/material' as mat;
+
+// Thème Material 3 (palette azur), clair ou sombre selon le système.
+html {
+  color-scheme: light dark;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+// Les messages d'erreur peuvent contenir plusieurs lignes (erreurs de validation 400).
+.snack-erreur .mat-mdc-snack-bar-label {
+  white-space: pre-line;
+}
+
+// Aperçu de glisser-déposer du tableau Kanban (inséré dans <body>, hors du composant).
+.cdk-drag-preview {
+  box-sizing: border-box;
+  border-radius: 8px;
+  box-shadow: var(--mat-sys-level3);
+}
+
+.cdk-drag-animating {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}

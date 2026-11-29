@@ -1,0 +1,90 @@
+<h1>Nouvelle offre d'emploi</h1>
+
+<mat-card>
+  <mat-card-content>
+    <form [formGroup]="formulaire" (ngSubmit)="soumettre()" class="grille">
+      <mat-form-field class="pleine">
+        <mat-label>Titre du poste</mat-label>
+        <input matInput formControlName="titre" required />
+        @if (formulaire.controls.titre.hasError('required')) {
+          <mat-error>Le titre est obligatoire.</mat-error>
+        } @else if (formulaire.controls.titre.hasError('maxlength')) {
+          <mat-error>200 caractères au maximum.</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="pleine ligne-entreprise">
+        <mat-form-field class="extensible">
+          <mat-label>Entreprise</mat-label>
+          <mat-select formControlName="entrepriseId" required>
+            @for (entreprise of entreprises(); track entreprise.id) {
+              <mat-option [value]="entreprise.id">{{ entreprise.nom }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>Choisissez ou créez une entreprise.</mat-error>
+        </mat-form-field>
+        <button mat-stroked-button type="button" (click)="creationEntreprise.set(!creationEntreprise())">
+          <mat-icon>{{ creationEntreprise() ? 'close' : 'add_business' }}</mat-icon>
+          {{ creationEntreprise() ? 'Fermer' : 'Nouvelle entreprise' }}
+        </button>
+      </div>
+
+      @if (creationEntreprise()) {
+        <app-nouvelle-entreprise-en-ligne class="pleine" (creee)="entrepriseCreee($event)" />
+      }
+
+      <mat-form-field class="pleine">
+        <mat-label>Description</mat-label>
+        <textarea matInput formControlName="description" rows="10" required></textarea>
+        <mat-hint>Collez le texte complet de l'offre : l'IA en extraira les compétences.</mat-hint>
+        <mat-error>La description est obligatoire.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>URL de l'offre</mat-label>
+        <input matInput formControlName="url" type="url" placeholder="https://…" />
+        <mat-error>Entrez une URL absolue en http ou https.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Localisation</mat-label>
+        <input matInput formControlName="localisation" placeholder="Montréal, QC" />
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Type d'emploi</mat-label>
+        <mat-select formControlName="typeEmploi">
+          @for (type of typesEmploi; track type) {
+            <mat-option [value]="type">{{ type | libelle: 'typeEmploi' }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Mode de travail</mat-label>
+        <mat-select formControlName="modeTravail">
+          @for (mode of modesTravail; track mode) {
+            <mat-option [value]="mode">{{ mode | libelle: 'modeTravail' }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Salaire minimum (CAD, facultatif)</mat-label>
+        <input matInput type="number" min="0" formControlName="salaireMinimum" />
+        <mat-error>Le salaire ne peut pas être négatif.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Salaire maximum (CAD, facultatif)</mat-label>
+        <input matInput type="number" min="0" formControlName="salaireMaximum" />
+        <mat-error>Le salaire ne peut pas être négatif.</mat-error>
+      </mat-form-field>
+
+      <div class="pleine actions">
+        <a mat-button routerLink="/offres">Annuler</a>
+        <button mat-flat-button type="submit" [disabled]="envoi()">Enregistrer l'offre</button>
+      </div>
+    </form>
+  </mat-card-content>
+</mat-card>

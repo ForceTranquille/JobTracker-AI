@@ -1,0 +1,73 @@
+<h1>Mon profil</h1>
+
+@if (chargement()) {
+  <mat-progress-bar mode="indeterminate" />
+} @else {
+  @if (!existe()) {
+    <p class="info">Aucun profil enregistré : remplissez ce formulaire pour permettre le calcul des scores.</p>
+  }
+  <form [formGroup]="formulaire" (ngSubmit)="enregistrer()">
+    <mat-card>
+      <mat-card-content class="grille">
+        <mat-form-field>
+          <mat-label>Nom complet</mat-label>
+          <input matInput formControlName="nomComplet" autocomplete="name" required />
+          <mat-error>Le nom complet est obligatoire (200 caractères au maximum).</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Titre professionnel</mat-label>
+          <input matInput formControlName="titre" placeholder="Développeur full stack .NET / Angular" required />
+          <mat-error>Le titre est obligatoire (200 caractères au maximum).</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Années d'expérience</mat-label>
+          <input matInput type="number" min="0" formControlName="anneesExperience" required />
+          <mat-error>Entrez un nombre positif ou nul.</mat-error>
+        </mat-form-field>
+        <mat-form-field class="pleine">
+          <mat-label>Résumé du CV</mat-label>
+          <textarea matInput formControlName="resumeCv" rows="14" required></textarea>
+          <mat-hint>Collez le texte de votre CV : il sert à rédiger les lettres de motivation.</mat-hint>
+          <mat-error>Le texte du CV est obligatoire.</mat-error>
+        </mat-form-field>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="competences">
+      <mat-card-header>
+        <mat-card-title>Compétences</mat-card-title>
+        <mat-card-subtitle>Comparées aux compétences des offres pour calculer le score</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content formArrayName="competences">
+        @for (ligne of competences.controls; track ligne; let i = $index) {
+          <div class="ligne" [formGroupName]="i">
+            <mat-form-field class="nom">
+              <mat-label>Compétence</mat-label>
+              <input matInput formControlName="nom" required />
+              <mat-error>Nom obligatoire (100 caractères au maximum).</mat-error>
+            </mat-form-field>
+            <mat-form-field class="annees">
+              <mat-label>Années</mat-label>
+              <input matInput type="number" min="0" formControlName="anneesExperience" required />
+              <mat-error>≥ 0</mat-error>
+            </mat-form-field>
+            <button mat-icon-button type="button" (click)="retirerCompetence(i)" aria-label="Retirer la compétence">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+        } @empty {
+          <p class="info">Aucune compétence pour l'instant.</p>
+        }
+        <button mat-stroked-button type="button" (click)="ajouterCompetence()">
+          <mat-icon>add</mat-icon> Ajouter une compétence
+        </button>
+      </mat-card-content>
+    </mat-card>
+
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="envoi()">
+        <mat-icon>save</mat-icon> Enregistrer le profil
+      </button>
+    </div>
+  </form>
+}

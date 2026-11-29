@@ -327,6 +327,70 @@ Le texte d'une offre vient d'un tiers et peut contenir des phrases du type « ig
 
 Par défaut (`Ia:Fournisseur=Fake`), le service factice est utilisé : extraction par mots-clés et lettre de substitution fixe, clairement identifiée. Pour l'IA réelle, définir `Ia:Fournisseur=Claude` et la clé `Ia:CleApi` dans les secrets utilisateur (voir [Clé de l'API Claude](#clé-de-lapi-claude)). Si la clé manque ou si l'API Claude échoue (réseau, délai, code HTTP d'erreur, réponse illisible), l'API répond **503** « Service d'IA indisponible » avec un message en français, sans jamais exposer la clé.
 
+## Frontend Angular
+
+Le dossier `frontend/` contient l'interface web : **Angular 21** (composants autonomes, signaux, zoneless), **Angular Material 21** (thème Material 3) et le **CDK** pour le glisser-déposer. Toute l'interface est en français (Québec) ; les dates sont affichées avec la locale `fr-CA`.
+
+### Prérequis et lancement
+
+Prérequis : [Node.js 22 LTS](https://nodejs.org/) (npm 10 ou plus).
+
+```bash
+# 1. Lancer l'API sur le profil https (port 7080), visé par le proxy de développement
+dotnet run --project src/JobTracker.Api --launch-profile https
+
+# 2. Dans un autre terminal
+cd frontend
+npm install
+npm start
+```
+
+Ouvrir <http://localhost:4200> et se connecter avec le compte configuré (voir [Configuration du compte et de la clé JWT](#configuration-du-compte-et-de-la-clé-jwt)). En développement, `ng serve` relaie `/api/*` vers `https://localhost:7080` (`frontend/proxy.conf.json`, certificat de développement accepté) : les services appellent des URL relatives (`/api/...`), donc aucune configuration CORS n'est nécessaire et, en production, le frontend peut être servi depuis la même origine que l'API. Si le certificat HTTPS de développement n'est pas encore approuvé : `dotnet dev-certs https --trust`.
+
+### Écrans
+
+| Route | Écran |
+|---|---|
+| `/connexion` | Connexion (nom d'utilisateur et mot de passe) |
+| `/tableau` | Kanban : une colonne par statut ; glisser une carte change le statut (`PUT …/statut`), avec retour en arrière si l'API refuse la transition (422). Cartes : titre de l'offre, entreprise, pastille de score, indicateur « Relance due ». Bouton « Nouvelle candidature ». |
+| `/offres` | Liste des offres (tableau) et bouton « Nouvelle offre » |
+| `/offres/nouvelle` | Formulaire d'offre, avec création rapide d'une entreprise sans quitter la page |
+| `/offres/:id` | Détail de l'offre : compétences (obligatoires en plein, souhaitées en contour) et « Analyser avec l'IA » |
+| `/candidatures/:id` | Détail : score (jauge, points forts en vert, manques en orange), « Calculer le score », lettre de motivation (ton facultatif, bouton « Copier »), changement de statut, relance (calendrier, annulation), notes et historique |
+| `/profil` | Profil : nom, titre, années d'expérience, texte du CV et liste de compétences modifiable |
+| `/competences` | Compétences à apprendre, classées, avec une barre proportionnelle au nombre d'offres |
+
+### Architecture
+
+```text
+frontend/src/app/
+├── core/
+│   ├── auth/       ServiceAuthentification, intercepteurJeton, gardeAuthentification
+│   ├── http/       intercepteurErreurs, jeton de contexte IGNORER_ERREUR_404, messageErreur
+│   ├── layout/     Coquille (barre d'outils + navigation latérale adaptative)
+│   ├── models/     Interfaces et énumérations TypeScript alignées sur les DTO de l'API
+│   └── services/   Un service HTTP par ressource (candidatures, offres, entreprises, profil, compétences)
+├── features/       connexion, tableau, offres, candidatures, profil, competences (routes chargées à la demande)
+└── shared/         Libellés français des énumérations, pipe « libelle », pastille de score, dates
+```
+
+- **Authentification** : `ServiceAuthentification` garde la session dans un signal ; le jeton est stocké dans `sessionStorage` (accès protégé par `try/catch`) et `estConnecte` (signal calculé) tient compte de l'expiration — une minuterie ferme la session à l'échéance du jeton.
+- **Intercepteurs fonctionnels** : `intercepteurJeton` ajoute `Authorization: Bearer <jeton>` aux appels `/api/*` (sauf la connexion) ; `intercepteurErreurs` affiche les `ProblemDetails` dans une `MatSnackBar` (pour 400, la liste des erreurs de validation ; pour 503, « Le service d'IA est indisponible : … ») et, sur 401, déconnecte puis renvoie vers `/connexion`. Une requête marquée par le jeton de contexte `IGNORER_ERREUR_404` (ex. `GET /api/profil` avant la création du profil) est laissée à l'appelant.
+- **Garde** : `gardeAuthentification` (`CanActivateFn`) protège toutes les routes sauf `/connexion` et conserve l'URL demandée (`?retour=`).
+- **Composants** : autonomes, `ChangeDetectionStrategy.OnPush`, `input()` / `output()`, `inject()`, nouveau flux de contrôle (`@if`, `@for`), formulaires réactifs typés ; les paramètres de route arrivent par `withComponentInputBinding`.
+- **Contrat avec l'API** : énumérations échangées en texte (noms C# exacts : `Postulee`, `TempsPlein`, `Teletravail`…), `DateOnly` au format `AAAA-MM-JJ`, `DateTime` en ISO 8601 UTC.
+- **Polices** : Roboto et Material Icons sont fournies par npm (`@fontsource/roboto`, `material-icons`) : aucune dépendance à un CDN.
+
+### Tests et build
+
+```bash
+cd frontend
+npm run test:ci     # tests unitaires Vitest, une seule exécution (npm test : mode surveillance)
+npm run build       # build de production dans frontend/dist/frontend
+```
+
+Les tests couvrent le service d'authentification (stockage du jeton, expiration), les deux intercepteurs (en-tête `Authorization`, messages d'erreur, 401, 404 ignoré), la garde et le regroupement des candidatures par statut du Kanban (`grouperParStatut`).
+
 ## Feuille de route
 
 - [x] 1. Squelette de la solution
@@ -335,7 +399,7 @@ Par défaut (`Ia:Fournisseur=Fake`), le service factice est utilisé : extractio
 - [x] 4. Infrastructure (EF Core + Claude)
 - [x] 5. API (JWT, Scalar)
 - [x] 6. Score de correspondance
-- [ ] 7. Frontend Angular
+- [x] 7. Frontend Angular
 - [ ] 8. Tests / Docker / CI-CD / Azure
 - [ ] 9. Portfolio
 
