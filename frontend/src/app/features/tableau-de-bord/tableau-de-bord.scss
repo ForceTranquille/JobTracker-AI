@@ -376,3 +376,25 @@
     padding: var(--espace-5);
   }
 }
+
+// Carte « Offres suggérées »
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2) var(--espace-4);
+  color: var(--couleur-texte-secondaire);
+
+  p {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espace-2);
+  }
+
+  .valeur {
+    font-size: var(--texte-2xl);
+    font-weight: var(--graisse-demi);
+    color: var(--couleur-texte);
+  }
+}

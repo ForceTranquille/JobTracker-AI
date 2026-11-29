@@ -34,18 +34,22 @@
 
     <nav class="navigation" aria-label="Navigation principale">
       <ul>
-        @for (lien of liens; track lien.chemin) {
+        @for (lien of liens(); track lien.chemin) {
           <li>
             <a
               class="lien"
               [routerLink]="lien.chemin"
               routerLinkActive="actif"
               ariaCurrentWhenActive="page"
-              [attr.title]="replie() && !estMobile() ? lien.libelle : null"
+              [attr.title]="replie() && !estMobile() ? (lien.nomAccessible ?? lien.libelle) : null"
               (click)="fermerTiroirSiMobile()"
             >
               <app-icone [nom]="lien.icone" />
               <span class="libelle">{{ lien.libelle }}</span>
+              @if (lien.pastille) {
+                <span class="compteur-nav chiffres" aria-hidden="true">{{ lien.pastille > 99 ? '99+' : lien.pastille }}</span>
+                <span class="visuellement-masque">, {{ lien.pastille }} {{ lien.pastille > 1 ? 'nouvelles' : 'nouvelle' }}</span>
+              }
             </a>
           </li>
         }

@@ -20,3 +20,6 @@ export type ModeTravail = (typeof MODES_TRAVAIL)[number];
 
 export const IMPORTANCES_COMPETENCE = ['Obligatoire', 'Souhaitee'] as const;
 export type ImportanceCompetence = (typeof IMPORTANCES_COMPETENCE)[number];
+
+export const STATUTS_SUGGESTION = ['Nouvelle', 'Ignoree', 'Ajoutee'] as const;
+export type StatutSuggestion = (typeof STATUTS_SUGGESTION)[number];

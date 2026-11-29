@@ -1,4 +1,4 @@
-import { ImportanceCompetence, ModeTravail, StatutCandidature, TypeEmploi } from './enums';
+import { ImportanceCompetence, ModeTravail, StatutCandidature, StatutSuggestion, TypeEmploi } from './enums';
 
 /** Date sans heure (DateOnly côté API) au format « yyyy-MM-dd ». */
 export type DateIso = string;
@@ -187,4 +187,50 @@ export interface LettreMotivationReponse {
 export interface CompetenceAApprendre {
   nom: string;
   nombreOffres: number;
+}
+
+// ---------- Offres suggérées ----------
+
+/** Offre collectée automatiquement (Adzuna ou offres d'exemple), notée par rapport au profil. */
+export interface OffreSuggeree {
+  id: string;
+  /** « Adzuna », « Exemple »… : à citer à l'affichage. */
+  source: string;
+  idExterne: string;
+  titre: string;
+  nomEntreprise: string;
+  lieu: string | null;
+  url: string;
+  extrait: string;
+  datePublication: DateIso | null;
+  salaire: Salaire | null;
+  score: ScoreCorrespondance | null;
+  competences: CompetenceRequise[];
+  statut: StatutSuggestion;
+  candidatureId: string | null;
+  collecteeLeUtc: DateHeureUtc;
+}
+
+/** Bilan de POST /api/offres-suggerees/actualiser. */
+export interface CollecteResultat {
+  fournisseur: string;
+  recherches: number;
+  trouvees: number;
+  nouvelles: number;
+  analysees: number;
+  erreurs: string[];
+}
+
+/** Réponse 201 de POST /api/offres-suggerees/{id}/ajouter. */
+export interface OffreSuggereeAjoutee {
+  candidatureId: string;
+  offreEmploiId: string;
+}
+
+/** GET /api/offres-suggerees/resume : pastille de navigation et carte du tableau de bord. */
+export interface ResumeOffresSuggerees {
+  fournisseur: string;
+  nombreNouvelles: number;
+  meilleurScore: number | null;
+  derniereCollecteUtc: DateHeureUtc | null;
 }

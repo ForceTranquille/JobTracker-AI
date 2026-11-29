@@ -1,0 +1,125 @@
+@let o = offre();
+<article class="carte" [class.carte--ajoutee]="o.statut === 'Ajoutee'" [attr.aria-labelledby]="ids.titre">
+  <div class="entete">
+    @if (o.score; as s) {
+      <app-pastille-score [valeur]="s.valeur" class="score" />
+    } @else {
+      <app-badge class="score">Non noté</app-badge>
+    }
+    <div class="entete__textes">
+      <h2 class="titre" [id]="ids.titre">
+        <a class="titre__lien" [href]="o.url" target="_blank" rel="noopener noreferrer"
+          >{{ o.titre }}<span class="visuellement-masque"> (ouvre un nouvel onglet)</span
+          ><app-icone nom="lienExterne" [taille]="14" class="titre__icone"
+        /></a>
+      </h2>
+      <p class="meta">
+        <span class="meta__entreprise">{{ o.nomEntreprise }}</span>
+        @if (o.lieu) {
+          <span class="meta__element"><app-icone nom="lieu" [taille]="14" />{{ o.lieu }}</span>
+        }
+        <span class="meta__element"><app-icone nom="calendrier" [taille]="14" />{{ quand() }}</span>
+        @if (salaire(); as montant) {
+          <span class="meta__element"><app-icone nom="salaire" [taille]="14" />{{ montant }}</span>
+        }
+      </p>
+    </div>
+    @if (o.source === sourceExemple) {
+      <app-badge ton="info" class="badge-exemple">Offre d’exemple</app-badge>
+    }
+  </div>
+
+  @if (manques().visibles.length > 0 || pointsForts().length > 0) {
+    <dl class="competences">
+      @if (pointsForts().length > 0) {
+        <div class="competences__groupe">
+          <dt>Points forts</dt>
+          <dd>
+            <ul class="etiquettes">
+              @for (p of pointsForts(); track p) {
+                <li class="etiquette etiquette--fort">{{ p }}</li>
+              }
+            </ul>
+          </dd>
+        </div>
+      }
+      @if (manques().visibles.length > 0) {
+        <div class="competences__groupe">
+          <dt>À travailler</dt>
+          <dd>
+            <ul class="etiquettes">
+              @for (m of manques().visibles; track m) {
+                <li class="etiquette">{{ m }}</li>
+              }
+              @if (manques().reste > 0) {
+                <li class="etiquette etiquette--reste">
+                  <span aria-hidden="true">+{{ manques().reste }}</span
+                  ><span class="visuellement-masque">et {{ manques().reste }} autres</span>
+                </li>
+              }
+            </ul>
+          </dd>
+        </div>
+      }
+    </dl>
+  }
+
+  @if (o.extrait) {
+    <p class="extrait" [id]="ids.extrait" [class.extrait--replie]="extraitLong() && !extraitDeplie()">{{ o.extrait }}</p>
+    @if (extraitLong()) {
+      <button
+        type="button"
+        class="voir-plus"
+        [attr.aria-expanded]="extraitDeplie()"
+        [attr.aria-controls]="ids.extrait"
+        (click)="basculerExtrait()"
+      >
+        {{ extraitDeplie() ? 'Voir moins' : 'Voir plus' }}
+      </button>
+    }
+  }
+
+  <div class="pied">
+    <p class="source">
+      @if (o.source === sourceAdzuna) {
+        Source :
+        <a href="https://www.adzuna.ca" target="_blank" rel="noopener noreferrer"
+          >Adzuna<span class="visuellement-masque"> (ouvre un nouvel onglet)</span></a
+        >
+      } @else {
+        Source : {{ o.source }}
+      }
+    </p>
+    <div class="actions">
+      @switch (o.statut) {
+        @case ('Nouvelle') {
+          <button appBouton variante="fantome" taille="sm" icone="masquer" type="button" [disabled]="occupee()"
+            (click)="ignorer.emit(o)">
+            Ignorer<span class="visuellement-masque"> « {{ o.titre }} »</span>
+          </button>
+          <button appBouton variante="primaire" taille="sm" icone="ajouter" type="button" [disabled]="occupee()"
+            [chargement]="occupee()" (click)="ajouter.emit(o)">
+            Ajouter à mes candidatures<span class="visuellement-masque"> : « {{ o.titre }} »</span>
+          </button>
+        }
+        @case ('Ignoree') {
+          <button appBouton variante="secondaire" taille="sm" icone="restaurer" type="button" [disabled]="occupee()"
+            (click)="restaurer.emit(o)">
+            Restaurer<span class="visuellement-masque"> « {{ o.titre }} »</span>
+          </button>
+          <button appBouton variante="primaire" taille="sm" icone="ajouter" type="button" [disabled]="occupee()"
+            [chargement]="occupee()" (click)="ajouter.emit(o)">
+            Ajouter à mes candidatures<span class="visuellement-masque"> : « {{ o.titre }} »</span>
+          </button>
+        }
+        @case ('Ajoutee') {
+          @if (o.candidatureId) {
+            <a appBouton variante="secondaire" taille="sm" iconeFin="flecheDroite" [routerLink]="['/candidatures', o.candidatureId]">
+              Voir la candidature<span class="visuellement-masque"> « {{ o.titre }} »</span>
+            </a>
+          }
+        }
+      }
+    </div>
+  </div>
+</article>

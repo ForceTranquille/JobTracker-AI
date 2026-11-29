@@ -1,0 +1,154 @@
+<app-entete-page
+  titre="Offres suggérées"
+  description="Offres des deux derniers jours, collectées chaque matin et classées selon votre profil."
+>
+  <button
+    actions
+    appBouton
+    variante="primaire"
+    icone="rafraichir"
+    type="button"
+    [chargement]="actualisation()"
+    [disabled]="actualisation()"
+    (click)="actualiser()"
+  >
+    {{ actualisation() ? 'Actualisation…' : 'Actualiser maintenant' }}
+  </button>
+</app-entete-page>
+
+@if (estExemple()) {
+  <div class="alerte alerte--info bandeau" role="note">
+    <app-icone nom="info" />
+    <p>
+      Ces offres sont des exemples. Ajoutez vos clés Adzuna gratuites pour recevoir de vraies offres.
+      <a [href]="urlAide" target="_blank" rel="noopener noreferrer"
+        >Comment configurer Adzuna<span class="visuellement-masque"> (ouvre un nouvel onglet)</span></a
+      >
+    </p>
+  </div>
+}
+
+<div class="outils">
+  <app-onglets
+    class="outils__onglets"
+    libelle="Statut des offres suggérées"
+    [onglets]="onglets()"
+    [actif]="ongletActif()"
+    (actifChange)="changerOnglet($event)"
+  />
+  <div class="filtre">
+    <label class="filtre__libelle" for="filtre-score-suggestions">Score minimal</label>
+    <select id="filtre-score-suggestions" class="saisie filtre__select" (change)="definirScore($event)">
+      <option value="" [selected]="scoreMin() === null">Tous</option>
+      @for (seuil of seuils; track seuil) {
+        <option [value]="seuil" [selected]="scoreMin() === seuil">{{ seuil }} et plus</option>
+      }
+    </select>
+  </div>
+</div>
+
+@for (statut of statuts; track statut) {
+  <div
+    class="panneau"
+    role="tabpanel"
+    tabindex="-1"
+    [id]="'panneau-' + statut"
+    [attr.aria-labelledby]="'onglet-' + statut"
+    [hidden]="ongletActif() !== statut"
+  >
+    @if (ongletActif() === statut) {
+      @switch (etat()) {
+        @case ('chargement') {
+          <app-squelette [lignes]="6" libelle="Chargement des offres suggérées…" />
+        }
+        @case ('erreur') {
+          <app-etat-vide
+            variante="erreur"
+            icone="horsLigne"
+            titre="Impossible de charger les offres suggérées"
+            message="Vérifiez que l’API est démarrée, puis réessayez."
+          >
+            <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+          </app-etat-vide>
+        }
+        @default {
+          @if (visibles().length > 0) {
+            <ul class="liste-offres" [attr.aria-label]="'Offres ' + (statut === 'Nouvelle' ? 'nouvelles' : statut === 'Ignoree' ? 'ignorées' : 'ajoutées')">
+              @for (o of visibles(); track o.id) {
+                <li>
+                  <app-carte-offre-suggeree
+                    [offre]="o"
+                    [occupee]="estOccupee(o.id)"
+                    (ajouter)="ajouter($event)"
+                    (ignorer)="ignorer($event)"
+                    (restaurer)="restaurer($event)"
+                  />
+                </li>
+              }
+            </ul>
+          } @else if (nombreChargees() > 0) {
+            <app-etat-vide
+              icone="rechercheVide"
+              [titre]="'Aucune offre avec un score de ' + scoreMin() + ' ou plus'"
+              message="Baissez le score minimal pour voir les autres offres."
+            >
+              <button appBouton type="button" (click)="retirerFiltre()">Afficher toutes les offres</button>
+            </app-etat-vide>
+          } @else {
+            @switch (statut) {
+              @case ('Nouvelle') {
+                @if (jamaisCollecte()) {
+                  <app-etat-vide
+                    icone="suggestions"
+                    titre="Aucune offre suggérée pour l’instant"
+                    message="Lancez une première collecte : JobTracker cherche les offres .NET, C# et Angular des deux derniers jours dans neuf villes du Québec."
+                  >
+                    <button appBouton variante="primaire" icone="rafraichir" type="button" [disabled]="actualisation()" (click)="actualiser()">
+                      Actualiser maintenant
+                    </button>
+                  </app-etat-vide>
+                } @else {
+                  <app-etat-vide
+                    icone="reussi"
+                    titre="Toutes les offres ont été traitées"
+                    message="Les nouvelles offres arrivent chaque matin. Vous pouvez aussi lancer une collecte maintenant."
+                  >
+                    <button appBouton icone="rafraichir" type="button" [disabled]="actualisation()" (click)="actualiser()">
+                      Actualiser maintenant
+                    </button>
+                  </app-etat-vide>
+                }
+              }
+              @case ('Ignoree') {
+                <app-etat-vide
+                  icone="vide"
+                  titre="Aucune offre ignorée"
+                  message="Les offres que vous écartez sont rangées ici ; vous pourrez les restaurer."
+                />
+              }
+              @default {
+                <app-etat-vide
+                  icone="vide"
+                  titre="Aucune offre ajoutée"
+                  message="Les offres ajoutées à vos candidatures apparaissent ici, avec un lien vers la candidature."
+                />
+              }
+            }
+          }
+        }
+      }
+    }
+  </div>
+}
+
+<p class="note-source">
+  @if (estExemple()) {
+    Les offres d’exemple sont fictives et générées localement, sans appel réseau. Avec des clés Adzuna, la collecte
+    interroge l’API officielle d’Adzuna chaque matin.
+  } @else {
+    Offres d’emploi fournies par
+    <a href="https://www.adzuna.ca" target="_blank" rel="noopener noreferrer"
+      >Adzuna<span class="visuellement-masque"> (ouvre un nouvel onglet)</span></a
+    >. Chaque titre mène à l’annonce d’origine ; la collecte a lieu chaque matin.
+  }
+</p>

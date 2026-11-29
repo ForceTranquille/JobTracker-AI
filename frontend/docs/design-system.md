@@ -75,6 +75,8 @@ Durées `--duree-rapide` (120 ms), `--duree` (180 ms) et `--duree-lente` (260 ms
 | `ServiceConfirmation` | Confirmation (`alertdialog`). Le focus initial est sur « Annuler » ; le bouton est rouge si l’action est destructive |
 | `ServiceNotifications` | Notifications (MatSnackBar stylée) : succès, info, avertissement, erreur. Annoncées en `aria-live` poli |
 
+Page Offres suggérées (`features/offres-suggerees/`) : cartes `app-carte-offre-suggeree` (pastille de score ou badge « Non noté », titre-lien vers l’annonce d’origine avec « (ouvre un nouvel onglet) » masqué, étiquettes vertes des points forts et neutres des compétences à travailler, extrait limité à 3 lignes avec « Voir plus » en `aria-expanded`, source et actions nommées par le titre de l’offre). Le compteur de la navigation (`.compteur-nav`) reprend le fond accent discret ; en barre repliée, il devient un point `--couleur-accent-texte` et le nombre reste dans le nom accessible (« Offres suggérées, 6 nouvelles »).
+
 Composants applicatifs notables : la palette de commandes (`core/palette`), le champ « Entreprise » en combobox (`features/candidatures/creation/champ-entreprise.ts`) et la page Candidatures (voir plus bas).
 
 Material n’est plus utilisé que pour MatSnackBar, dont l’apparence est réglée par les jetons. Le CDK fournit le glisser-déposer, les superpositions, les dialogues, les menus et l’accessibilité (piège à focus, `LiveAnnouncer`).

@@ -102,4 +102,34 @@ public class CalculateurCorrespondanceTests
         Assert.Equal(0, resultat.Valeur);
         Assert.Equal(CalculateurCorrespondance.MessageOffreSansCompetence, Assert.Single(resultat.Manques));
     }
+
+    [Fact]
+    public void Calculer_ListeDeCompetences_DonneLeMemeResultatQuUneOffre()
+    {
+        var profil = CreerProfil(3, ("C#", 3), ("Angular", 2));
+        CompetenceRequise[] competences =
+        [
+            CompetenceRequise.Creer("C#", anneesMinimum: 5),
+            CompetenceRequise.Creer("Docker", ImportanceCompetence.Souhaitee),
+        ];
+
+        var depuisListe = CalculateurCorrespondance.Calculer(profil, competences);
+        var depuisOffre = CalculateurCorrespondance.Calculer(profil, CreerOffre(competences));
+
+        Assert.Equal(depuisOffre.Valeur, depuisListe.Valeur);
+        Assert.Equal(depuisOffre.PointsForts, depuisListe.PointsForts);
+        Assert.Equal(depuisOffre.Manques, depuisListe.Manques);
+        Assert.Equal(new[] { "Docker" }, depuisListe.CompetencesManquantes);
+    }
+
+    [Fact]
+    public void Calculer_ListeVide_Retourne0AvecMessage()
+    {
+        var profil = CreerProfil(5, ("C#", 5));
+
+        var resultat = CalculateurCorrespondance.Calculer(profil, Array.Empty<CompetenceRequise>());
+
+        Assert.Equal(0, resultat.Valeur);
+        Assert.Equal(CalculateurCorrespondance.MessageOffreSansCompetence, Assert.Single(resultat.Manques));
+    }
 }

@@ -684,3 +684,39 @@ body.cdk-drag-dragging-actif,
     --point: var(--statut-#{$statut}-point);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Compteur de la navigation (offres suggérées nouvelles)
+// ---------------------------------------------------------------------------
+.compteur-nav {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: var(--rayon-plein);
+  background: var(--couleur-accent-discret);
+  color: var(--couleur-accent-texte);
+  font-size: var(--texte-xs);
+  font-weight: var(--graisse-demi);
+  line-height: 18px;
+  text-align: center;
+}
+
+// Barre latérale repliée : un simple point sur l'icône (le nombre reste dans le nom accessible).
+.coquille.repliee .lien:has(.compteur-nav) {
+  position: relative;
+
+  .compteur-nav {
+    position: absolute;
+    top: 1px;
+    right: 3px;
+    width: 8px;
+    min-width: 0;
+    height: 8px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--couleur-accent-texte);
+    color: transparent;
+  }
+}

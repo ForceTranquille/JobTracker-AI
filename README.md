@@ -42,6 +42,8 @@ Avant le premier lancement, configurer la clé JWT et le compte (voir [API et au
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
+> **Étape 9 : migration à générer avant de lancer l'API.** Cette version ajoute les tables des offres suggérées, mais la migration n'est pas versionnée : elle doit être créée sur le poste de développement (voir [Migration requise](#migration-requise)). Sans elle, `Migrate()` au démarrage échoue (EF Core 9+ refuse un modèle qui diffère de la dernière migration). Les tests (SQLite, `EnsureCreated`) n'en dépendent pas.
+
 Sans SDK .NET ni SQL Server installés, l'application complète (API, frontend et base) se lance aussi avec Docker : voir [Docker](#docker).
 
 ## Modèle du domaine
@@ -160,13 +162,15 @@ La couche Application orchestre les cas d'utilisation selon le patron **CQRS** a
 | Profil | `CreerOuMettreAJourProfilCommand` | `ObtenirProfilQuery` (`null` si aucun profil) |
 | Candidatures | `CreerCandidatureCommand`, `ChangerStatutCandidatureCommand`, `PlanifierRelanceCommand`, `AnnulerRelanceCommand`, `ModifierNotesCandidatureCommand`, `CalculerScoreCandidatureCommand`, `GenererLettreMotivationCommand` (IA) | `ObtenirCandidatureQuery`, `ListerCandidaturesQuery`, `ListerRelancesDuesQuery` |
 | Compétences | — | `ListerCompetencesAApprendreQuery` |
+| Offres suggérées | `CollecterOffresCommand`, `IgnorerOffreSuggereeCommand`, `RestaurerOffreSuggereeCommand`, `AjouterOffreSuggereeCommand` | `ListerOffresSuggereesQuery`, `ObtenirResumeOffresSuggereesQuery` |
 
 **Pipeline de validation.** `ValidationBehavior<TRequest, TResponse>` est un comportement de pipeline MediatR enregistré pour toutes les requêtes. Avant d'appeler le gestionnaire, il exécute tous les validateurs **FluentValidation** de la requête (messages en français, longueurs maximales reprises des constantes du domaine). S'il y a des erreurs, il lève une `ValidationApplicationException` contenant les messages regroupés par propriété, et le gestionnaire n'est jamais appelé. Trois types d'erreurs sont ainsi distingués, que l'API traduira en codes HTTP :
 
 - `ValidationApplicationException` : données d'entrée invalides (400) ;
 - `NotFoundException` : entité introuvable (404) ;
 - `DomainException` : règle métier violée, par exemple une transition de statut interdite (422 ou 409) ;
-- `ServiceIaIndisponibleException` : service d'IA injoignable, mal configuré ou réponse inexploitable (503).
+- `ServiceIaIndisponibleException` : service d'IA injoignable, mal configuré ou réponse inexploitable (503) ;
+- `FournisseurOffresIndisponibleException` : source d'offres (Adzuna) injoignable ou mal configurée (503).
 
 **Pourquoi MediatR 12.5.0 ?** C'est la dernière version publiée sous licence Apache-2.0. Depuis la version 13, MediatR est distribué sous licence commerciale. La version est donc figée volontairement dans `JobTracker.Application.csproj`.
 
@@ -174,7 +178,7 @@ La couche Application orchestre les cas d'utilisation selon le patron **CQRS** a
 
 La couche Infrastructure implémente les ports de l'Application :
 
-- **Persistance EF Core** : `JobTrackerDbContext` (tables `Entreprises`, `OffresEmploi`, `Profils`, `Candidatures`, `EvenementsCandidature`), une configuration `IEntityTypeConfiguration` par entité dans `Persistence/Configurations`, les dépôts dans `Persistence/Repositories` et `UnitOfWork` (`SauvegarderAsync` → `SaveChangesAsync`). Les objets valeur sont des types possédés : `Salaire` et `ScoreCorrespondance` dans les colonnes `Salaire_*` et `Score_*` de leur table (les listes du score en JSON), les compétences dans les tables `OffreEmploiCompetences` et `ProfilCompetences`. Les énumérations sont stockées en texte. La configuration reste indépendante du fournisseur : SQL Server pour l'application, SQLite en mémoire pour les tests.
+- **Persistance EF Core** : `JobTrackerDbContext` (tables `Entreprises`, `OffresEmploi`, `Profils`, `Candidatures`, `EvenementsCandidature`, `OffresSuggerees`, `OffreSuggereeCompetences`), une configuration `IEntityTypeConfiguration` par entité dans `Persistence/Configurations`, les dépôts dans `Persistence/Repositories` et `UnitOfWork` (`SauvegarderAsync` → `SaveChangesAsync`). Les objets valeur sont des types possédés : `Salaire` et `ScoreCorrespondance` dans les colonnes `Salaire_*` et `Score_*` de leur table (les listes du score en JSON), les compétences dans les tables `OffreEmploiCompetences` et `ProfilCompetences`. Les énumérations sont stockées en texte. La configuration reste indépendante du fournisseur : SQL Server pour l'application, SQLite en mémoire pour les tests.
 - **Service d'IA** (`IServiceIa`) : extraction de compétences et génération de texte. Le fournisseur se choisit avec `Ia:Fournisseur` : `Fake` (par défaut, déterministe et hors ligne) ou `Claude` (API Messages d'Anthropic, HttpClient typé).
 
 ### Base de données locale (LocalDB)
@@ -237,6 +241,12 @@ Toutes les routes `api/*` exigent un jeton JWT (`Authorization: Bearer <jeton>`)
 | `POST` | `/api/candidatures/{id}/score` | Calculer et enregistrer le score de correspondance | 200 + score |
 | `POST` | `/api/candidatures/{id}/lettre-motivation` | Rédiger par IA la lettre de motivation, corps facultatif `{ ton }` | 200 + `{ lettre }` |
 | `GET` | `/api/competences-a-apprendre` | Compétences manquantes les plus demandées (20 au plus) | 200 |
+| `GET` | `/api/offres-suggerees?statut=&scoreMin=` | Offres suggérées (`Nouvelle` par défaut, `Ignoree`, `Ajoutee`), par score décroissant | 200 |
+| `GET` | `/api/offres-suggerees/resume` | Source, nombre de nouvelles offres, meilleur score | 200 |
+| `POST` | `/api/offres-suggerees/actualiser` | Collecte immédiate → `{ fournisseur, recherches, trouvees, nouvelles, analysees, erreurs }` | 200 |
+| `POST` | `/api/offres-suggerees/{id}/ignorer` | Écarter une offre | 204 |
+| `POST` | `/api/offres-suggerees/{id}/restaurer` | Remettre une offre ignorée parmi les nouvelles | 204 |
+| `POST` | `/api/offres-suggerees/{id}/ajouter` | Créer entreprise, offre et candidature (`Brouillon`, score repris) → `{ candidatureId, offreEmploiId }` ; 422 si déjà ajoutée | 201 |
 
 ### Configuration du compte et de la clé JWT
 
@@ -274,6 +284,7 @@ Les erreurs sont renvoyées au format `application/problem+json` (RFC 9457) par 
 | 404 | Ressource introuvable (`NotFoundException`) | Candidature inconnue |
 | 422 | Règle métier violée (`DomainException`) | Transition `Brouillon` → `Entrevue` |
 | 503 | Service d'IA indisponible (`ServiceIaIndisponibleException`), titre « Service d'IA indisponible » ; si Anthropic répond par une erreur, le détail reprend le code HTTP, le type et le message du fournisseur (tronqué, jamais la clé) | Clé `Ia:CleApi` absente avec `Ia:Fournisseur=Claude` ; « L'API Claude a refusé la requête (HTTP 400, invalid_request_error). Message de Claude : Your credit balance is too low… » |
+| 503 | Source d'offres indisponible (`FournisseurOffresIndisponibleException`) ; message sans clé ni URL | Clés Adzuna invalides (HTTP 401) |
 | 500 | Erreur inattendue ; aucun détail technique hors de l'environnement `Development` | Base de données indisponible |
 
 Exemple de réponse 400 :
@@ -362,8 +373,8 @@ Le détail est dans [`frontend/docs/design-system.md`](frontend/docs/design-syst
 
 ### Accessibilité (WCAG 2.2 AA)
 
-- **Contrastes vérifiés automatiquement** : `npm run check:contrast` calcule le contraste de 67 paires de jetons dans chaque thème, soit 134 vérifications. Le seuil est de 4,5:1 pour le texte et de 3:1 pour l'interface ; le script échoue sous ces seuils et il est exécuté par `npm run test:ci`.
-- **axe-core dans Vitest** : la coquille, la page Candidatures (sélecteur de vue, filtres et puces, carte avec étiquettes, couloirs, colonne repliée et limite dépassée, vue Liste, panneau latéral), la connexion (avant et après des erreurs), l'anneau de score et l'état vide doivent passer sans aucune violation WCAG A ou AA. Un test témoin vérifie que axe détecte bien une violation. Les règles `color-contrast` et `target-size` sont désactivées dans jsdom, qui ne calcule ni rendu ni mise en page.
+- **Contrastes vérifiés automatiquement** : `npm run check:contrast` calcule le contraste de 69 paires de jetons dans chaque thème, soit 138 vérifications. Le seuil est de 4,5:1 pour le texte et de 3:1 pour l'interface ; le script échoue sous ces seuils et il est exécuté par `npm run test:ci`.
+- **axe-core dans Vitest** : la coquille, la page Candidatures (sélecteur de vue, filtres et puces, carte avec étiquettes, couloirs, colonne repliée et limite dépassée, vue Liste, panneau latéral), la connexion (avant et après des erreurs), la page Offres suggérées, l'anneau de score et l'état vide doivent passer sans aucune violation WCAG A ou AA. Un test témoin vérifie que axe détecte bien une violation. Les règles `color-contrast` et `target-size` sont désactivées dans jsdom, qui ne calcule ni rendu ni mise en page.
 - **Focus** visible sur tous les éléments interactifs (2 px couleur accent). Le focus est piégé puis rendu à l'élément d'origine dans les dialogues, le tiroir mobile et la palette. Après une navigation, le focus va au titre de la page.
 - **Structure** : lien « Aller au contenu », repères `header`, `nav` et `main`, `lang="fr-CA"`, titre de document par route (« Tableau de bord · JobTracker »).
 - **Pas d'information portée par la couleur seule** : un statut a un point et un libellé, un score son nombre. Les cibles font au moins 24 × 24 px.
@@ -398,6 +409,7 @@ La palette de commandes propose les actions (« Nouvelle candidature », « Nouv
 | `/offres/nouvelle` | Offre seule, sans candidature. Formulaire en sections ; l'entreprise est choisie dans la liste ou saisie (combobox) |
 | `/profil` | Sections Identité, Expérience, CV et Compétences (puces modifiables avec les années). Une barre d'enregistrement collante apparaît dès qu'il y a des modifications ; quitter la page sans enregistrer demande confirmation |
 | `/competences` | Classement avec barres proportionnelles et texte d'aide |
+| `/offres-suggerees` | Offres collectées chaque matin, par score décroissant. « Actualiser maintenant » (notification « 12 offres trouvées, 5 nouvelles »), onglets Nouvelles, Ignorées et Ajoutées, filtre de score minimal. Carte : score, titre (annonce d'origine dans un nouvel onglet, annoncé), entreprise, lieu, date, salaire, 3 points forts et 3 compétences à travailler, extrait replié sur 3 lignes (« Voir plus »), source, « Ajouter à mes candidatures » (notification avec « Voir la candidature ») et « Ignorer » (avec « Annuler ») ou « Restaurer ». Bandeau si les offres sont des exemples. Lien de navigation avec compteur (« Offres suggérées, 6 nouvelles ») et carte au tableau de bord |
 
 **Nouvelle candidature en une étape** (dialogue ouvert depuis la barre haute, la palette, le Kanban ou le tableau de bord) : on saisit l'entreprise (existante ou nouvelle), le titre du poste et le texte de l'offre, puis on clique « Créer et analyser ». L'orchestration enchaîne `POST /api/entreprises` (si l'entreprise est nouvelle), `POST /api/offres-emploi`, `POST …/analyse`, `POST /api/candidatures` et `POST …/score`. Une liste d'étapes annonce la progression (`aria-live`). L'analyse IA et le score sont facultatifs : un 503 de l'IA ou un profil absent devient l'avertissement non bloquant « Analyse IA indisponible, vous pourrez la relancer », et la candidature est créée quand même. Après un échec bloquant, « Réessayer » reprend à l'étape en échec sans recréer l'entreprise ni l'offre. À la fin, l'application ouvre le détail de la candidature.
 
@@ -434,15 +446,73 @@ npm run check:contrast   # contrastes seulement (node scripts/verifier-contraste
 npm run build            # build de production dans frontend/dist/frontend
 ```
 
-80 tests Vitest couvrent :
+97 tests Vitest couvrent :
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
 - les filtres du tableau et leur sérialisation dans l'adresse, les limites par colonne, les couloirs, les étiquettes tirées des manques du score, la lecture protégée des paramètres du tableau, les indicateurs du tableau de bord et les dates relatives ;
+- les offres suggérées : tri et filtre par score, étiquettes, salaire, messages, service HTTP et page (onglets, ajout, actualisation, bandeau d'exemple) ;
 - la palette de commandes au clavier (`aria-activedescendant`, flèches, `Entrée`, `Échap`) ;
 - le calcul du contraste WCAG et l'accessibilité axe-core.
 
 Bundle initial de production : 489 kB bruts, soit 129 kB transférés, contre 564 kB et 140 kB avant la refonte, grâce au retrait des composants Material.
+
+## Offres suggérées
+
+Chaque matin, JobTracker cherche les offres récentes qui correspondent au profil, les analyse et les classe par score, dans la page **Offres suggérées**. On les ajoute aux candidatures en un clic.
+
+### Fonctionnement
+
+1. **Collecte** (`CollecterOffresCommand`) : pour chaque couple mots-clés × ville de `Offres:Collecte`, la source d'offres (`IFournisseurOffres`) est interrogée. Par défaut : `.NET`, `C#`, `Angular`, `développeur full stack .NET` × Montréal, Laval, Terrebonne, Joliette, Trois-Rivières, Sherbrooke, Gatineau, Québec et Lévis, offres de 2 jours au plus, 20 par recherche. Une recherche en échec est signalée sans arrêter les autres.
+2. **Dédoublonnage** : une offre est identifiée par (`Source`, `IdExterne`), avec un index unique ; une offre déjà vue n'est jamais réenregistrée.
+3. **Analyse** : pour au plus `MaxAnalysesIaParCollecte` nouvelles offres (20 par défaut, pour maîtriser le coût avec Claude), le service d'IA extrait les compétences du titre et de l'extrait ; `CalculateurCorrespondance` calcule le score si un profil existe. Si l'IA est indisponible, l'offre est gardée sans score.
+4. **Traitement** : onglets Nouvelles, Ignorées et Ajoutées. « Ajouter à mes candidatures » trouve ou crée l'entreprise (nom sans tenir compte de la casse), crée l'offre d'emploi (extrait + « Source : … — lien », compétences, salaire) et une candidature au statut `Brouillon` avec le score, en une seule transaction.
+
+La collecte automatique est un `BackgroundService` (`CollecteQuotidienneService`) : chaque jour à `HeureLocale` dans `FuseauHoraire` (identifiant IANA, repli sur « Eastern Standard Time » puis sur le fuseau local). Une erreur est journalisée sans arrêter l'application. Le bouton « Actualiser maintenant » lance la même collecte.
+
+### Sources : Adzuna ou offres d'exemple
+
+Sans clés, la source est `FournisseurOffresExemple` : huit offres québécoises **fictives** (« Exemple — … », liens `example.com`), sans appel réseau. La page l'indique par un bandeau.
+
+Pour de vraies offres, créer un compte gratuit sur [developer.adzuna.com](https://developer.adzuna.com/) (identifiant d'application et clé), puis :
+
+```bash
+dotnet user-secrets set "Offres:Adzuna:AppId" "<app_id>" --project src/JobTracker.Api
+dotnet user-secrets set "Offres:Adzuna:AppKey" "<app_key>" --project src/JobTracker.Api
+```
+
+Avec docker compose, renseigner `ADZUNA_APP_ID` et `ADZUNA_APP_KEY` dans `.env` (transmis en `Offres__Adzuna__AppId` et `Offres__Adzuna__AppKey`). Les clés voyagent dans la chaîne de requête, comme l'exige Adzuna : l'URL n'est donc jamais journalisée (journaux d'`IHttpClientFactory` retirés pour ce client) ni reprise dans un message d'erreur.
+
+**Attribution** : les conditions d'Adzuna exigent de citer la source et de renvoyer vers l'annonce. Chaque carte affiche « Source : Adzuna » (lien vers adzuna.ca) et son titre mène à `redirect_url` ; la page rappelle la source en pied de page.
+
+### Configuration (`Offres:Collecte`)
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `MotsCles` | `.NET`, `C#`, `Angular`, `développeur full stack .NET` | Mots-clés recherchés (une liste fournie remplace celle par défaut) |
+| `Lieux` | les 9 villes ci-dessus | Villes recherchées |
+| `JoursMax` | `2` | Ancienneté maximale des offres |
+| `NombreMaxParRecherche` | `20` | Offres par recherche (50 au plus) |
+| `MaxAnalysesIaParCollecte` | `20` | Nouvelles offres analysées par collecte |
+| `HeureLocale` / `FuseauHoraire` | `07:30` / `America/Toronto` | Heure de la collecte quotidienne |
+| `Active` | `true` | Collecte automatique (jamais dans l'environnement `Testing`) |
+
+`Offres:Adzuna` accepte aussi `Pays` (`ca`) et `UrlBase`.
+
+### Extraction des compétences sans IA (service factice)
+
+`FakeServiceIa` reconnaît une soixantaine de technologies et leurs variantes (« Windows Forms » → WinForms, « K8s » → Kubernetes, « T-SQL » → SQL Server…), sans confondre Java et JavaScript, C# et C++, `.NET` et `ASP.NET`. Il lit l'offre ligne par ligne : les titres « Exigences », « Profil recherché », « Qualifications », « Skills »… rendent les compétences **obligatoires** ; « Atouts », « Un plus », « Nice to have », « Additional Skills »… et « Environnement technologique », « Stack », « Outils » les rendent **souhaitées** ; avant tout titre et sous « Responsabilités », elles sont obligatoires. Une marque sur la ligne (« (atout) », « is a plus », « requis ») l'emporte. « 5 ans », « 3+ years », « 3 à 5 ans » donnent le nombre minimal d'années (la mention la plus proche, valeurs de 0 à 30). Une compétence vue plusieurs fois est obligatoire si une occurrence l'est et garde le plus grand nombre d'années.
+
+### Migration requise
+
+Le modèle EF Core contient deux nouvelles tables, mais **la migration n'est pas incluse** : la générer, puis mettre la base à jour, avant de lancer l'API en développement :
+
+```bash
+dotnet ef migrations add AjoutOffresSuggerees --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api --output-dir Persistence/Migrations
+dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api
+```
+
+Les commandes `dotnet ef` passent par `FabriqueContexteConception` (`IDesignTimeDbContextFactory`) : elles ne démarrent plus l'API et n'ont besoin ni de la clé JWT ni des secrets. La chaîne de connexion est `ConnectionStrings__DefaultConnection` (variable d'environnement) si elle est définie, sinon la base LocalDB de développement ; `--connection "…"` permet d'en viser une autre. La CI exécute `dotnet ef migrations has-pending-model-changes` (non bloquant tant que cette migration n'est pas versionnée).
 
 ## Docker
 
@@ -501,7 +571,9 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
   - [x] Docker (image unique, docker compose)
   - [x] Intégration continue (GitHub Actions)
   - [ ] Déploiement Azure (prêt, à lancer)
-- [ ] 9. Portfolio
+- [x] 9. Offres suggérées (Adzuna, collecte quotidienne, IA factice par sections)
+  - [ ] Migration `AjoutOffresSuggerees` à générer et versionner
+- [ ] 10. Portfolio
 
 ## Auteur
 

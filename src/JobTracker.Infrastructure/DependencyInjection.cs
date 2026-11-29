@@ -1,6 +1,9 @@
 using JobTracker.Application.Abstractions.Ia;
+using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Application.Abstractions.Persistence;
+using JobTracker.Application.Common.Options;
 using JobTracker.Infrastructure.Ia;
+using JobTracker.Infrastructure.Offres;
 using JobTracker.Infrastructure.Persistence;
 using JobTracker.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +22,9 @@ public static class DependencyInjection
     public const string NomChaineConnexion = "DefaultConnection";
 
     /// <summary>
-    /// Enregistre EF Core (SQL Server), les dépôts, l'unité de travail et le service d'IA
-    /// (factice ou Claude selon <c>Ia:Fournisseur</c>).
+    /// Enregistre EF Core (SQL Server), les dépôts, l'unité de travail, le service d'IA
+    /// (factice ou Claude selon <c>Ia:Fournisseur</c>), la source des offres suggérées (Adzuna si ses clés sont
+    /// configurées, sinon les offres d'exemple) et la collecte quotidienne.
     /// </summary>
     /// <exception cref="InvalidOperationException">Si la chaîne de connexion est absente ou vide.</exception>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -46,9 +50,11 @@ public static class DependencyInjection
         services.AddScoped<IOffreEmploiRepository, OffreEmploiRepository>();
         services.AddScoped<IProfilRepository, ProfilRepository>();
         services.AddScoped<ICandidatureRepository, CandidatureRepository>();
+        services.AddScoped<IOffreSuggereeRepository, OffreSuggereeRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         AjouterServiceIa(services, configuration);
+        AjouterOffresSuggerees(services, configuration);
 
         return services;
     }
@@ -73,5 +79,34 @@ public static class DependencyInjection
         {
             services.AddSingleton<IServiceIa, FakeServiceIa>();
         }
+    }
+
+    private static void AjouterOffresSuggerees(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<OptionsCollecte>(configuration.GetSection(OptionsCollecte.Section));
+
+        var sectionAdzuna = configuration.GetSection(OptionsAdzuna.Section);
+        services.Configure<OptionsAdzuna>(sectionAdzuna);
+
+        var adzunaConfiguree = !string.IsNullOrWhiteSpace(sectionAdzuna[nameof(OptionsAdzuna.AppId)])
+            && !string.IsNullOrWhiteSpace(sectionAdzuna[nameof(OptionsAdzuna.AppKey)]);
+
+        if (adzunaConfiguree)
+        {
+            services.AddHttpClient<IFournisseurOffres, AdzunaFournisseurOffres>((fournisseurServices, client) =>
+                {
+                    var options = fournisseurServices.GetRequiredService<IOptions<OptionsAdzuna>>().Value;
+                    client.BaseAddress = new Uri(options.UrlBase, UriKind.Absolute);
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                })
+                // Les clés sont dans la chaîne de requête : aucun journal d'IHttpClientFactory (qui écrit l'URL).
+                .RemoveAllLoggers();
+        }
+        else
+        {
+            services.AddSingleton<IFournisseurOffres, FournisseurOffresExemple>();
+        }
+
+        services.AddHostedService<CollecteQuotidienneService>();
     }
 }

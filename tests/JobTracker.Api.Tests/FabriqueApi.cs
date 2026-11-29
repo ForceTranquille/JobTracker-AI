@@ -15,7 +15,8 @@ namespace JobTracker.Api.Tests;
 
 /// <summary>
 /// Hôte de test de l'API : environnement « Testing », configuration de test (clé JWT, compte unique,
-/// IA factice) et base SQLite en mémoire à la place de SQL Server.
+/// IA factice, offres suggérées d'exemple sans collecte automatique) et base SQLite en mémoire à la place
+/// de SQL Server.
 /// </summary>
 /// <remarks>
 /// La connexion SQLite reste ouverte pendant toute la durée de vie de la fabrique : la base en mémoire
@@ -78,6 +79,12 @@ public class FabriqueApi : WebApplicationFactory<Program>
             "Compte:MotDePasseHache",
             new PasswordHasher<string>().HashPassword("compte", MotDePasse));
         builder.UseSetting("Ia:Fournisseur", "Fake");
+
+        // Offres suggérées : offres d'exemple (aucune clé Adzuna, même si la machine en définit) et aucune
+        // collecte automatique pendant les tests.
+        builder.UseSetting("Offres:Adzuna:AppId", string.Empty);
+        builder.UseSetting("Offres:Adzuna:AppKey", string.Empty);
+        builder.UseSetting("Offres:Collecte:Active", "false");
 
         builder.ConfigureTestServices(services =>
         {

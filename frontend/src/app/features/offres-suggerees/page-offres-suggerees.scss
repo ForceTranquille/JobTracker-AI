@@ -1,0 +1,94 @@
+:host {
+  display: block;
+  max-width: 960px;
+}
+
+.bandeau {
+  margin-bottom: var(--espace-4);
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: inherit;
+    font-weight: var(--graisse-demi);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espace-3) var(--espace-4);
+  margin-bottom: var(--espace-4);
+  border-bottom: 1px solid var(--couleur-bordure-discrete);
+}
+
+.outils__onglets {
+  flex: 1 1 280px;
+  min-width: 0;
+
+  // Le filet est porté par la barre d'outils, sur toute la largeur.
+  ::ng-deep .liste {
+    border-bottom: 0;
+  }
+}
+
+.filtre {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  padding-bottom: var(--espace-1-5);
+}
+
+.filtre__libelle {
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+  white-space: nowrap;
+}
+
+.filtre__select {
+  width: auto;
+  min-width: 132px;
+  height: 32px;
+}
+
+.panneau:focus-visible {
+  outline: var(--focus-anneau);
+  outline-offset: var(--focus-decalage);
+  border-radius: var(--rayon-md);
+}
+
+.liste-offres {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-source {
+  margin-top: var(--espace-8);
+  max-width: 72ch;
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+
+  a {
+    color: var(--couleur-accent-texte);
+  }
+}
+
+@media (max-width: 640px) {
+  .filtre {
+    width: 100%;
+  }
+
+  .filtre__select {
+    flex: 1;
+  }
+}

@@ -59,6 +59,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/offres/detail-offre').then((m) => m.PageDetailOffre),
       },
       {
+        path: 'offres-suggerees',
+        title: 'Offres suggérées',
+        loadComponent: () =>
+          import('./features/offres-suggerees/page-offres-suggerees').then((m) => m.PageOffresSuggerees),
+      },
+      {
         path: 'competences',
         title: 'Compétences à apprendre',
         loadComponent: () => import('./features/competences/competences').then((m) => m.PageCompetences),

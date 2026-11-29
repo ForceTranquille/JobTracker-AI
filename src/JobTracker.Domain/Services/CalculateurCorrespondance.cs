@@ -55,7 +55,20 @@ public static class CalculateurCorrespondance
         ArgumentNullException.ThrowIfNull(profil);
         ArgumentNullException.ThrowIfNull(offre);
 
-        if (offre.Competences.Count == 0)
+        return Calculer(profil, offre.Competences);
+    }
+
+    /// <summary>
+    /// Calcule la correspondance entre le profil et une liste de compétences demandées (celles d'une offre
+    /// d'emploi ou d'une offre suggérée). Les éléments <c>null</c> sont ignorés.
+    /// </summary>
+    public static ResultatCorrespondance Calculer(Profil profil, IEnumerable<CompetenceRequise> competences)
+    {
+        ArgumentNullException.ThrowIfNull(profil);
+        ArgumentNullException.ThrowIfNull(competences);
+
+        var demandees = competences.Where(c => c is not null).ToList();
+        if (demandees.Count == 0)
         {
             return new ResultatCorrespondance(0, [], [MessageOffreSansCompetence], []);
         }
@@ -65,20 +78,20 @@ public static class CalculateurCorrespondance
         var competencesManquantes = new List<string>();
 
         var partObligatoires = EvaluerCompetences(
-            offre.Competences.Where(c => c.Importance == ImportanceCompetence.Obligatoire),
+            demandees.Where(c => c.Importance == ImportanceCompetence.Obligatoire),
             profil,
             pointsForts,
             manques,
             competencesManquantes);
 
         var partSouhaitees = EvaluerCompetences(
-            offre.Competences.Where(c => c.Importance == ImportanceCompetence.Souhaitee),
+            demandees.Where(c => c.Importance == ImportanceCompetence.Souhaitee),
             profil,
             pointsForts,
             manques,
             competencesManquantes);
 
-        var partExperience = EvaluerExperience(profil, offre, manques);
+        var partExperience = EvaluerExperience(profil, demandees, manques);
 
         var sommePonderee = PoidsExperience * partExperience;
         var sommePoids = PoidsExperience;
@@ -147,11 +160,14 @@ public static class CalculateurCorrespondance
     }
 
     /// <summary>
-    /// Évalue l'expérience globale par rapport au plus grand nombre d'années exigé par l'offre.
+    /// Évalue l'expérience globale par rapport au plus grand nombre d'années exigé (liste non vide).
     /// </summary>
-    private static double EvaluerExperience(Profil profil, OffreEmploi offre, List<string> manques)
+    private static double EvaluerExperience(
+        Profil profil,
+        IReadOnlyList<CompetenceRequise> competences,
+        List<string> manques)
     {
-        var anneesExigees = offre.Competences.Max(c => c.AnneesMinimum);
+        var anneesExigees = competences.Max(c => c.AnneesMinimum);
         if (anneesExigees is not { } exigees || exigees <= 0 || profil.AnneesExperience >= exigees)
         {
             return 1;
