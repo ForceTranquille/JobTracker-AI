@@ -26,6 +26,9 @@ public sealed class JobTrackerDbContext(DbContextOptions<JobTrackerDbContext> op
     /// <summary>Candidatures (score inclus ; historique dans une table liée).</summary>
     public DbSet<Candidature> Candidatures => Set<Candidature>();
 
+    /// <summary>Offres suggérées collectées automatiquement (score et compétences inclus).</summary>
+    public DbSet<OffreSuggeree> OffresSuggerees => Set<OffreSuggeree>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

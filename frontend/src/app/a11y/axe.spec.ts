@@ -25,6 +25,8 @@ import { parametresParDefaut } from '../features/candidatures/kanban/parametres-
 import { TableauKanban } from '../features/candidatures/kanban/tableau-kanban';
 import { PanneauCandidature } from '../features/candidatures/panneau/panneau-candidature';
 import { PageConnexion } from '../features/connexion/connexion';
+import { offreSuggereeTest } from '../features/offres-suggerees/donnees-test';
+import { PageOffresSuggerees } from '../features/offres-suggerees/page-offres-suggerees';
 import { AnneauScore } from '../shared/ui/anneau-score';
 import { EtatVide } from '../shared/ui/etat-vide';
 
@@ -298,5 +300,36 @@ describe('Accessibilité (axe-core, WCAG 2.2 A/AA)', () => {
       expect(fermer).toHaveBeenCalled();
       expect(await violations(racine)).toEqual([]);
     });
+  });
+  it('page Offres suggérées : onglets, filtre étiqueté, cartes, liens externes annoncés, bandeau d’exemple', async () => {
+    const fixture = await rendre(PageOffresSuggerees);
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne('/api/offres-suggerees/resume')
+      .flush({ fournisseur: 'Exemple', nombreNouvelles: 3, meilleurScore: 88, derniereCollecteUtc: '2026-11-29T12:30:00Z' });
+    http.expectOne((r) => r.url === '/api/offres-suggerees').flush([
+      offreSuggereeTest('1', { source: 'Exemple', url: 'https://example.com/offres/1' }),
+      offreSuggereeTest('2', {
+        score: null,
+        salaire: null,
+        extrait: 'Texte long. '.repeat(40),
+      }),
+      offreSuggereeTest('3', { score: { valeur: 88, pointsForts: ['C# (obligatoire)'], manques: [], calculeLeUtc: '2026-11-29T12:30:00Z' } }),
+    ]);
+    await fixture.whenStable();
+    const racine: HTMLElement = fixture.nativeElement;
+
+    expect(racine.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(racine.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Nouvelles');
+    expect(racine.querySelector('label[for="filtre-score-suggestions"]')?.textContent).toContain('Score minimal');
+    expect(racine.querySelector('.bandeau')?.textContent).toContain('Ces offres sont des exemples');
+    const liens = [...racine.querySelectorAll<HTMLAnchorElement>('a.titre__lien')];
+    expect(liens).toHaveLength(3);
+    expect(liens.every((a) => a.target === '_blank' && a.rel === 'noopener noreferrer')).toBe(true);
+    expect(liens[0].textContent).toContain('(ouvre un nouvel onglet)');
+    expect(racine.querySelector('button[aria-expanded="false"].voir-plus')?.textContent).toContain('Voir plus');
+    expect(racine.textContent).toContain('Offre d’exemple');
+    expect(racine.querySelector('a[href="https://www.adzuna.ca"]')?.textContent).toContain('Adzuna');
+    expect(await violations(racine)).toEqual([]);
   });
 });

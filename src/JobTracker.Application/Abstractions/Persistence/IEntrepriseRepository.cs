@@ -13,6 +13,12 @@ public interface IEntrepriseRepository
     /// <summary>Indique si une entreprise portant cet identifiant existe.</summary>
     Task<bool> ExisteAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Retourne l'entreprise portant ce nom (sans tenir compte de la casse ni des espaces superflus),
+    /// ou <c>null</c> s'il n'y en a aucune. Entité suivie.
+    /// </summary>
+    Task<Entreprise?> TrouverParNomAsync(string nom, CancellationToken cancellationToken = default);
+
     /// <summary>Retourne toutes les entreprises, triées par nom.</summary>
     Task<IReadOnlyList<Entreprise>> ListerAsync(CancellationToken cancellationToken = default);
 

@@ -53,6 +53,9 @@ services:
       Compte__MotDePasseHache: ${COMPTE_MOT_DE_PASSE_HACHE:?Définissez COMPTE_MOT_DE_PASSE_HACHE dans .env}
       Ia__Fournisseur: ${IA_FOURNISSEUR:-Fake}
       Ia__CleApi: ${IA_CLE_API:-}
+      # Offres suggérées (facultatif) : sans ces clés, les offres d'exemple sont utilisées.
+      Offres__Adzuna__AppId: ${ADZUNA_APP_ID:-}
+      Offres__Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
     restart: unless-stopped
 
 volumes:

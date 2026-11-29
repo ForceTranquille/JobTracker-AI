@@ -23,6 +23,7 @@ import { STATUTS_CANDIDATURE } from '../../core/models/enums';
 import { ServiceCandidatures } from '../../core/services/candidatures.service';
 import { ServiceCompetences } from '../../core/services/competences.service';
 import { ServiceEntreprises } from '../../core/services/entreprises.service';
+import { ServiceOffresSuggerees } from '../../core/services/offres-suggerees.service';
 import { ServiceOffresEmploi } from '../../core/services/offres-emploi.service';
 import { ServiceProfil } from '../../core/services/profil.service';
 import { dateRelative } from '../../shared/dates';
@@ -74,6 +75,7 @@ export class PageTableauDeBord {
   private readonly serviceEntreprises = inject(ServiceEntreprises);
   private readonly serviceCompetences = inject(ServiceCompetences);
   private readonly serviceProfil = inject(ServiceProfil);
+  private readonly serviceSuggestions = inject(ServiceOffresSuggerees);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly nouvelleCandidature = inject(ServiceNouvelleCandidature);
 
@@ -84,6 +86,8 @@ export class PageTableauDeBord {
   private readonly entreprises = signal<Entreprise[]>([]);
   protected readonly competences = signal<CompetenceAApprendre[] | null>(null);
   protected readonly profil = signal<Profil | null | undefined>(undefined);
+  /** Résumé des offres suggérées (carte « Offres suggérées ») ; null tant qu'il n'est pas chargé. */
+  protected readonly suggestions = this.serviceSuggestions.resume;
 
   protected readonly statuts = STATUTS_CANDIDATURE;
   protected readonly libellesStatut = LIBELLES_STATUT;
@@ -148,6 +152,7 @@ export class PageTableauDeBord {
 
   protected charger(): void {
     this.etat.set('chargement');
+    this.serviceSuggestions.rafraichirResume();
     forkJoin({
       candidatures: this.serviceCandidatures.lister(),
       relances: this.serviceCandidatures.listerRelancesDues(),

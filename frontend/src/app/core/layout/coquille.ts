@@ -19,9 +19,11 @@ import { filter, map } from 'rxjs';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 import { NomIcone } from '../../shared/ui/icones';
+import { libelleNavigation } from '../../features/offres-suggerees/offres-suggerees';
 import { ServiceNouvelleCandidature } from '../actions/service-nouvelle-candidature';
 import { ServiceAuthentification } from '../auth/service-authentification';
 import { ServicePalette } from '../palette/service-palette';
+import { ServiceOffresSuggerees } from '../services/offres-suggerees.service';
 import { PreferenceTheme, ServiceTheme } from '../theme/service-theme';
 import { ecrireLocal, lireLocal } from '../theme/stockage-local';
 import { ServiceEntete } from './service-entete';
@@ -30,6 +32,10 @@ interface LienNavigation {
   chemin: string;
   libelle: string;
   icone: NomIcone;
+  /** Pastille de compteur (offres suggérées nouvelles) ; absente si 0 ou inconnue. */
+  pastille?: number | null;
+  /** Nom accessible complet, s'il diffère du libellé (« Offres suggérées, 12 nouvelles »). */
+  nomAccessible?: string;
 }
 
 /** Données de route lues par la coquille. */
@@ -70,6 +76,7 @@ export class Coquille {
   protected readonly theme = inject(ServiceTheme);
   protected readonly palette = inject(ServicePalette);
   protected readonly nouvelleCandidature = inject(ServiceNouvelleCandidature);
+  private readonly offresSuggerees = inject(ServiceOffresSuggerees);
 
   private readonly barre = viewChild.required<ElementRef<HTMLElement>>('barre');
   private readonly boutonMenu = viewChild('boutonMenu', { read: ElementRef<HTMLElement> });
@@ -92,13 +99,23 @@ export class Coquille {
     return section ? [section, { libelle: this.entete.courant() ?? titre }] : [{ libelle: titre }];
   });
 
-  protected readonly liens: LienNavigation[] = [
-    { chemin: '/tableau-de-bord', libelle: 'Tableau de bord', icone: 'tableauDeBord' },
-    { chemin: '/candidatures', libelle: 'Candidatures', icone: 'candidatures' },
-    { chemin: '/offres', libelle: 'Offres', icone: 'offres' },
-    { chemin: '/competences', libelle: 'Compétences à apprendre', icone: 'apprendre' },
-    { chemin: '/profil', libelle: 'Profil', icone: 'profil' },
-  ];
+  protected readonly liens = computed<LienNavigation[]>(() => {
+    const nouvelles = this.offresSuggerees.resume()?.nombreNouvelles ?? null;
+    return [
+      { chemin: '/tableau-de-bord', libelle: 'Tableau de bord', icone: 'tableauDeBord' },
+      { chemin: '/candidatures', libelle: 'Candidatures', icone: 'candidatures' },
+      { chemin: '/offres', libelle: 'Offres', icone: 'offres' },
+      {
+        chemin: '/offres-suggerees',
+        libelle: 'Offres suggérées',
+        icone: 'suggestions',
+        pastille: nouvelles,
+        nomAccessible: libelleNavigation(nouvelles),
+      },
+      { chemin: '/competences', libelle: 'Compétences à apprendre', icone: 'apprendre' },
+      { chemin: '/profil', libelle: 'Profil', icone: 'profil' },
+    ];
+  });
 
   protected readonly optionsTheme: { valeur: PreferenceTheme; libelle: string; icone: NomIcone }[] = [
     { valeur: 'systeme', libelle: 'Thème du système', icone: 'systeme' },
@@ -111,6 +128,8 @@ export class Coquille {
   protected readonly toucheModifLongue = this.estMac ? 'Commande' : 'Contrôle';
 
   constructor() {
+    // Pastille « Offres suggérées » : chargée une fois ; la page et les actions la tiennent à jour.
+    this.offresSuggerees.rafraichirResume();
     this.route.set(this.routeProfonde());
     let cheminPrecedent: string | null = null;
     this.router.events

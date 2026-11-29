@@ -186,6 +186,44 @@
 
         <div class="colonne-droite">
           <app-carte
+            titre="Offres suggérées"
+            description="Collectées chaque matin selon votre profil"
+            idTitre="titre-suggestions"
+          >
+            <a
+              actions
+              appBouton
+              variante="fantome"
+              taille="sm"
+              routerLink="/offres-suggerees"
+              iconeFin="flecheDroite"
+              >Voir les offres</a
+            >
+            @if (suggestions(); as r) {
+              @if (r.nombreNouvelles > 0) {
+                <div class="suggestions">
+                  <p>
+                    <span class="valeur chiffres">{{ r.nombreNouvelles }}</span>
+                    {{ r.nombreNouvelles > 1 ? 'nouvelles offres à examiner' : 'nouvelle offre à examiner' }}
+                  </p>
+                  @if (r.meilleurScore !== null) {
+                    <p>
+                      Meilleure correspondance
+                      <app-pastille-score [valeur]="r.meilleurScore" />
+                    </p>
+                  }
+                </div>
+              } @else {
+                <p class="neutre">
+                  Aucune nouvelle offre pour l’instant. La prochaine collecte a lieu demain matin.
+                </p>
+              }
+            } @else {
+              <p class="neutre">Les offres récentes qui correspondent à votre profil, chaque matin.</p>
+            }
+          </app-carte>
+
+          <app-carte
             titre="Relances dues"
             idTitre="titre-relances"
             [sansMarge]="relancesDues().length > 0"

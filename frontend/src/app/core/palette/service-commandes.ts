@@ -73,6 +73,7 @@ export class ServiceCommandes {
       aller('tableau-de-bord', 'Tableau de bord', '/tableau-de-bord', 'tableauDeBord', 'accueil'),
       aller('candidatures', 'Candidatures', '/candidatures', 'candidatures', 'kanban tableau'),
       aller('offres', 'Offres', '/offres', 'offres', 'emplois postes'),
+      aller('offres-suggerees', 'Offres suggérées', '/offres-suggerees', 'suggestions', 'adzuna collecte nouvelles'),
       aller('competences', 'Compétences à apprendre', '/competences', 'apprendre', 'manques formation'),
       aller('profil', 'Profil', '/profil', 'profil', 'cv compétences'),
     ];

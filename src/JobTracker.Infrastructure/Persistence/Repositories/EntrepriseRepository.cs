@@ -19,6 +19,19 @@ public sealed class EntrepriseRepository(JobTrackerDbContext context) : IEntrepr
         context.Entreprises.AnyAsync(e => e.Id == id, cancellationToken);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Comparaison en minuscules traduite en SQL (<c>LOWER</c>) : insensible à la casse sur SQL Server comme sur
+    /// SQLite (sur SQLite, pour les lettres ASCII seulement).
+    /// </remarks>
+    public Task<Entreprise?> TrouverParNomAsync(string nom, CancellationToken cancellationToken = default)
+    {
+        var recherche = (nom ?? string.Empty).Trim().ToLowerInvariant();
+        return context.Entreprises
+            .OrderBy(e => e.CreatedAtUtc)
+            .FirstOrDefaultAsync(e => e.Nom.ToLower() == recherche, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Entreprise>> ListerAsync(CancellationToken cancellationToken = default) =>
         await context.Entreprises
             .AsNoTracking()

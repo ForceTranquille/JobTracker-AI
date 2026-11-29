@@ -42,6 +42,9 @@ const PAIRES: Paire[] = [
   ['couleur-accent', 'couleur-surface', I, 'contour d’un filtre actif'],
   ['couleur-accent', 'couleur-fond', I, 'contour d’un filtre actif (sur le fond de page)'],
   ['couleur-bordure-forte', 'couleur-surface', I, 'barre de carte sans score'],
+  // Offres suggérées : point du compteur de la navigation en barre repliée
+  ['couleur-accent-texte', 'couleur-surface-active', I, 'point « nouvelles offres suggérées » sur le lien actif'],
+  ['couleur-accent-texte', 'couleur-fond', I, 'point « nouvelles offres suggérées » (barre repliée)'],
   // Accent
   ['couleur-sur-accent', 'couleur-accent', T, 'texte du bouton principal'],
   ['couleur-sur-accent', 'couleur-accent-survol', T, 'bouton principal survolé'],
