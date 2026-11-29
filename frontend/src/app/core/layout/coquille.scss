@@ -1,0 +1,33 @@
+.conteneur {
+  height: 100vh;
+}
+
+.navigation {
+  width: 260px;
+}
+
+.marque {
+  padding: 1.25rem 1rem 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--mat-sys-primary);
+}
+
+.barre {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 0.5rem;
+  background: var(--mat-sys-surface-container);
+}
+
+.contenu {
+  padding: 1.5rem;
+  max-width: 1600px;
+}
+
+@media (max-width: 599px) {
+  .contenu {
+    padding: 1rem;
+  }
+}

@@ -1,0 +1,30 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { CreerOffreEmploiRequete, IdentifiantRessource, OffreEmploi } from '../models/api.models';
+
+@Injectable({ providedIn: 'root' })
+export class ServiceOffresEmploi {
+  private readonly http = inject(HttpClient);
+  private readonly url = '/api/offres-emploi';
+
+  lister(entrepriseId?: string): Observable<OffreEmploi[]> {
+    const params = entrepriseId ? new HttpParams().set('entrepriseId', entrepriseId) : undefined;
+    return this.http.get<OffreEmploi[]>(this.url, { params });
+  }
+
+  obtenir(id: string): Observable<OffreEmploi> {
+    return this.http.get<OffreEmploi>(`${this.url}/${id}`);
+  }
+
+  /** 201 + { id }. */
+  creer(requete: CreerOffreEmploiRequete): Observable<IdentifiantRessource> {
+    return this.http.post<IdentifiantRessource>(this.url, requete);
+  }
+
+  /** Extraction des compétences par IA ; renvoie l'offre à jour (503 si l'IA est indisponible). */
+  analyser(id: string): Observable<OffreEmploi> {
+    return this.http.post<OffreEmploi>(`${this.url}/${id}/analyse`, null);
+  }
+}
