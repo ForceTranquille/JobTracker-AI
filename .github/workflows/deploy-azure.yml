@@ -1,0 +1,188 @@
+# Déploiement manuel sur Azure App Service (voir docs/deploiement-azure.md).
+# Ne se lance jamais seul : uniquement depuis l'onglet Actions (« Run workflow »).
+# Authentification par OIDC (fédération d'identité GitHub ↔ Microsoft Entra) : aucun secret Azure stocké.
+
+name: Déploiement Azure
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployer_infra:
+        description: "Créer ou mettre à jour l'infrastructure (Bicep : App Service + Azure SQL) avant l'application"
+        type: boolean
+        default: false
+      deployer_application:
+        description: "Compiler et déployer l'application (API + frontend Angular)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement-azure
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NG_CLI_ANALYTICS: false
+  AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+  AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+
+jobs:
+  verifier:
+    name: Vérifier la configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Vérifie seulement la présence des variables (jamais leur valeur).
+      - name: Variables du dépôt
+        run: |
+          manquantes=()
+          for nom in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_RESOURCE_GROUP AZURE_WEBAPP_NAME; do
+            if [ -z "${!nom}" ]; then manquantes+=("$nom"); fi
+          done
+          if [ ${#manquantes[@]} -gt 0 ]; then
+            echo "::error title=Configuration Azure incomplète::Variables du dépôt manquantes : ${manquantes[*]}. Les définir dans Settings → Secrets and variables → Actions → Variables (voir docs/deploiement-azure.md). Rien n'a été déployé."
+            exit 1
+          fi
+          echo "Configuration Azure présente."
+
+      - name: Choix du déploiement
+        if: ${{ !inputs.deployer_infra && !inputs.deployer_application }}
+        run: |
+          echo "::error title=Rien à déployer::Cochez « deployer_infra », « deployer_application » ou les deux."
+          exit 1
+
+  infra:
+    name: Infrastructure (Bicep)
+    needs: verifier
+    if: ${{ inputs.deployer_infra }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AZURE_SKU_PLAN: ${{ vars.AZURE_SKU_PLAN }}
+      IA_FOURNISSEUR: ${{ vars.IA_FOURNISSEUR }}
+      JWT_CLE: ${{ secrets.JWT_CLE }}
+      COMPTE_NOM_UTILISATEUR: ${{ secrets.COMPTE_NOM_UTILISATEUR }}
+      COMPTE_MOT_DE_PASSE_HACHE: ${{ secrets.COMPTE_MOT_DE_PASSE_HACHE }}
+      SQL_MOT_DE_PASSE_ADMIN: ${{ secrets.SQL_MOT_DE_PASSE_ADMIN }}
+      IA_CLE_API: ${{ secrets.IA_CLE_API }}
+    steps:
+      - name: Secrets du dépôt
+        run: |
+          manquants=()
+          for nom in JWT_CLE COMPTE_NOM_UTILISATEUR COMPTE_MOT_DE_PASSE_HACHE SQL_MOT_DE_PASSE_ADMIN; do
+            if [ -z "${!nom}" ]; then manquants+=("$nom"); fi
+          done
+          if [ ${#manquants[@]} -gt 0 ]; then
+            echo "::error title=Secrets manquants::Secrets manquants : ${manquants[*]}. Les définir dans Settings → Secrets and variables → Actions → Secrets (voir docs/deploiement-azure.md)."
+            exit 1
+          fi
+
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Connexion à Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      # Les paramètres (secrets compris) sont lus dans l'environnement par main.bicepparam :
+      # aucun secret n'apparaît sur la ligne de commande ni dans les journaux.
+      - name: Déployer infra/main.bicep
+        run: |
+          # Variables facultatives non définies (chaîne vide) : on les retire de l'environnement pour que
+          # main.bicepparam applique ses valeurs par défaut (canadacentral, F1, Fake).
+          for nom in AZURE_LOCATION AZURE_SKU_PLAN IA_FOURNISSEUR; do
+            if [ -z "${!nom}" ]; then unset "$nom"; fi
+          done
+          az deployment group create \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "jobtracker-${GITHUB_RUN_NUMBER}" \
+            --parameters infra/main.bicepparam \
+            --query "properties.outputs" \
+            --output json
+
+  application:
+    name: Application (API + Angular)
+    needs: [verifier, infra]
+    if: ${{ always() && inputs.deployer_application && needs.verifier.result == 'success' && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer le SDK .NET (version de global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-quality: ga
+
+      # Même logique que le Dockerfile, sans Docker.
+      - name: Build de production du frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx ng build --configuration production
+
+      - name: Publier l'API
+        run: dotnet publish src/JobTracker.Api/JobTracker.Api.csproj --configuration Release --output publish -p:UseAppHost=false
+
+      - name: Copier le frontend dans wwwroot
+        run: |
+          mkdir -p publish/wwwroot
+          cp -R frontend/dist/frontend/browser/. publish/wwwroot/
+          test -f publish/wwwroot/index.html
+
+      - name: Connexion à Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      # Le dossier est compressé par l'action puis déployé (OneDeploy / zip deploy).
+      - name: Déployer sur App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: publish
+
+      - name: Vérifier /health
+        run: |
+          url="https://${AZURE_WEBAPP_NAME}.azurewebsites.net/health"
+          # Premier démarrage (plan F1, base serverless en pause) : jusqu'à quelques minutes.
+          for _ in $(seq 1 30); do
+            if curl --silent --fail --max-time 30 "$url" | grep --quiet '"ok"'; then
+              echo "Application en ligne : https://${AZURE_WEBAPP_NAME}.azurewebsites.net"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning title=Santé non confirmée::$url n'a pas répondu « ok ». Consulter le flux de journaux d'App Service (voir docs/deploiement-azure.md)."
