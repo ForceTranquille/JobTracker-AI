@@ -125,3 +125,15 @@ describe('filtres étendus', () => {
     expect(ids({})).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('extraireEtiquettes avec manque d’années', () => {
+  it('marque « (expérience) » une compétence à la fois forte et manquante', () => {
+    const etiquettes = extraireEtiquettes({
+      valeur: 58,
+      pointsForts: ['C# (obligatoire)'],
+      manques: ['C# : 5 ans demandés, 3 ans au profil', 'WPF (obligatoire)'],
+      calculeLeUtc: '2026-11-29T00:00:00Z',
+    });
+    expect(etiquettes.visibles).toEqual(['C# (expérience)', 'WPF']);
+  });
+});

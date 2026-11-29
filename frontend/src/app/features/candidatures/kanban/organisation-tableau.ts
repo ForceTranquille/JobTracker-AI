@@ -83,12 +83,17 @@ export function extraireEtiquettes(
   }
   const vues = new Set<string>();
   const toutes: string[] = [];
+  // Une compétence présente dans les points forts mais aussi dans les manques signale un manque d'années :
+  // on l'étiquette « (expérience) » pour ne pas afficher la même compétence comme acquise et manquante.
+  const forts = new Set(
+    (score.pointsForts ?? []).map((p) => nettoyerManque(p).toLocaleLowerCase('fr-CA')),
+  );
   for (const manque of score.manques) {
-    const etiquette = nettoyerManque(manque);
-    const cle = etiquette.toLocaleLowerCase('fr-CA');
-    if (etiquette && !vues.has(cle)) {
+    const nom = nettoyerManque(manque);
+    const cle = nom.toLocaleLowerCase('fr-CA');
+    if (nom && !vues.has(cle)) {
       vues.add(cle);
-      toutes.push(etiquette);
+      toutes.push(forts.has(cle) ? `${nom} (expérience)` : nom);
     }
   }
   return { visibles: toutes.slice(0, max), reste: Math.max(0, toutes.length - max) };
