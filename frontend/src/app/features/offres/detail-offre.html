@@ -1,0 +1,88 @@
+<a mat-button routerLink="/offres"><mat-icon>arrow_back</mat-icon> Offres</a>
+
+@if (offre(); as o) {
+  <header class="entete">
+    <div>
+      <h1>{{ o.titre }}</h1>
+      <p class="sous-titre">
+        {{ entreprise()?.nom ?? '…' }}
+        @if (o.localisation) { · {{ o.localisation }} }
+        · {{ o.typeEmploi | libelle: 'typeEmploi' }} · {{ o.modeTravail | libelle: 'modeTravail' }}
+      </p>
+    </div>
+    <button mat-flat-button type="button" (click)="analyser()" [disabled]="analyseEnCours()">
+      @if (analyseEnCours()) {
+        <mat-progress-spinner mode="indeterminate" diameter="18" class="spinner-bouton" />
+      } @else {
+        <mat-icon>auto_awesome</mat-icon>
+      }
+      {{ analyseEnCours() ? 'Analyse en cours…' : "Analyser avec l'IA" }}
+    </button>
+  </header>
+
+  <div class="grille">
+    <mat-card>
+      <mat-card-header><mat-card-title>Compétences</mat-card-title></mat-card-header>
+      <mat-card-content>
+        @if (o.competences.length === 0) {
+          <p class="vide">Aucune compétence : lancez l'analyse pour les extraire de la description.</p>
+        } @else {
+          <h3>Obligatoires</h3>
+          <mat-chip-set aria-label="Compétences obligatoires">
+            @for (c of obligatoires(); track c.nom) {
+              <mat-chip class="chip-obligatoire" highlighted>
+                {{ c.nom }}@if (c.anneesMinimum) { · {{ c.anneesMinimum }} an(s) }
+              </mat-chip>
+            } @empty {
+              <span class="vide">Aucune</span>
+            }
+          </mat-chip-set>
+          <h3>Souhaitées</h3>
+          <mat-chip-set aria-label="Compétences souhaitées">
+            @for (c of souhaitees(); track c.nom) {
+              <mat-chip class="chip-souhaitee">
+                {{ c.nom }}@if (c.anneesMinimum) { · {{ c.anneesMinimum }} an(s) }
+              </mat-chip>
+            } @empty {
+              <span class="vide">Aucune</span>
+            }
+          </mat-chip-set>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-header><mat-card-title>Informations</mat-card-title></mat-card-header>
+      <mat-card-content>
+        <dl>
+          @if (o.salaire; as s) {
+            <dt>Salaire</dt>
+            <dd>
+              @if (s.minimum !== null) { {{ s.minimum | number: '1.0-0' }} }
+              @if (s.minimum !== null && s.maximum !== null) { – }
+              @if (s.maximum !== null) { {{ s.maximum | number: '1.0-0' }} }
+              {{ s.devise }}
+            </dd>
+          }
+          @if (o.datePublication) {
+            <dt>Publiée le</dt>
+            <dd>{{ o.datePublication | date: 'longDate' }}</dd>
+          }
+          <dt>Ajoutée le</dt>
+          <dd>{{ o.createdAtUtc | date: 'medium' }}</dd>
+          @if (o.url) {
+            <dt>Lien</dt>
+            <dd><a [href]="o.url" target="_blank" rel="noopener noreferrer">Voir l'offre originale</a></dd>
+          }
+        </dl>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <mat-card class="description">
+    <mat-card-header><mat-card-title>Description</mat-card-title></mat-card-header>
+    <mat-card-content><p class="texte">{{ o.description }}</p></mat-card-content>
+  </mat-card>
+} @else {
+  <mat-progress-bar mode="indeterminate" />
+}
