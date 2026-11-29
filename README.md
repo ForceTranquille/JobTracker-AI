@@ -1,5 +1,7 @@
 # JobTracker-AI
 
+[![CI](https://github.com/ForceTranquille/JobTracker-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/ForceTranquille/JobTracker-AI/actions/workflows/ci.yml)
+
 JobTracker-AI est une application de suivi des candidatures qui aide les chercheurs d'emploi à centraliser leurs offres, leurs démarches et leurs relances, tout en calculant un **score de correspondance IA** entre leur CV et chaque offre. Le backend repose sur **.NET 10** en Clean Architecture, le frontend sur **Angular 21**, et l'analyse intelligente sur l'**API Claude** d'Anthropic.
 
 ## Architecture
@@ -22,8 +24,8 @@ graph TD
 | `src/JobTracker.Api` | Point d'entrée HTTP : contrôleurs, configuration, OpenAPI, authentification. |
 | `tests/JobTracker.Domain.Tests` | Tests unitaires xUnit de la couche Domain. |
 | `tests/JobTracker.Application.Tests` | Tests unitaires xUnit des cas d'utilisation (dépôts factices en mémoire, sans Moq). |
-| `tests/JobTracker.Infrastructure.Tests` | Tests d'intégration xUnit de la persistance (SQLite en mémoire) et du service d'IA factice. |
-| `tests/JobTracker.Api.Tests` | Tests d'intégration de l'API (`WebApplicationFactory`, SQLite en mémoire) : authentification, parcours principal, score et lettre de motivation (IA factice), codes d'erreur. |
+| `tests/JobTracker.Infrastructure.Tests` | Tests d'intégration xUnit de la persistance (SQLite en mémoire), du service d'IA factice et des messages d'erreur de l'API Claude. |
+| `tests/JobTracker.Api.Tests` | Tests d'intégration de l'API (`WebApplicationFactory`, SQLite en mémoire) : authentification, parcours principal, score et lettre de motivation (IA factice), codes d'erreur, service du frontend compilé (repli vers `index.html` sans masquer les routes `/api`). |
 
 ## Démarrage rapide
 
@@ -39,6 +41,8 @@ dotnet run --project src/JobTracker.Api
 Avant le premier lancement, configurer la clé JWT et le compte (voir [API et authentification](#api-et-authentification)) : sans clé, l'API refuse de démarrer.
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
+
+Sans SDK .NET ni SQL Server installés, l'application complète (API, frontend et base) se lance aussi avec Docker : voir [Docker](#docker).
 
 ## Modèle du domaine
 
@@ -189,7 +193,7 @@ dotnet ef migrations add Initial --project src/JobTracker.Infrastructure --start
 dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api
 ```
 
-En environnement `Development`, l'API applique aussi automatiquement les migrations en attente au démarrage (s'il en existe au moins une).
+Les migrations en attente sont appliquées au démarrage quand `Database:AppliquerMigrationsAuDemarrage` vaut `true` : c'est le cas dans `appsettings.Development.json`, dans `docker-compose.yml` et sur Azure ; la valeur par défaut (`appsettings.json`) est `false`, pour qu'un environnement inconnu ne modifie jamais un schéma sans qu'on l'ait décidé. Jamais dans l'environnement `Testing` (les tests créent leur base SQLite). En développement, les requêtes SQL d'EF Core ne sont plus journalisées (`Microsoft.EntityFrameworkCore.Database.Command` au niveau `Warning`).
 
 ### Clé de l'API Claude
 
@@ -269,7 +273,7 @@ Les erreurs sont renvoyées au format `application/problem+json` (RFC 9457) par 
 | 401 | Jeton absent, invalide ou expiré ; identifiants de connexion incorrects | Appel sans `Authorization` |
 | 404 | Ressource introuvable (`NotFoundException`) | Candidature inconnue |
 | 422 | Règle métier violée (`DomainException`) | Transition `Brouillon` → `Entrevue` |
-| 503 | Service d'IA indisponible (`ServiceIaIndisponibleException`), titre « Service d'IA indisponible » | Clé `Ia:CleApi` absente avec `Ia:Fournisseur=Claude` |
+| 503 | Service d'IA indisponible (`ServiceIaIndisponibleException`), titre « Service d'IA indisponible » ; si Anthropic répond par une erreur, le détail reprend le code HTTP, le type et le message du fournisseur (tronqué, jamais la clé) | Clé `Ia:CleApi` absente avec `Ia:Fournisseur=Claude` ; « L'API Claude a refusé la requête (HTTP 400, invalid_request_error). Message de Claude : Your credit balance is too low… » |
 | 500 | Erreur inattendue ; aucun détail technique hors de l'environnement `Development` | Base de données indisponible |
 
 Exemple de réponse 400 :
@@ -430,7 +434,7 @@ npm run check:contrast   # contrastes seulement (node scripts/verifier-contraste
 npm run build            # build de production dans frontend/dist/frontend
 ```
 
-55 tests Vitest couvrent :
+80 tests Vitest couvrent :
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
@@ -439,6 +443,49 @@ npm run build            # build de production dans frontend/dist/frontend
 - le calcul du contraste WCAG et l'accessibilité axe-core.
 
 Bundle initial de production : 489 kB bruts, soit 129 kB transférés, contre 564 kB et 140 kB avant la refonte, grâce au retrait des composants Material.
+
+## Docker
+
+L'image Docker (`Dockerfile` à la racine, en trois étapes) contient **un seul déployable** : l'API ASP.NET Core sert aussi l'application Angular compilée depuis `wwwroot`, sur la même origine.
+
+1. `node:22-alpine` : `npm ci` puis `ng build --configuration production` ;
+2. `mcr.microsoft.com/dotnet/sdk:10.0` : restauration (fichiers de projet copiés d'abord, pour le cache des couches) puis `dotnet publish -c Release` ;
+3. `mcr.microsoft.com/dotnet/aspnet:10.0` : le runtime seul, `frontend/dist/frontend/browser` copié dans `wwwroot`, utilisateur non root (`$APP_UID`), HTTP sur le port 8080.
+
+Les tests ne sont pas exécutés dans l'image : la CI s'en charge. Quand `wwwroot/index.html` existe, l'API sert les fichiers statiques et renvoie `index.html` pour les routes du client (`/candidatures/…`) ; les routes `/api/*` inconnues répondent toujours 404 (jamais la page HTML) et `/health` reste un point de santé JSON. Sans `wwwroot` (développement avec `ng serve`), rien ne change.
+
+### Lancer l'application avec docker compose
+
+`docker-compose.yml` démarre SQL Server 2022 (volume nommé, sonde de santé `sqlcmd`) puis l'application, une fois la base prête ; les migrations sont appliquées au démarrage.
+
+```bash
+cp .env.example .env     # puis remplacer chaque valeur (commentaires en français dans le fichier)
+docker compose up --build
+```
+
+Ouvrir ensuite <http://localhost:8080> et se connecter avec le compte défini dans `.env`. Le fichier `.env` est ignoré par Git. Le hachage du mot de passe (`COMPTE_MOT_DE_PASSE_HACHE`) est au format ASP.NET Core Identity v3, en base64 (`AQAAAAIAAYagAAAAE…`) : il ne contient jamais de `$` et n'a pas besoin d'être échappé. Une valeur qui contient `$` (un mot de passe SQL, par exemple) s'écrit entre guillemets simples dans `.env`.
+
+L'application n'est publiée que sur `127.0.0.1:8080`, et SQL Server n'est pas exposé hors du réseau de compose. `docker compose down` arrête tout ; `docker compose down -v` supprime aussi la base.
+
+### HTTPS et proxy
+
+Dans le conteneur, l'application écoute en HTTP seulement : TLS est terminé en amont (Azure App Service, proxy inverse). La redirection HTTPS de l'API est donc désactivée par défaut (`Https:Rediriger=false`) et l'API lit `X-Forwarded-Proto` et `X-Forwarded-For` (`UseForwardedHeaders`) pour connaître le schéma et l'adresse d'origine.
+
+## Intégration continue
+
+Le workflow `.github/workflows/ci.yml` s'exécute à chaque `push` (toutes les branches) et à chaque pull request vers `master`, sans secret :
+
+| Tâche | Étapes |
+|---|---|
+| `backend` | SDK .NET de `global.json`, cache NuGet, `dotnet restore`, `dotnet build -c Release`, `dotnet test` (résultats TRX et couverture publiés en artefact), liste des paquets vulnérables (informative) |
+| `frontend` | Node.js 22 (cache npm), `npm ci`, `npm run test:ci` (contrastes et Vitest), `ng build --configuration production` (build publié en artefact) |
+| `docker` | Après les deux autres : build de l'image avec Buildx (cache GitHub Actions), puis test de fumée du conteneur (`/health`, `index.html`, 404 sur une route d'API inconnue, 401 sans jeton, utilisateur non root). Aucune image n'est publiée. |
+
+Les actions sont épinglées par version majeure ; pour un durcissement complet, les épingler par SHA de commit et activer Dependabot.
+
+## Déploiement Azure
+
+Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre gratuite) : `infra/main.bicep`, `infra/main.bicepparam` et le workflow manuel `.github/workflows/deploy-azure.yml` (connexion par OIDC, sans secret Azure). **Rien n'est déployé automatiquement.** Voir le guide pas à pas : [docs/deploiement-azure.md](docs/deploiement-azure.md).
 
 ## Feuille de route
 
@@ -450,6 +497,10 @@ Bundle initial de production : 489 kB bruts, soit 129 kB transférés, contre 56
 - [x] 6. Score de correspondance
 - [x] 7. Frontend Angular
 - [ ] 8. Tests / Docker / CI-CD / Azure
+  - [x] Tests (xUnit, Vitest)
+  - [x] Docker (image unique, docker compose)
+  - [x] Intégration continue (GitHub Actions)
+  - [ ] Déploiement Azure (prêt, à lancer)
 - [ ] 9. Portfolio
 
 ## Auteur
