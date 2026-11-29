@@ -1,0 +1,197 @@
+// Base : remise à zéro, typographie, focus, mouvement réduit, utilitaires.
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  // Le focus ne doit jamais disparaître sous la barre haute ni sous la barre d'enregistrement (2.4.11).
+  scroll-padding-top: calc(var(--hauteur-barre-haute) + var(--espace-4));
+  scroll-padding-bottom: 96px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--police);
+  font-size: var(--texte-base);
+  line-height: var(--interligne);
+  font-feature-settings: 'cv11', 'ss01';
+  font-optical-sizing: auto;
+  color: var(--couleur-texte);
+  background: var(--couleur-fond);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: var(--graisse-demi);
+  line-height: var(--interligne-serre);
+  letter-spacing: var(--approche-titre);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--couleur-accent-texte);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  transition: text-decoration-color var(--duree-rapide) var(--courbe-standard);
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+::selection {
+  background: var(--couleur-accent-discret-survol);
+  color: var(--couleur-texte);
+}
+
+// Focus visible sur tout élément interactif, au clavier uniquement.
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: var(--focus-anneau);
+  outline-offset: var(--focus-decalage);
+  border-radius: var(--rayon-sm);
+}
+
+// Mode contraste élevé (Windows) : rendre les contours aux bordures et au focus.
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid CanvasText;
+  }
+}
+
+// Mouvement réduit : coupe animations et transitions (les durées sont aussi à 0).
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.visuellement-masque,
+.cdk-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.chiffres {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum', 'cv11';
+}
+
+.texte-secondaire {
+  color: var(--couleur-texte-secondaire);
+}
+
+.texte-lecture {
+  font-size: var(--texte-md);
+  line-height: var(--interligne-lecture);
+  max-width: 70ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+kbd,
+.touche {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--espace-1);
+  border: 1px solid var(--couleur-bordure);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-family: var(--police);
+  font-size: var(--texte-xs);
+  font-weight: var(--graisse-moyenne);
+  line-height: 1;
+  color: var(--couleur-texte-secondaire);
+  background: var(--couleur-surface);
+}
+
+// Lien d'évitement « Aller au contenu »
+.lien-evitement {
+  position: fixed;
+  top: var(--espace-2);
+  left: var(--espace-2);
+  z-index: 1000;
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon-md);
+  background: var(--couleur-accent);
+  color: var(--couleur-sur-accent);
+  font-weight: var(--graisse-demi);
+  text-decoration: none;
+  transform: translateY(-200%);
+
+  &:focus-visible {
+    transform: none;
+  }
+}

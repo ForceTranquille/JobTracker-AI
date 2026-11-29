@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { OptionsRequete, contexteOptions } from '../http/contexte-http';
 import { CreerEntrepriseRequete, Entreprise, IdentifiantRessource } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -18,7 +19,7 @@ export class ServiceEntreprises {
   }
 
   /** 201 + { id }. */
-  creer(requete: CreerEntrepriseRequete): Observable<IdentifiantRessource> {
-    return this.http.post<IdentifiantRessource>(this.url, requete);
+  creer(requete: CreerEntrepriseRequete, options?: OptionsRequete): Observable<IdentifiantRessource> {
+    return this.http.post<IdentifiantRessource>(this.url, requete, { context: contexteOptions(options) });
   }
 }

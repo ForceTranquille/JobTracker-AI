@@ -1,0 +1,145 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100vh - 48px);
+}
+
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espace-4);
+}
+
+.pleine {
+  grid-column: 1 / -1;
+}
+
+.bascule-options {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+  min-height: 32px;
+  margin: var(--espace-4) 0 0;
+  padding: 0 var(--espace-1);
+  margin-left: calc(-1 * var(--espace-1));
+  border: 0;
+  border-radius: var(--rayon-sm);
+  background: none;
+  color: var(--couleur-texte);
+  font-weight: var(--graisse-moyenne);
+
+  .resume {
+    color: var(--couleur-texte-secondaire);
+    font-weight: var(--graisse-normale);
+  }
+
+  &:hover {
+    background: var(--couleur-surface-survol);
+  }
+}
+
+.options {
+  margin-top: var(--espace-3);
+}
+
+.progression {
+  margin-top: var(--espace-5);
+  padding: var(--espace-3) var(--espace-4);
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-md);
+  background: var(--couleur-surface);
+
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.etape {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  color: var(--couleur-texte-secondaire);
+
+  .libelle {
+    flex: 1;
+  }
+
+  .etat {
+    font-size: var(--texte-sm);
+  }
+}
+
+.marqueur {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+.etape--enCours {
+  color: var(--couleur-texte);
+  font-weight: var(--graisse-moyenne);
+
+  .marqueur {
+    color: var(--couleur-accent-texte);
+  }
+}
+
+.etape--reussie,
+.etape--ignoree {
+  color: var(--couleur-texte);
+
+  .marqueur {
+    color: var(--succes-texte);
+  }
+}
+
+.etape--avertissement {
+  .marqueur,
+  .etat {
+    color: var(--avertissement-texte);
+  }
+}
+
+.etape--echec {
+  .marqueur,
+  .etat {
+    color: var(--danger-texte);
+  }
+}
+
+.alerte {
+  margin-top: var(--espace-4);
+}
+
+.indice {
+  margin-right: auto;
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+}
+
+@media (max-width: 640px) {
+  .grille {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .indice {
+    display: none;
+  }
+
+  .dialogue__pied button {
+    flex: 1;
+  }
+}

@@ -2,25 +2,32 @@ import { registerLocaleData } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import localeFrCa from '@angular/common/locales/fr-CA';
 import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
-import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { MAT_SNACK_BAR_DEFAULT_OPTIONS, MatSnackBarConfig } from '@angular/material/snack-bar';
+import { TitleStrategy, provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 
 import { routes } from './app.routes';
 import { intercepteurJeton } from './core/auth/intercepteur-jeton';
 import { intercepteurErreurs } from './core/http/intercepteur-erreurs';
+import { StrategieTitre } from './core/layout/strategie-titre';
 
 registerLocaleData(localeFrCa);
+
+/** Notifications : en bas à droite, annoncées poliment (n'interrompent pas le lecteur d'écran). */
+const OPTIONS_NOTIFICATIONS: MatSnackBarConfig = {
+  politeness: 'polite',
+  horizontalPosition: 'end',
+  verticalPosition: 'bottom',
+  duration: 5000,
+};
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
+    { provide: TitleStrategy, useClass: StrategieTitre },
     // Ordre : le jeton est ajouté avant que la réponse ne soit traitée par l'intercepteur d'erreurs.
     provideHttpClient(withInterceptors([intercepteurJeton, intercepteurErreurs])),
     { provide: LOCALE_ID, useValue: 'fr-CA' },
-    { provide: MAT_DATE_LOCALE, useValue: 'fr-CA' },
-    provideNativeDateAdapter(),
-    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
+    { provide: MAT_SNACK_BAR_DEFAULT_OPTIONS, useValue: OPTIONS_NOTIFICATIONS },
   ],
 };
