@@ -1,0 +1,59 @@
+# JobTracker-AI en local : SQL Server 2022 + l'application (API .NET qui sert aussi le frontend Angular).
+#
+#   cp .env.example .env      # puis remplir les valeurs (voir les commentaires du fichier)
+#   docker compose up --build
+#   → http://localhost:8080
+#
+# Les variables ${...} viennent du fichier .env (jamais versionné). La syntaxe ${VAR:?message} arrête
+# « docker compose » avec ce message si la variable est absente ou vide.
+
+name: jobtracker-ai
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Définissez MSSQL_SA_PASSWORD dans .env (voir .env.example)}
+    volumes:
+      - sqlserver-donnees:/var/opt/mssql
+    # Aucun port publié : seule l'application joint la base, par le réseau interne de compose.
+    # Pour s'y connecter depuis l'hôte (Azure Data Studio, SSMS), décommenter :
+    # ports:
+    #   - "127.0.0.1:1433:1433"
+    healthcheck:
+      # « $$ » : le « $ » est transmis tel quel au shell du conteneur, qui lit sa propre variable.
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q \"SELECT 1\" -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: jobtracker-ai:local
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    # Publié sur l'interface locale seulement (127.0.0.1) : l'application n'est pas exposée au réseau.
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Conteneur SQL Server local : certificat autosigné et réseau interne, d'où Encrypt=False.
+      # Ne jamais reprendre ces options pour une base distante (Azure SQL : Encrypt=True).
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=${SQL_BASE:-JobTrackerAi};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+      Database__AppliquerMigrationsAuDemarrage: "true"
+      Jwt__Cle: ${JWT_CLE:?Définissez JWT_CLE dans .env (au moins 32 caractères)}
+      Compte__NomUtilisateur: ${COMPTE_NOM_UTILISATEUR:?Définissez COMPTE_NOM_UTILISATEUR dans .env}
+      Compte__MotDePasseHache: ${COMPTE_MOT_DE_PASSE_HACHE:?Définissez COMPTE_MOT_DE_PASSE_HACHE dans .env}
+      Ia__Fournisseur: ${IA_FOURNISSEUR:-Fake}
+      Ia__CleApi: ${IA_CLE_API:-}
+    restart: unless-stopped
+
+volumes:
+  sqlserver-donnees:
