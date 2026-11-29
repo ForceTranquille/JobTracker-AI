@@ -146,7 +146,7 @@ jobs:
             --env Database__AppliquerMigrationsAuDemarrage=false \
             jobtracker-ai:ci
 
-          for tentative in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl --silent --fail http://localhost:8080/health > /dev/null; then break; fi
             sleep 2
           done
