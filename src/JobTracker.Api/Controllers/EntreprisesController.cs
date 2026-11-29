@@ -16,7 +16,6 @@ namespace JobTracker.Api.Controllers;
 [ApiController]
 [Route("api/entreprises")]
 [Authorize]
-[Produces("application/json")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 public sealed class EntreprisesController(ISender sender) : ControllerBase
 {

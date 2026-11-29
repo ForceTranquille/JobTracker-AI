@@ -17,5 +17,6 @@
     <Project Path="tests/JobTracker.Domain.Tests/JobTracker.Domain.Tests.csproj" />
     <Project Path="tests/JobTracker.Application.Tests/JobTracker.Application.Tests.csproj" />
     <Project Path="tests/JobTracker.Infrastructure.Tests/JobTracker.Infrastructure.Tests.csproj" />
+    <Project Path="tests/JobTracker.Api.Tests/JobTracker.Api.Tests.csproj" />
   </Folder>
 </Solution>
