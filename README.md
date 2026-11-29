@@ -22,6 +22,7 @@ graph TD
 | `src/JobTracker.Api` | Point d'entrée HTTP : contrôleurs, configuration, OpenAPI, authentification. |
 | `tests/JobTracker.Domain.Tests` | Tests unitaires xUnit de la couche Domain. |
 | `tests/JobTracker.Application.Tests` | Tests unitaires xUnit des cas d'utilisation (dépôts factices en mémoire, sans Moq). |
+| `tests/JobTracker.Infrastructure.Tests` | Tests d'intégration xUnit de la persistance (SQLite en mémoire) et du service d'IA factice. |
 
 ## Démarrage rapide
 
@@ -160,12 +161,48 @@ La couche Application orchestre les cas d'utilisation selon le patron **CQRS** a
 
 **Pourquoi MediatR 12.5.0 ?** C'est la dernière version publiée sous licence Apache-2.0. Depuis la version 13, MediatR est distribué sous licence commerciale. La version est donc figée volontairement dans `JobTracker.Application.csproj`.
 
+## Infrastructure et base de données
+
+La couche Infrastructure implémente les ports de l'Application :
+
+- **Persistance EF Core** : `JobTrackerDbContext` (tables `Entreprises`, `OffresEmploi`, `Profils`, `Candidatures`, `EvenementsCandidature`), une configuration `IEntityTypeConfiguration` par entité dans `Persistence/Configurations`, les dépôts dans `Persistence/Repositories` et `UnitOfWork` (`SauvegarderAsync` → `SaveChangesAsync`). Les objets valeur sont des types possédés : `Salaire` et `ScoreCorrespondance` dans les colonnes `Salaire_*` et `Score_*` de leur table (les listes du score en JSON), les compétences dans les tables `OffreEmploiCompetences` et `ProfilCompetences`. Les énumérations sont stockées en texte. La configuration reste indépendante du fournisseur : SQL Server pour l'application, SQLite en mémoire pour les tests.
+- **Service d'IA** (`IServiceIa`) : extraction de compétences et génération de texte. Le fournisseur se choisit avec `Ia:Fournisseur` : `Fake` (par défaut, déterministe et hors ligne) ou `Claude` (API Messages d'Anthropic, HttpClient typé).
+
+### Base de données locale (LocalDB)
+
+En développement, l'API utilise SQL Server LocalDB (installé avec Visual Studio) ; la chaîne de connexion est dans `src/JobTracker.Api/appsettings.Development.json` :
+
+```text
+Server=(localdb)\mssqllocaldb;Database=JobTrackerAi;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True
+```
+
+Créer la première migration puis la base :
+
+```bash
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add Initial --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api --output-dir Persistence/Migrations
+dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api
+```
+
+En environnement `Development`, l'API applique aussi automatiquement les migrations en attente au démarrage (s'il en existe au moins une).
+
+### Clé de l'API Claude
+
+La clé ne doit jamais être écrite dans `appsettings.json` ni versionnée. En développement, la stocker dans les secrets utilisateur, puis activer le fournisseur Claude :
+
+```bash
+dotnet user-secrets set "Ia:CleApi" "sk-ant-..." --project src/JobTracker.Api
+dotnet user-secrets set "Ia:Fournisseur" "Claude" --project src/JobTracker.Api
+```
+
+(On peut aussi modifier `"Fournisseur"` dans `appsettings.Development.json`.) Autres options de la section `Ia` : `Modele` (par défaut `claude-sonnet-5-5`), `UrlBase` et `MaxTokens`.
+
 ## Feuille de route
 
 - [x] 1. Squelette de la solution
 - [x] 2. Domain (entités et règles métier)
 - [x] 3. Application (MediatR / CQRS)
-- [ ] 4. Infrastructure (EF Core + Claude)
+- [x] 4. Infrastructure (EF Core + Claude)
 - [ ] 5. API (JWT, Swagger)
 - [ ] 6. Score de correspondance
 - [ ] 7. Frontend Angular

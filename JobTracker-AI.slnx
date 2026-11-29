@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
     <File Path=".gitignore" />
     <File Path="Directory.Build.props" />
     <File Path="global.json" />
@@ -15,5 +16,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/JobTracker.Domain.Tests/JobTracker.Domain.Tests.csproj" />
     <Project Path="tests/JobTracker.Application.Tests/JobTracker.Application.Tests.csproj" />
+    <Project Path="tests/JobTracker.Infrastructure.Tests/JobTracker.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>

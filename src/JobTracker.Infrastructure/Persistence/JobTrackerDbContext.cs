@@ -1,0 +1,35 @@
+using JobTracker.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace JobTracker.Infrastructure.Persistence;
+
+/// <summary>
+/// Contexte EF Core de l'application. Le mappage de chaque entité est défini dans
+/// <c>Persistence/Configurations</c> (une classe <see cref="IEntityTypeConfiguration{TEntity}"/> par entité).
+/// </summary>
+/// <remarks>
+/// La configuration reste indépendante du fournisseur : le même modèle fonctionne sur SQL Server
+/// (application) et SQLite (tests d'intégration).
+/// </remarks>
+/// <param name="options">Options du contexte (fournisseur, chaîne de connexion).</param>
+public sealed class JobTrackerDbContext(DbContextOptions<JobTrackerDbContext> options) : DbContext(options)
+{
+    /// <summary>Entreprises.</summary>
+    public DbSet<Entreprise> Entreprises => Set<Entreprise>();
+
+    /// <summary>Offres d'emploi (compétences requises et salaire inclus).</summary>
+    public DbSet<OffreEmploi> OffresEmploi => Set<OffreEmploi>();
+
+    /// <summary>Profils du chercheur d'emploi (compétences incluses).</summary>
+    public DbSet<Profil> Profils => Set<Profil>();
+
+    /// <summary>Candidatures (score inclus ; historique dans une table liée).</summary>
+    public DbSet<Candidature> Candidatures => Set<Candidature>();
+
+    /// <inheritdoc />
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(JobTrackerDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}
