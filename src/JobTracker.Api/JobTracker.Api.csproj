@@ -2,6 +2,9 @@
 
   <PropertyGroup>
     <UserSecretsId>jobtracker-ai-api</UserSecretsId>
+    <!-- Commentaires XML : repris dans le document OpenAPI ; CS1591 (membre public non documenté) désactivé. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,6 +16,9 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.*" />
     <!-- Force la dernière version 2.x, qui corrige la faille connue. La 3.x n'est pas compatible avec .NET 10. -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.*" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.*" />
+    <!-- Interface web de documentation et d'essai de l'API (remplace Swagger UI). -->
+    <PackageReference Include="Scalar.AspNetCore" Version="2.*" />
     <!-- Nécessaire aux commandes « dotnet ef » (migrations) ; non déployé avec l'application. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
       <PrivateAssets>all</PrivateAssets>
