@@ -1,5 +1,6 @@
 using JobTracker.Api.Contracts;
 using JobTracker.Application.Dtos;
+using JobTracker.Application.Features.OffresEmploi.AnalyserOffreEmploi;
 using JobTracker.Application.Features.OffresEmploi.CreerOffreEmploi;
 using JobTracker.Application.Features.OffresEmploi.ListerOffresEmploi;
 using JobTracker.Application.Features.OffresEmploi.ObtenirOffreEmploi;
@@ -49,6 +50,21 @@ public sealed class OffresEmploiController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OffreEmploiDto>> Obtenir(Guid id, CancellationToken cancellationToken)
         => Ok(await sender.Send(new ObtenirOffreEmploiQuery(id), cancellationToken));
+
+    /// <summary>
+    /// Analyse la description de l'offre avec l'IA et ajoute les compétences détectées qui n'y figurent pas encore.
+    /// </summary>
+    /// <param name="id">Identifiant de l'offre.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Offre mise à jour, compétences incluses.</response>
+    /// <response code="404">Offre introuvable.</response>
+    /// <response code="503">Service d'IA indisponible ou mal configuré.</response>
+    [HttpPost("{id:guid}/analyse")]
+    [ProducesResponseType(typeof(OffreEmploiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<OffreEmploiDto>> Analyser(Guid id, CancellationToken cancellationToken)
+        => Ok(await sender.Send(new AnalyserOffreEmploiCommand(id), cancellationToken));
 
     /// <summary>Retourne les offres d'emploi, éventuellement filtrées par entreprise.</summary>
     /// <param name="entrepriseId">Filtre facultatif sur l'entreprise.</param>

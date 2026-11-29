@@ -1,8 +1,10 @@
 using JobTracker.Api.Contracts;
 using JobTracker.Application.Dtos;
 using JobTracker.Application.Features.Candidatures.AnnulerRelance;
+using JobTracker.Application.Features.Candidatures.CalculerScore;
 using JobTracker.Application.Features.Candidatures.ChangerStatutCandidature;
 using JobTracker.Application.Features.Candidatures.CreerCandidature;
+using JobTracker.Application.Features.Candidatures.GenererLettreMotivation;
 using JobTracker.Application.Features.Candidatures.ListerCandidatures;
 using JobTracker.Application.Features.Candidatures.ListerRelancesDues;
 using JobTracker.Application.Features.Candidatures.ModifierNotesCandidature;
@@ -12,11 +14,12 @@ using JobTracker.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace JobTracker.Api.Controllers;
 
 /// <summary>
-/// Candidatures : création, suivi du statut, relances et notes.
+/// Candidatures : création, suivi du statut, relances, notes, score de correspondance et lettre de motivation.
 /// </summary>
 /// <param name="sender">Médiateur qui transmet les commandes et requêtes à la couche Application.</param>
 [ApiController]
@@ -168,5 +171,40 @@ public sealed class CandidaturesController(ISender sender) : ControllerBase
     {
         await sender.Send(new ModifierNotesCandidatureCommand(id, requete.Notes), cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>Calcule (ou recalcule) le score de correspondance profil / offre et l'enregistre.</summary>
+    /// <param name="id">Identifiant de la candidature.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Score calculé.</response>
+    /// <response code="400">Aucun profil n'a encore été créé.</response>
+    /// <response code="404">Candidature ou offre introuvable.</response>
+    [HttpPost("{id:guid}/score")]
+    [ProducesResponseType(typeof(ScoreCorrespondanceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ScoreCorrespondanceDto>> CalculerScore(Guid id, CancellationToken cancellationToken)
+        => Ok(await sender.Send(new CalculerScoreCandidatureCommand(id), cancellationToken));
+
+    /// <summary>Rédige avec l'IA une lettre de motivation pour la candidature et l'enregistre.</summary>
+    /// <param name="id">Identifiant de la candidature.</param>
+    /// <param name="requete">Corps facultatif : ton souhaité (ex. <c>{ "ton": "chaleureux" }</c>).</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Lettre générée.</response>
+    /// <response code="400">Données invalides ou aucun profil.</response>
+    /// <response code="404">Candidature, offre ou entreprise introuvable.</response>
+    /// <response code="503">Service d'IA indisponible ou mal configuré.</response>
+    [HttpPost("{id:guid}/lettre-motivation")]
+    [ProducesResponseType(typeof(LettreMotivationReponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<LettreMotivationReponse>> GenererLettreMotivation(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] GenererLettreMotivationRequete? requete,
+        CancellationToken cancellationToken)
+    {
+        var lettre = await sender.Send(new GenererLettreMotivationCommand(id, requete?.Ton), cancellationToken);
+        return Ok(new LettreMotivationReponse(lettre));
     }
 }
