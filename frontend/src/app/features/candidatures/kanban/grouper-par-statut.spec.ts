@@ -1,4 +1,4 @@
-import { StatutCandidature } from '../../core/models/enums';
+import { StatutCandidature } from '../../../core/models/enums';
 import { grouperParStatut } from './grouper-par-statut';
 
 describe('grouperParStatut', () => {

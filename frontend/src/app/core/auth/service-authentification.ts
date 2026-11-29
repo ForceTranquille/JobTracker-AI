@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { Router } from '@angular/router';
 import { Observable, map, tap } from 'rxjs';
 
+import { contexteOptions } from '../http/contexte-http';
 import { ReponseConnexion, RequeteConnexion } from '../models/api.models';
 
 /** Clé de stockage de la session dans sessionStorage. */
@@ -50,10 +51,13 @@ export class ServiceAuthentification {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.minuterieExpiration));
   }
 
-  /** Ouvre une session : POST /api/auth/connexion puis mémorise le jeton. */
+  /**
+   * Ouvre une session : POST /api/auth/connexion puis mémorise le jeton.
+   * Les erreurs sont présentées par la page de connexion (message en ligne), pas par une notification.
+   */
   connexion(nomUtilisateur: string, motDePasse: string): Observable<void> {
     const requete: RequeteConnexion = { nomUtilisateur, motDePasse };
-    return this.http.post<ReponseConnexion>(URL_CONNEXION, requete).pipe(
+    return this.http.post<ReponseConnexion>(URL_CONNEXION, requete, { context: contexteOptions({ silencieux: true }) }).pipe(
       tap((reponse) => {
         ecrireSessionStockee(reponse);
         this.definirSession(reponse);

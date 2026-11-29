@@ -1,4 +1,4 @@
-import { STATUTS_CANDIDATURE, StatutCandidature } from '../../core/models/enums';
+import { STATUTS_CANDIDATURE, StatutCandidature } from '../../../core/models/enums';
 
 /**
  * Regroupe des éléments par statut de candidature. Toutes les colonnes sont présentes (vides au besoin),

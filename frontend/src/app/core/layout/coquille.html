@@ -1,44 +1,158 @@
-<mat-sidenav-container class="conteneur">
-  <mat-sidenav
-    #navigation
-    class="navigation"
-    [mode]="estMobile() ? 'over' : 'side'"
-    [opened]="!estMobile()"
-    [fixedInViewport]="estMobile()"
-  >
-    <div class="marque">JobTracker-AI</div>
-    <mat-nav-list>
-      @for (lien of liens; track lien.chemin) {
-        <a
-          mat-list-item
-          [routerLink]="lien.chemin"
-          routerLinkActive
-          #actif="routerLinkActive"
-          [activated]="actif.isActive"
-          (click)="estMobile() && navigation.close()"
-        >
-          <mat-icon matListItemIcon>{{ lien.icone }}</mat-icon>
-          <span matListItemTitle>{{ lien.libelle }}</span>
-        </a>
-      }
-      <button mat-list-item type="button" (click)="deconnexion()">
-        <mat-icon matListItemIcon>logout</mat-icon>
-        <span matListItemTitle>Déconnexion</span>
-      </button>
-    </mat-nav-list>
-  </mat-sidenav>
+<a class="lien-evitement" href="#contenu" (click)="allerAuContenu($event)">Aller au contenu</a>
 
-  <mat-sidenav-content>
-    <mat-toolbar class="barre">
+<div class="coquille" [class.repliee]="replie() && !estMobile()" [class.mobile]="estMobile()">
+  @if (estMobile() && tiroirOuvert()) {
+    <div class="voile" aria-hidden="true" (click)="fermerTiroir()"></div>
+  }
+
+  <aside
+    #barre
+    id="barre-laterale"
+    class="barre-laterale"
+    [class.ouverte]="tiroirOuvert()"
+    [attr.role]="estMobile() ? 'dialog' : null"
+    [attr.aria-modal]="estMobile() && tiroirOuvert() ? 'true' : null"
+    [attr.aria-label]="estMobile() ? 'Menu' : null"
+    [cdkTrapFocus]="estMobile() && tiroirOuvert()"
+    (keydown.escape)="fermerTiroir()"
+  >
+    <div class="marque">
+      <a class="logo" routerLink="/tableau-de-bord" (click)="fermerTiroirSiMobile()">
+        <svg class="embleme" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+          <rect width="20" height="20" rx="5" fill="var(--couleur-accent)" />
+          <rect x="4.5" y="5" width="3" height="10" rx="1.2" fill="var(--couleur-sur-accent)" />
+          <rect x="8.5" y="5" width="3" height="7" rx="1.2" fill="var(--couleur-sur-accent)" opacity="0.85" />
+          <rect x="12.5" y="5" width="3" height="4.5" rx="1.2" fill="var(--couleur-sur-accent)" opacity="0.7" />
+        </svg>
+        <span class="mot">JobTracker</span>
+      </a>
       @if (estMobile()) {
-        <button mat-icon-button type="button" aria-label="Ouvrir le menu" (click)="navigation.toggle()">
-          <mat-icon>menu</mat-icon>
+        <button appBouton variante="fantome" taille="sm" [seuleIcone]="true" icone="fermer" type="button"
+          aria-label="Fermer le menu" (click)="fermerTiroir()"></button>
+      }
+    </div>
+
+    <nav class="navigation" aria-label="Navigation principale">
+      <ul>
+        @for (lien of liens; track lien.chemin) {
+          <li>
+            <a
+              class="lien"
+              [routerLink]="lien.chemin"
+              routerLinkActive="actif"
+              ariaCurrentWhenActive="page"
+              [attr.title]="replie() && !estMobile() ? lien.libelle : null"
+              (click)="fermerTiroirSiMobile()"
+            >
+              <app-icone [nom]="lien.icone" />
+              <span class="libelle">{{ lien.libelle }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+
+    <div class="bas">
+      <fieldset class="theme">
+        <legend class="theme__legende">Thème</legend>
+        <div class="theme__choix">
+          @for (option of optionsTheme; track option.valeur) {
+            <label class="theme__option" [attr.title]="option.libelle">
+              <input
+                type="radio"
+                name="theme"
+                class="visuellement-masque"
+                [value]="option.valeur"
+                [checked]="theme.preference() === option.valeur"
+                (change)="theme.definir(option.valeur)"
+              />
+              <app-icone [nom]="option.icone" />
+              <span class="visuellement-masque">{{ option.libelle }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <button type="button" class="lien" (click)="deconnexion()" [attr.title]="replie() && !estMobile() ? 'Déconnexion' : null">
+        <app-icone nom="deconnexion" />
+        <span class="libelle">Déconnexion</span>
+      </button>
+
+      @if (!estMobile()) {
+        <button
+          type="button"
+          class="lien replier"
+          [attr.aria-expanded]="!replie()"
+          aria-controls="barre-laterale"
+          (click)="basculerRepli()"
+        >
+          <app-icone [nom]="replie() ? 'deplier' : 'replier'" />
+          <span class="libelle">Réduire le menu</span>
+          @if (replie()) {
+            <span class="visuellement-masque">Développer le menu</span>
+          }
         </button>
       }
-      <span>Suivi des candidatures</span>
-    </mat-toolbar>
-    <main class="contenu">
+    </div>
+  </aside>
+
+  <div class="zone">
+    <header class="barre-haute">
+      @if (estMobile()) {
+        <button
+          #boutonMenu
+          appBouton
+          variante="fantome"
+          [seuleIcone]="true"
+          icone="menu"
+          type="button"
+          aria-label="Ouvrir le menu"
+          aria-controls="barre-laterale"
+          [attr.aria-expanded]="tiroirOuvert()"
+          (click)="ouvrirTiroir()"
+        ></button>
+      }
+
+      <nav class="fil" aria-label="Fil d’Ariane">
+        <ol>
+          @for (element of fil(); track $index; let dernier = $last) {
+            <li>
+              @if (element.lien && !dernier) {
+                <a [routerLink]="element.lien">{{ element.libelle }}</a>
+                <app-icone nom="chevronDroite" class="separateur" />
+              } @else {
+                <span aria-current="page">{{ element.libelle }}</span>
+              }
+            </li>
+          }
+        </ol>
+      </nav>
+
+      <div class="actions-haut">
+        <button
+          type="button"
+          class="declencheur-palette"
+          aria-keyshortcuts="Control+K Meta+K"
+          (click)="palette.basculer()"
+        >
+          <app-icone nom="recherche" />
+          <span class="declencheur-palette__texte">Rechercher…</span>
+          <span class="declencheur-palette__touches" aria-hidden="true"><kbd>{{ toucheModif }}</kbd><kbd>K</kbd></span>
+          <span class="visuellement-masque">(raccourci {{ toucheModifLongue }} + K)</span>
+        </button>
+        @if (estMobile()) {
+          <button appBouton variante="primaire" [seuleIcone]="true" icone="ajouter" type="button"
+            aria-label="Nouvelle candidature" (click)="nouvelleCandidature.ouvrir()"></button>
+        } @else {
+          <button appBouton variante="primaire" icone="ajouter" type="button" (click)="nouvelleCandidature.ouvrir()">
+            Nouvelle candidature
+          </button>
+        }
+      </div>
+    </header>
+
+    <main id="contenu" class="contenu" tabindex="-1" [class.pleine-largeur]="pleineLargeur()">
       <router-outlet />
     </main>
-  </mat-sidenav-content>
-</mat-sidenav-container>
+  </div>
+</div>
