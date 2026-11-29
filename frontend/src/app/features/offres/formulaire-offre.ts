@@ -1,37 +1,55 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  Injector,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Observable, map, of, switchMap } from 'rxjs';
 
+import { focaliserPremiereErreur } from '../../shared/focus';
 import { CreerOffreEmploiRequete, Entreprise, Salaire } from '../../core/models/api.models';
 import { MODES_TRAVAIL, ModeTravail, TYPES_EMPLOI, TypeEmploi } from '../../core/models/enums';
-import { ServiceOffresEmploi } from '../../core/services/offres-emploi.service';
+import { ServiceNotifications } from '../../core/notifications/service-notifications';
 import { ServiceEntreprises } from '../../core/services/entreprises.service';
+import { ServiceOffresEmploi } from '../../core/services/offres-emploi.service';
 import { LibellePipe } from '../../shared/libelle.pipe';
-import { NouvelleEntrepriseEnLigne } from './nouvelle-entreprise-en-ligne';
+import { Bouton } from '../../shared/ui/bouton';
+import { EntetePage } from '../../shared/ui/entete-page';
+import { Icone } from '../../shared/ui/icone';
+import { ChampEntreprise } from '../candidatures/creation/champ-entreprise';
+import { MOTIF_URL } from '../../shared/motifs';
+import { ChoixEntreprise } from '../candidatures/creation/service-creation-candidature';
 
-const MOTIF_URL = /^https?:\/\/\S+$/i;
+function salaireCoherent(groupe: AbstractControl): ValidationErrors | null {
+  const min = groupe.get('salaireMinimum')?.value as number | null;
+  const max = groupe.get('salaireMaximum')?.value as number | null;
+  return min !== null && max !== null && min > max ? { salaireIncoherent: true } : null;
+}
 
+/** Ajout d'une offre seule (sans candidature), avec création d'entreprise à la volée. */
 @Component({
   selector: 'app-page-formulaire-offre',
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatButtonModule,
-    MatIconModule,
     LibellePipe,
-    NouvelleEntrepriseEnLigne,
+    Bouton,
+    EntetePage,
+    Icone,
+    ChampEntreprise,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './formulaire-offre.html',
@@ -40,41 +58,75 @@ const MOTIF_URL = /^https?:\/\/\S+$/i;
 export class PageFormulaireOffre {
   private readonly serviceOffres = inject(ServiceOffresEmploi);
   private readonly serviceEntreprises = inject(ServiceEntreprises);
+  private readonly notifications = inject(ServiceNotifications);
+  private readonly annonceur = inject(LiveAnnouncer);
   private readonly router = inject(Router);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injecteur = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly typesEmploi = TYPES_EMPLOI;
   protected readonly modesTravail = MODES_TRAVAIL;
   protected readonly entreprises = signal<Entreprise[]>([]);
-  protected readonly creationEntreprise = signal(false);
   protected readonly envoi = signal(false);
+  protected readonly soumis = signal(false);
 
-  protected readonly formulaire = inject(NonNullableFormBuilder).group({
-    titre: ['', [Validators.required, Validators.maxLength(200)]],
-    entrepriseId: ['', Validators.required],
-    description: ['', Validators.required],
-    url: ['', [Validators.maxLength(2000), Validators.pattern(MOTIF_URL)]],
-    localisation: ['', Validators.maxLength(200)],
-    typeEmploi: ['TempsPlein' as TypeEmploi, Validators.required],
-    modeTravail: ['Presentiel' as ModeTravail, Validators.required],
-    salaireMinimum: [null as number | null, Validators.min(0)],
-    salaireMaximum: [null as number | null, Validators.min(0)],
-  });
+  protected readonly formulaire = this.fb.group(
+    {
+      titre: ['', [Validators.required, Validators.maxLength(200)]],
+      entreprise: this.fb.control<ChoixEntreprise | null>(null, Validators.required),
+      description: ['', Validators.required],
+      url: ['', [Validators.maxLength(2000), Validators.pattern(MOTIF_URL)]],
+      localisation: ['', Validators.maxLength(200)],
+      typeEmploi: ['TempsPlein' as TypeEmploi, Validators.required],
+      modeTravail: ['Hybride' as ModeTravail, Validators.required],
+      salaireMinimum: [null as number | null, Validators.min(0)],
+      salaireMaximum: [null as number | null, Validators.min(0)],
+    },
+    { validators: salaireCoherent },
+  );
 
   constructor() {
-    this.chargerEntreprises();
+    this.serviceEntreprises
+      .lister()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((liste) =>
+        this.entreprises.set([...liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr-CA'))),
+      );
   }
 
-  protected entrepriseCreee(entreprise: Entreprise): void {
-    this.entreprises.update((liste) => [...liste, entreprise].sort((a, b) => a.nom.localeCompare(b.nom, 'fr-CA')));
-    this.formulaire.controls.entrepriseId.setValue(entreprise.id);
-    this.creationEntreprise.set(false);
+  protected erreur(nom: keyof typeof this.formulaire.controls): string | null {
+    const c = this.formulaire.controls[nom] as AbstractControl;
+    if (!(c.touched || this.soumis())) return null;
+    if (nom === 'salaireMaximum' && this.formulaire.hasError('salaireIncoherent')) {
+      return 'Le maximum doit être supérieur ou égal au minimum.';
+    }
+    if (c.valid) return null;
+    if (c.hasError('required')) {
+      return (
+        (
+          {
+            titre: 'Indiquez le titre du poste.',
+            entreprise: 'Choisissez ou saisissez une entreprise.',
+            description: 'Collez le texte de l’offre.',
+          } as Record<string, string>
+        )[nom] ?? 'Champ obligatoire.'
+      );
+    }
+    if (c.hasError('maxlength'))
+      return `${c.getError('maxlength').requiredLength} caractères au maximum.`;
+    if (c.hasError('pattern')) return 'Saisissez une adresse complète, commençant par https://.';
+    if (c.hasError('min')) return 'Le salaire ne peut pas être négatif.';
+    return 'Valeur invalide.';
   }
 
   protected soumettre(): void {
+    this.soumis.set(true);
     if (this.formulaire.invalid) {
       this.formulaire.markAllAsTouched();
+      void this.annonceur.announce('Certains champs sont à corriger.', 'assertive');
+      focaliserPremiereErreur(this.hote, this.injecteur);
       return;
     }
     const v = this.formulaire.getRawValue();
@@ -82,33 +134,35 @@ export class PageFormulaireOffre {
       v.salaireMinimum !== null || v.salaireMaximum !== null
         ? { minimum: v.salaireMinimum, maximum: v.salaireMaximum, devise: 'CAD' }
         : null;
-    const requete: CreerOffreEmploiRequete = {
-      titre: v.titre.trim(),
-      entrepriseId: v.entrepriseId,
-      description: v.description.trim(),
-      url: v.url.trim() || null,
-      localisation: v.localisation.trim() || null,
-      typeEmploi: v.typeEmploi,
-      modeTravail: v.modeTravail,
-      salaire,
-    };
+    const entreprise = v.entreprise!;
+    const entrepriseId$: Observable<string> = entreprise.id
+      ? of(entreprise.id)
+      : this.serviceEntreprises.creer({ nom: entreprise.nom.trim() }).pipe(map(({ id }) => id));
+
     this.envoi.set(true);
-    this.serviceOffres
-      .creer(requete)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    entrepriseId$
+      .pipe(
+        switchMap((entrepriseId) => {
+          const requete: CreerOffreEmploiRequete = {
+            titre: v.titre.trim(),
+            entrepriseId,
+            description: v.description.trim(),
+            url: v.url.trim() || null,
+            localisation: v.localisation.trim() || null,
+            typeEmploi: v.typeEmploi,
+            modeTravail: v.modeTravail,
+            salaire,
+          };
+          return this.serviceOffres.creer(requete);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: ({ id }) => {
-          this.snackBar.open('Offre enregistrée.', undefined, { duration: 3000 });
+          this.notifications.succes('Offre enregistrée.');
           void this.router.navigate(['/offres', id]);
         },
         error: () => this.envoi.set(false),
       });
-  }
-
-  private chargerEntreprises(): void {
-    this.serviceEntreprises
-      .lister()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((liste) => this.entreprises.set([...liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr-CA'))));
   }
 }

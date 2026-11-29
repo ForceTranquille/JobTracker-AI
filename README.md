@@ -329,11 +329,11 @@ Par défaut (`Ia:Fournisseur=Fake`), le service factice est utilisé : extractio
 
 ## Frontend Angular
 
-Le dossier `frontend/` contient l'interface web : **Angular 21** (composants autonomes, signaux, zoneless), **Angular Material 21** (thème Material 3) et le **CDK** pour le glisser-déposer. Toute l'interface est en français (Québec) ; les dates sont affichées avec la locale `fr-CA`.
+Le dossier `frontend/` contient l'interface web : **Angular 21** (composants autonomes, signaux, zoneless, `OnPush`), le **CDK** (glisser-déposer, dialogues, menus, superpositions, accessibilité) et un **système de conception maison**, sobre et professionnel dans l'esprit de Linear et de Notion. Angular Material ne sert plus qu'aux notifications (MatSnackBar stylée). Toute l'interface est en français du Québec, avec la locale `fr-CA`.
 
 ### Prérequis et lancement
 
-Prérequis : [Node.js 22 LTS](https://nodejs.org/) (npm 10 ou plus).
+Prérequis : [Node.js 22 LTS](https://nodejs.org/) (22.18 ou plus récent pour le script de contraste) et npm 10 ou plus.
 
 ```bash
 # 1. Lancer l'API sur le profil https (port 7080), visé par le proxy de développement
@@ -345,51 +345,98 @@ npm install
 npm start
 ```
 
-Ouvrir <http://localhost:4200> et se connecter avec le compte configuré (voir [Configuration du compte et de la clé JWT](#configuration-du-compte-et-de-la-clé-jwt)). En développement, `ng serve` relaie `/api/*` vers `https://localhost:7080` (`frontend/proxy.conf.json`, certificat de développement accepté) : les services appellent des URL relatives (`/api/...`), donc aucune configuration CORS n'est nécessaire et, en production, le frontend peut être servi depuis la même origine que l'API. Si le certificat HTTPS de développement n'est pas encore approuvé : `dotnet dev-certs https --trust`.
+Ouvrir <http://localhost:4200> et se connecter avec le compte configuré (voir [Configuration du compte et de la clé JWT](#configuration-du-compte-et-de-la-clé-jwt)). En développement, `ng serve` relaie `/api/*` vers `https://localhost:7080` (`frontend/proxy.conf.json`, certificat de développement accepté). Les services appellent des URL relatives (`/api/...`) : aucune configuration CORS n'est nécessaire et, en production, le frontend peut être servi depuis la même origine que l'API. Si le certificat HTTPS de développement n'est pas encore approuvé : `dotnet dev-certs https --trust`.
+
+### Système de conception
+
+Le détail est dans [`frontend/docs/design-system.md`](frontend/docs/design-system.md).
+
+- **Jetons CSS** (`frontend/src/styles/_tokens.scss`) : 12 paliers de neutres, **un seul accent** (indigo `#4F46E5`), couleurs sémantiques (succès, avertissement, danger, info) et une paire fond discret + texte fort par statut de candidature. S'y ajoutent l'échelle typographique 12/13/14/16/20/24/30 px, les espacements sur une base de 4 px, les rayons 6/8/12 px, une élévation faite d'une bordure et d'une ombre très douce, l'anneau de focus et les durées d'animation.
+- **Thèmes clair et sombre** : suivent `prefers-color-scheme` par défaut, peuvent être forcés par `data-theme`, avec un choix Système, Clair ou Sombre mémorisé dans `localStorage`.
+- **Typographie** : Inter Variable (`@fontsource-variable/inter`) avec des chiffres tabulaires pour les scores et les compteurs. **Icônes** : Lucide (`lucide-angular`) en 16 ou 20 px, rendues par un composant `app-icone` en SVG en ligne. Seules les icônes utilisées entrent dans le bundle.
+- **Composants de présentation** (`shared/ui`) : bouton, badge, avatar d'entreprise (initiales sur une teinte déterministe), carte, en-tête de page, état vide ou d'erreur, squelette, anneau de score, pastilles de score et de statut, onglets et dialogue de confirmation.
+
+### Accessibilité (WCAG 2.2 AA)
+
+- **Contrastes vérifiés automatiquement** : `npm run check:contrast` calcule le contraste de 61 paires de jetons dans chaque thème, soit 122 vérifications. Le seuil est de 4,5:1 pour le texte et de 3:1 pour l'interface ; le script échoue sous ces seuils et il est exécuté par `npm run test:ci`.
+- **axe-core dans Vitest** : la coquille, la carte du Kanban, la connexion (avant et après des erreurs), l'anneau de score et l'état vide doivent passer sans aucune violation WCAG A ou AA. Un test témoin vérifie que axe détecte bien une violation. Les règles `color-contrast` et `target-size` sont désactivées dans jsdom, qui ne calcule ni rendu ni mise en page.
+- **Focus** visible sur tous les éléments interactifs (2 px couleur accent). Le focus est piégé puis rendu à l'élément d'origine dans les dialogues, le tiroir mobile et la palette. Après une navigation, le focus va au titre de la page.
+- **Structure** : lien « Aller au contenu », repères `header`, `nav` et `main`, `lang="fr-CA"`, titre de document par route (« Tableau de bord · JobTracker »).
+- **Pas d'information portée par la couleur seule** : un statut a un point et un libellé, un score son nombre. Les cibles font au moins 24 × 24 px.
+- **Alternative au glisser-déposer** (2.5.7) : chaque carte du Kanban a un menu « Déplacer vers… », et chaque déplacement est annoncé.
+- **Formulaires** : étiquettes visibles, erreurs reliées par `aria-describedby`, focus sur le premier champ en erreur et annonce du nombre d'erreurs.
+- **États** : squelettes de chargement, états vides avec une action, erreurs avec « Réessayer », notifications annoncées (`aria-live` poli). L'animation est réduite si l'utilisateur le demande.
+
+### Raccourcis clavier
+
+| Raccourci | Action |
+|---|---|
+| `Ctrl` + `K` (`⌘` + `K` sur macOS) | Ouvrir ou fermer la palette de commandes |
+| `↑` / `↓`, `Entrée`, `Échap` | Palette et champ « Entreprise » : parcourir, choisir, fermer |
+| `←` / `→`, `Début` / `Fin` | Onglets du détail d'une candidature |
+| `Tab` sur le lien « Aller au contenu » | Passer directement au contenu principal |
+| `Entrée` ou `Espace` sur « … » d'une carte | Menu « Déplacer vers… » du Kanban (puis flèches et `Entrée`) |
+
+La palette de commandes propose les actions (« Nouvelle candidature », « Nouvelle offre seule », thème clair, sombre ou du système), la navigation (« Aller à… ») et une recherche dans les candidatures et les offres par poste ou par entreprise, sans tenir compte des accents ni de la casse.
 
 ### Écrans
 
 | Route | Écran |
 |---|---|
-| `/connexion` | Connexion (nom d'utilisateur et mot de passe) |
-| `/tableau` | Kanban : une colonne par statut ; glisser une carte change le statut (`PUT …/statut`), avec retour en arrière si l'API refuse la transition (422). Cartes : titre de l'offre, entreprise, pastille de score, indicateur « Relance due ». Bouton « Nouvelle candidature ». |
-| `/offres` | Liste des offres (tableau) et bouton « Nouvelle offre » |
-| `/offres/nouvelle` | Formulaire d'offre, avec création rapide d'une entreprise sans quitter la page |
-| `/offres/:id` | Détail de l'offre : compétences (obligatoires en plein, souhaitées en contour) et « Analyser avec l'IA » |
-| `/candidatures/:id` | Détail : score (jauge, points forts en vert, manques en orange), « Calculer le score », lettre de motivation (ton facultatif, bouton « Copier »), changement de statut, relance (calendrier, annulation), notes et historique |
-| `/profil` | Profil : nom, titre, années d'expérience, texte du CV et liste de compétences modifiable |
-| `/competences` | Compétences à apprendre, classées, avec une barre proportionnelle au nombre d'offres |
+| `/connexion` | Carte centrée, erreurs en ligne annoncées, bouton pour afficher ou masquer le mot de passe |
+| `/tableau-de-bord` | Page d'accueil après la connexion. Indicateurs (candidatures actives, entrevues, relances dues, score moyen, taux de réponse), répartition par statut, dernières candidatures, relances dues et top 5 des compétences à travailler. Un nouvel utilisateur voit deux étapes de démarrage. Les indicateurs sont calculés côté client à partir des GET existants : taux de réponse = (Entrevue + Offre + Acceptée + Refusée) / candidatures hors brouillon |
+| `/candidatures` | Kanban sur toute la largeur. Cartes compactes : avatar, poste, entreprise, score, « Relance due », date relative. Recherche, filtres (score minimal, relance due), défilement aimanté sur mobile. Glisser-déposer optimiste, annulé si l'API refuse (422) avec le message du domaine. Menu clavier « Déplacer vers… » limité aux transitions permises. Confirmation avant un statut final |
+| `/candidatures/:id` | Deux colonnes à partir de 1024 px. À gauche : en-tête (statut, entreprise, dates, changement de statut), puis les onglets Aperçu (relance et notes), Lettre (ton, génération, retouche, copie) et Historique (chronologie). À droite, un panneau collant : anneau de score, « Recalculer », points forts, points à améliorer, compétences de l'offre |
+| `/offres` | Tableau triable (`aria-sort`) avec recherche ; toute la ligne mène au détail |
+| `/offres/:id` | Description, compétences groupées (obligatoires et souhaitées), « Analyser avec l'IA », « Créer une candidature » ou « Voir la candidature » |
+| `/offres/nouvelle` | Offre seule, sans candidature. Formulaire en sections ; l'entreprise est choisie dans la liste ou saisie (combobox) |
+| `/profil` | Sections Identité, Expérience, CV et Compétences (puces modifiables avec les années). Une barre d'enregistrement collante apparaît dès qu'il y a des modifications ; quitter la page sans enregistrer demande confirmation |
+| `/competences` | Classement avec barres proportionnelles et texte d'aide |
+
+**Nouvelle candidature en une étape** (dialogue ouvert depuis la barre haute, la palette, le Kanban ou le tableau de bord) : on saisit l'entreprise (existante ou nouvelle), le titre du poste et le texte de l'offre, puis on clique « Créer et analyser ». L'orchestration enchaîne `POST /api/entreprises` (si l'entreprise est nouvelle), `POST /api/offres-emploi`, `POST …/analyse`, `POST /api/candidatures` et `POST …/score`. Une liste d'étapes annonce la progression (`aria-live`). L'analyse IA et le score sont facultatifs : un 503 de l'IA ou un profil absent devient l'avertissement non bloquant « Analyse IA indisponible, vous pourrez la relancer », et la candidature est créée quand même. Après un échec bloquant, « Réessayer » reprend à l'étape en échec sans recréer l'entreprise ni l'offre. À la fin, l'application ouvre le détail de la candidature.
 
 ### Architecture
 
 ```text
-frontend/src/app/
-├── core/
-│   ├── auth/       ServiceAuthentification, intercepteurJeton, gardeAuthentification
-│   ├── http/       intercepteurErreurs, jeton de contexte IGNORER_ERREUR_404, messageErreur
-│   ├── layout/     Coquille (barre d'outils + navigation latérale adaptative)
-│   ├── models/     Interfaces et énumérations TypeScript alignées sur les DTO de l'API
-│   └── services/   Un service HTTP par ressource (candidatures, offres, entreprises, profil, compétences)
-├── features/       connexion, tableau, offres, candidatures, profil, competences (routes chargées à la demande)
-└── shared/         Libellés français des énumérations, pipe « libelle », pastille de score, dates
+frontend/src/
+├── styles/         _tokens.scss, _base.scss, _components.scss (système de conception)
+└── app/
+    ├── a11y/       Tests axe-core
+    ├── core/
+    │   ├── actions/    Ouverture du dialogue « Nouvelle candidature »
+    │   ├── auth/       ServiceAuthentification, intercepteurJeton, gardeAuthentification
+    │   ├── http/       intercepteurErreurs, jetons de contexte (IGNORER_ERREUR_404, ERREURS_GEREES_PAR_APPELANT)
+    │   ├── layout/     Coquille (barre latérale repliable, tiroir mobile, barre haute), StrategieTitre, fil d'Ariane
+    │   ├── models/     Interfaces et énumérations alignées sur les DTO de l'API (inchangées)
+    │   ├── palette/    Palette de commandes (combobox ARIA)
+    │   ├── notifications/, theme/
+    │   └── services/   Un service HTTP par ressource
+    ├── features/   tableau-de-bord, candidatures (kanban, detail, creation), offres, profil, competences, connexion
+    └── shared/     ui/ (composants de présentation), libellés, dates relatives, recherche, transitions de statut
 ```
 
-- **Authentification** : `ServiceAuthentification` garde la session dans un signal ; le jeton est stocké dans `sessionStorage` (accès protégé par `try/catch`) et `estConnecte` (signal calculé) tient compte de l'expiration — une minuterie ferme la session à l'échéance du jeton.
-- **Intercepteurs fonctionnels** : `intercepteurJeton` ajoute `Authorization: Bearer <jeton>` aux appels `/api/*` (sauf la connexion) ; `intercepteurErreurs` affiche les `ProblemDetails` dans une `MatSnackBar` (pour 400, la liste des erreurs de validation ; pour 503, « Le service d'IA est indisponible : … ») et, sur 401, déconnecte puis renvoie vers `/connexion`. Une requête marquée par le jeton de contexte `IGNORER_ERREUR_404` (ex. `GET /api/profil` avant la création du profil) est laissée à l'appelant.
-- **Garde** : `gardeAuthentification` (`CanActivateFn`) protège toutes les routes sauf `/connexion` et conserve l'URL demandée (`?retour=`).
-- **Composants** : autonomes, `ChangeDetectionStrategy.OnPush`, `input()` / `output()`, `inject()`, nouveau flux de contrôle (`@if`, `@for`), formulaires réactifs typés ; les paramètres de route arrivent par `withComponentInputBinding`.
-- **Contrat avec l'API** : énumérations échangées en texte (noms C# exacts : `Postulee`, `TempsPlein`, `Teletravail`…), `DateOnly` au format `AAAA-MM-JJ`, `DateTime` en ISO 8601 UTC.
-- **Polices** : Roboto et Material Icons sont fournies par npm (`@fontsource/roboto`, `material-icons`) : aucune dépendance à un CDN.
+- **Authentification** : la session est gardée dans un signal et le jeton est stocké dans `sessionStorage` (protégé par `try/catch`). Une minuterie ferme la session à l'expiration du jeton.
+- **Intercepteurs fonctionnels** : `intercepteurJeton` ajoute `Authorization: Bearer`. `intercepteurErreurs` affiche les `ProblemDetails` dans une notification et, sur un 401, déconnecte. Une requête marquée `ERREURS_GEREES_PAR_APPELANT` (option `{ silencieux: true }` des services) laisse l'appelant présenter l'erreur en ligne ou sous forme d'avertissement : connexion, création en une étape, déplacement sur le Kanban.
+- **Contrat avec l'API** : inchangé. Énumérations en texte (noms C# exacts), `DateOnly` au format `AAAA-MM-JJ`, `DateTime` en ISO 8601 UTC. Les transitions de statut affichées reprennent la table du domaine ; l'API reste l'arbitre.
 
 ### Tests et build
 
 ```bash
 cd frontend
-npm run test:ci     # tests unitaires Vitest, une seule exécution (npm test : mode surveillance)
-npm run build       # build de production dans frontend/dist/frontend
+npm run test:ci          # contrastes des jetons, puis tests Vitest (une seule exécution)
+npm run check:contrast   # contrastes seulement (node scripts/verifier-contrastes.ts)
+npm run build            # build de production dans frontend/dist/frontend
 ```
 
-Les tests couvrent le service d'authentification (stockage du jeton, expiration), les deux intercepteurs (en-tête `Authorization`, messages d'erreur, 401, 404 ignoré), la garde et le regroupement des candidatures par statut du Kanban (`grouperParStatut`).
+55 tests Vitest couvrent :
+
+- l'authentification, les intercepteurs, la garde et le regroupement par statut ;
+- l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
+- les filtres du Kanban, les indicateurs du tableau de bord et les dates relatives ;
+- la palette de commandes au clavier (`aria-activedescendant`, flèches, `Entrée`, `Échap`) ;
+- le calcul du contraste WCAG et l'accessibilité axe-core.
+
+Bundle initial de production : 489 kB bruts, soit 129 kB transférés, contre 564 kB et 140 kB avant la refonte, grâce au retrait des composants Material.
 
 ## Feuille de route
 

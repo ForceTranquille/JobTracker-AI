@@ -1,0 +1,131 @@
+<app-entete-page
+  titre="Candidatures"
+  description="Glissez une carte d’une colonne à l’autre, ou utilisez son menu « Déplacer vers… », pour changer son statut."
+/>
+
+@switch (etat()) {
+  @case ('chargement') {
+    <div class="tableau" aria-busy="true">
+      @for (s of statuts; track s) {
+        <div class="colonne colonne--squelette">
+          <app-squelette
+            [lignes]="1"
+            [hauteur]="14"
+            [libelle]="$first ? 'Chargement des candidatures…' : ''"
+          />
+          <div class="squelette-cartes" aria-hidden="true"><span></span><span></span></div>
+        </div>
+      }
+    </div>
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger vos candidatures"
+      message="Vérifiez que l’API est démarrée, puis réessayez."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (total() === 0) {
+      <app-etat-vide
+        icone="candidatures"
+        titre="Aucune candidature pour l’instant"
+        message="Collez le texte d’une offre : JobTracker crée la candidature et calcule votre score de correspondance."
+      >
+        <button
+          appBouton
+          variante="primaire"
+          icone="ajouter"
+          type="button"
+          (click)="nouvelleCandidature.ouvrir()"
+        >
+          Nouvelle candidature
+        </button>
+      </app-etat-vide>
+    } @else {
+      <div class="filtres" role="search" aria-label="Filtrer les candidatures">
+        <div class="saisie-recherche recherche">
+          <app-icone nom="recherche" />
+          <label class="visuellement-masque" for="kanban-recherche"
+            >Rechercher par poste ou entreprise</label
+          >
+          <input
+            id="kanban-recherche"
+            class="saisie"
+            type="search"
+            placeholder="Poste ou entreprise"
+            [value]="filtres().recherche"
+            (input)="definirRecherche($event)"
+          />
+        </div>
+        <label class="visuellement-masque" for="kanban-score">Score minimal</label>
+        <select
+          id="kanban-score"
+          class="saisie score"
+          [value]="filtres().scoreMinimum ?? ''"
+          (change)="definirScore($event)"
+        >
+          <option value="">Tous les scores</option>
+          <option value="40">Score de 40 et plus</option>
+          <option value="70">Score de 70 et plus</option>
+        </select>
+        <label class="case">
+          <input
+            type="checkbox"
+            [checked]="filtres().relanceDue"
+            (change)="definirRelance($event)"
+          />
+          Relance due
+        </label>
+        <p class="resume" aria-live="polite">{{ resume() }}</p>
+        @if (filtrage()) {
+          <button
+            appBouton
+            variante="fantome"
+            taille="sm"
+            icone="fermer"
+            type="button"
+            (click)="reinitialiser()"
+          >
+            Effacer les filtres
+          </button>
+        }
+      </div>
+
+      <div class="tableau" cdkDropListGroup>
+        @for (statut of statuts; track statut) {
+          @let cartes = colonnes()[statut];
+          <section class="colonne" [attr.aria-labelledby]="'colonne-' + statut">
+            <h2 class="colonne__titre" [id]="'colonne-' + statut">
+              <app-pastille-statut [statut]="statut" [nu]="true" />
+              <span class="compteur chiffres"
+                >{{ cartes.length
+                }}<span class="visuellement-masque">
+                  {{ cartes.length > 1 ? 'candidatures' : 'candidature' }}</span
+                ></span
+              >
+            </h2>
+            <ul
+              class="liste"
+              cdkDropList
+              [cdkDropListData]="statut"
+              (cdkDropListDropped)="deposer($event)"
+            >
+              @for (carte of cartes; track carte.candidature.id) {
+                <li class="element" cdkDrag [cdkDragData]="carte">
+                  <app-carte-kanban [carte]="carte" (deplacer)="deplacer(carte, $event)" />
+                  <div class="emplacement" *cdkDragPlaceholder></div>
+                </li>
+              } @empty {
+                <li class="vide">{{ filtrage() ? 'Aucun résultat' : 'Aucune candidature' }}</li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    }
+  }
+}

@@ -1,45 +1,59 @@
-.grille {
+.formulaire {
+  max-width: 960px;
+}
+
+.section {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--espace-8);
+  padding: var(--espace-8) 0;
+  border-top: 1px solid var(--couleur-bordure-discrete);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.section__entete {
+  h2 {
+    font-size: var(--texte-md);
+  }
+
+  p {
+    margin-top: var(--espace-1);
+    color: var(--couleur-texte-secondaire);
+  }
+}
+
+.section__champs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+}
+
+.ligne {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 1rem;
-  padding-top: 0.5rem;
-}
-
-.pleine {
-  grid-column: 1 / -1;
-}
-
-.ligne-entreprise {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-
-  .extensible {
-    flex: 1;
-  }
-
-  button {
-    margin-top: 0.5rem;
-  }
+  gap: var(--espace-4);
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--espace-2);
+  padding-top: var(--espace-6);
+  border-top: 1px solid var(--couleur-bordure-discrete);
 }
 
-@media (max-width: 599px) {
-  .grille {
+@media (max-width: 1023.98px) {
+  .section {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--espace-4);
+    padding: var(--espace-6) 0;
   }
 
-  .ligne-entreprise {
-    flex-direction: column;
-    align-items: stretch;
-
-    button {
-      margin: 0 0 1rem;
-    }
+  .ligne {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

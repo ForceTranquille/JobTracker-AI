@@ -8,16 +8,24 @@ import {
   computed,
   inject,
   signal,
+  Injector,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { focaliserPremiereErreur } from '../../../shared/focus';
 import { ServiceNotifications } from '../../../core/notifications/service-notifications';
 import { Entreprise } from '../../../core/models/api.models';
 import { MODES_TRAVAIL, ModeTravail, TYPES_EMPLOI, TypeEmploi } from '../../../core/models/enums';
 import { ServiceEntreprises } from '../../../core/services/entreprises.service';
 import { LibellePipe } from '../../../shared/libelle.pipe';
+import { MOTIF_URL } from '../../../shared/motifs';
 import { idUnique } from '../../../shared/texte';
 import { Bouton } from '../../../shared/ui/bouton';
 import { Icone } from '../../../shared/ui/icone';
@@ -30,8 +38,6 @@ import {
   ExecutionCreation,
   ServiceCreationCandidature,
 } from './service-creation-candidature';
-
-export const MOTIF_URL = /^https?:\/\/\S+$/i;
 
 const LIBELLES_ETAT: Record<EtatEtape, string> = {
   attente: 'à venir',
@@ -62,6 +68,7 @@ export class DialogueNouvelleCandidature {
   private readonly annonceur = inject(LiveAnnouncer);
   private readonly router = inject(Router);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injecteur = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly ids = {
@@ -97,7 +104,10 @@ export class DialogueNouvelleCandidature {
   });
 
   protected readonly formulaire = inject(NonNullableFormBuilder).group({
-    entreprise: inject(NonNullableFormBuilder).control<ChoixEntreprise | null>(null, Validators.required),
+    entreprise: inject(NonNullableFormBuilder).control<ChoixEntreprise | null>(
+      null,
+      Validators.required,
+    ),
     titre: ['', [Validators.required, Validators.maxLength(200)]],
     description: ['', Validators.required],
     url: ['', [Validators.maxLength(2000), Validators.pattern(MOTIF_URL)]],
@@ -110,7 +120,9 @@ export class DialogueNouvelleCandidature {
     this.serviceEntreprises
       .lister()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((liste) => this.entreprises.set([...liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr-CA'))));
+      .subscribe((liste) =>
+        this.entreprises.set([...liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr-CA'))),
+      );
   }
 
   /** Message d'erreur d'un champ, affiché après une tentative d'envoi ou une fois le champ quitté. */
@@ -145,8 +157,11 @@ export class DialogueNouvelleCandidature {
     if (this.formulaire.invalid) {
       this.formulaire.markAllAsTouched();
       const nombre = Object.values(this.formulaire.controls).filter((c) => c.invalid).length;
-      void this.annonceur.announce(`${nombre} champ${nombre > 1 ? 's' : ''} à corriger.`, 'assertive');
-      queueMicrotask(() => this.hote.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      void this.annonceur.announce(
+        `${nombre} champ${nombre > 1 ? 's' : ''} à corriger.`,
+        'assertive',
+      );
+      focaliserPremiereErreur(this.hote, this.injecteur);
       return;
     }
 
@@ -175,7 +190,9 @@ export class DialogueNouvelleCandidature {
           this.reference.close(resultat.candidatureId);
           void this.router.navigate(['/candidatures', resultat.candidatureId]);
           if (resultat.avertissements.length > 0) {
-            this.notifications.avertissement(`Candidature créée. ${resultat.avertissements.join(' ')}`);
+            this.notifications.avertissement(
+              `Candidature créée. ${resultat.avertissements.join(' ')}`,
+            );
           } else {
             this.notifications.succes('Candidature créée et analysée.');
           }
@@ -191,7 +208,10 @@ export class DialogueNouvelleCandidature {
               this.formulaire.controls.entreprise.disable({ emitEvent: false });
             }
           }
-          const message = erreur instanceof EchecCreation ? erreur.message : 'Une erreur inattendue est survenue.';
+          const message =
+            erreur instanceof EchecCreation
+              ? erreur.message
+              : 'Une erreur inattendue est survenue.';
           this.echec.set(message);
           void this.annonceur.announce(`Création interrompue. ${message}`, 'assertive');
         },
