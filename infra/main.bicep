@@ -169,6 +169,9 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
   identity: {
     type: 'SystemAssigned'
   }
+  dependsOn: [
+    regleServicesAzure // la base doit être joignable dès le premier démarrage (migrations)
+  ]
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
