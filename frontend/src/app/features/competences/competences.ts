@@ -1,72 +1,178 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { MatCardModule } from '@angular/material/card';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { catchError, of } from 'rxjs';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 
 import { CompetenceAApprendre } from '../../core/models/api.models';
 import { ServiceCompetences } from '../../core/services/competences.service';
+import { pluriel } from '../../shared/texte';
+import { Bouton } from '../../shared/ui/bouton';
+import { EntetePage } from '../../shared/ui/entete-page';
+import { EtatVide } from '../../shared/ui/etat-vide';
+import { Squelette } from '../../shared/ui/squelette';
 
-/** Compétences manquantes les plus demandées dans les candidatures en cours. */
+type Etat = 'chargement' | 'pret' | 'erreur';
+
+/** Compétences absentes du profil, classées selon le nombre d'offres qui les demandent. */
 @Component({
   selector: 'app-page-competences',
-  imports: [MatCardModule, MatProgressBarModule],
+  imports: [RouterLink, Bouton, EntetePage, EtatVide, Squelette],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>Compétences à apprendre</h1>
-    <p class="info">Compétences absentes de votre profil, classées selon le nombre d'offres qui les demandent.</p>
+    <app-entete-page
+      titre="Compétences à apprendre"
+      description="Les compétences demandées par vos candidatures en cours et absentes de votre profil. Commencez par le haut de la liste : c’est là que l’effort rapporte le plus."
+    />
 
-    @if (competences() === undefined) {
-      <mat-progress-bar mode="indeterminate" />
-    } @else if (lignes().length === 0) {
-      <p class="info">Rien à signaler : calculez les scores de vos candidatures pour alimenter cette liste.</p>
-    } @else {
-      <mat-card>
-        <mat-card-content>
+    @switch (etat()) {
+      @case ('chargement') {
+        <app-squelette [lignes]="6" [hauteur]="20" libelle="Chargement des compétences…" />
+      }
+      @case ('erreur') {
+        <app-etat-vide
+          variante="erreur"
+          icone="horsLigne"
+          titre="Impossible de charger les compétences"
+          message="Vérifiez que l’API est démarrée, puis réessayez."
+        >
+          <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+        </app-etat-vide>
+      }
+      @default {
+        @if (lignes().length === 0) {
+          <app-etat-vide
+            icone="apprendre"
+            titre="Rien à apprendre pour l’instant"
+            message="Cette liste se remplit quand vos candidatures ont un score : les manques détectés y sont regroupés."
+          >
+            <a appBouton routerLink="/candidatures">Voir mes candidatures</a>
+          </app-etat-vide>
+        } @else {
           <ol class="classement">
             @for (c of lignes(); track c.nom; let i = $index) {
-              <li>
-                <span class="rang">{{ i + 1 }}</span>
-                <div class="corps">
-                  <div class="titre">
-                    <span class="nom">{{ c.nom }}</span>
-                    <span class="nombre">{{ c.nombreOffres }} offre{{ c.nombreOffres > 1 ? 's' : '' }}</span>
-                  </div>
-                  <mat-progress-bar mode="determinate" [value]="c.pourcentage" [attr.aria-label]="c.nom" />
-                </div>
+              <li class="ligne">
+                <span class="rang chiffres" aria-hidden="true">{{ i + 1 }}</span>
+                <span class="nom">{{ c.nom }}</span>
+                <span class="barre" aria-hidden="true"
+                  ><span [style.width.%]="c.pourcentage"></span
+                ></span>
+                <span class="nombre chiffres">{{ c.texte }}</span>
               </li>
             }
           </ol>
-        </mat-card-content>
-      </mat-card>
+          <p class="note">Le nombre indique combien d’offres suivies demandent la compétence.</p>
+        }
+      }
     }
   `,
   styles: `
-    .info { color: var(--mat-sys-on-surface-variant); }
-    .classement { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
-    li { display: flex; gap: 1rem; align-items: center; }
-    .rang {
-      flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center;
-      font-weight: 600; background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container);
+    .classement {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border: 1px solid var(--couleur-bordure-discrete);
+      border-radius: var(--rayon-lg);
+      background: var(--couleur-surface);
+      box-shadow: var(--ombre-xs);
+      max-width: 840px;
     }
-    .corps { flex: 1; min-width: 0; }
-    .titre { display: flex; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem; }
-    .nom { font-weight: 600; overflow-wrap: anywhere; }
-    .nombre { color: var(--mat-sys-on-surface-variant); font-size: 0.875rem; white-space: nowrap; }
+    .ligne {
+      display: grid;
+      grid-template-columns: 32px minmax(120px, 240px) 1fr 80px;
+      align-items: center;
+      gap: var(--espace-4);
+      min-height: 52px;
+      padding: var(--espace-2) var(--espace-5);
+    }
+    .ligne + .ligne {
+      border-top: 1px solid var(--couleur-bordure-discrete);
+    }
+    .rang {
+      color: var(--couleur-texte-secondaire);
+      font-size: var(--texte-sm);
+    }
+    .ligne:nth-child(-n + 3) .rang {
+      color: var(--couleur-accent-texte);
+      font-weight: var(--graisse-demi);
+    }
+    .nom {
+      font-weight: var(--graisse-moyenne);
+      overflow-wrap: anywhere;
+    }
+    .barre {
+      height: 6px;
+      border-radius: var(--rayon-plein);
+      background: var(--couleur-surface-discrete);
+    }
+    .barre span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--couleur-accent);
+    }
+    .nombre {
+      text-align: right;
+      font-size: var(--texte-sm);
+      color: var(--couleur-texte-secondaire);
+    }
+    .note {
+      margin-top: var(--espace-3);
+      font-size: var(--texte-sm);
+      color: var(--couleur-texte-secondaire);
+    }
+    @media (max-width: 640px) {
+      .ligne {
+        grid-template-columns: 24px 1fr auto;
+        gap: var(--espace-1) var(--espace-3);
+        padding: var(--espace-3) var(--espace-4);
+      }
+      .barre {
+        grid-column: 2 / -1;
+        grid-row: 2;
+      }
+    }
   `,
 })
 export class PageCompetences {
-  protected readonly competences = toSignal(
-    inject(ServiceCompetences)
-      .listerAApprendre()
-      .pipe(catchError(() => of([] as CompetenceAApprendre[]))),
-  );
+  private readonly service = inject(ServiceCompetences);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly etat = signal<Etat>('chargement');
+  private readonly competences = signal<CompetenceAApprendre[]>([]);
 
   protected readonly lignes = computed(() => {
-    const liste = this.competences() ?? [];
+    const liste = this.competences();
     const max = Math.max(1, ...liste.map((c) => c.nombreOffres));
     return [...liste]
       .sort((a, b) => b.nombreOffres - a.nombreOffres || a.nom.localeCompare(b.nom, 'fr-CA'))
-      .map((c) => ({ ...c, pourcentage: Math.round((c.nombreOffres / max) * 100) }));
+      .map((c) => ({
+        ...c,
+        pourcentage: Math.round((c.nombreOffres / max) * 100),
+        texte: pluriel(c.nombreOffres, 'offre'),
+      }));
   });
+
+  constructor() {
+    this.charger();
+  }
+
+  protected charger(): void {
+    this.etat.set('chargement');
+    this.service
+      .listerAApprendre()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (liste) => {
+          this.competences.set(liste);
+          this.etat.set('pret');
+        },
+        error: () => this.etat.set('erreur'),
+      });
+  }
 }

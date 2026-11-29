@@ -1,0 +1,120 @@
+:host {
+  display: block;
+}
+
+.carte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2-5);
+  padding: var(--espace-3);
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-md);
+  background: var(--couleur-surface);
+  box-shadow: var(--ombre-xs);
+  cursor: grab;
+  transition:
+    border-color var(--duree-rapide) var(--courbe-standard),
+    box-shadow var(--duree-rapide) var(--courbe-standard);
+
+  &:hover {
+    border-color: var(--couleur-bordure);
+    box-shadow: var(--ombre-sm);
+  }
+
+  // Le lien étendu couvre la carte : l'anneau de focus est donc dessiné sur la carte.
+  &:has(.lien:focus-visible) {
+    outline: var(--focus-anneau);
+    outline-offset: var(--focus-decalage);
+  }
+}
+
+.haut {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-2-5);
+}
+
+.textes {
+  flex: 1;
+  min-width: 0;
+}
+
+.titre {
+  font-size: var(--texte-base);
+  font-weight: var(--graisse-moyenne);
+  line-height: 20px;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.lien {
+  color: var(--couleur-texte);
+  text-decoration: none;
+  -webkit-user-drag: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.entreprise {
+  margin-top: 1px;
+  overflow: hidden;
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bouton-menu {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px 0 0;
+  border: 0;
+  border-radius: var(--rayon-sm);
+  background: transparent;
+  color: var(--couleur-texte-secondaire);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--couleur-surface-survol);
+    color: var(--couleur-texte);
+  }
+}
+
+.bas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-1-5);
+  padding-left: calc(24px + var(--espace-2-5));
+}
+
+.date {
+  margin-left: auto;
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+  font-variant-numeric: tabular-nums;
+}
+
+.point {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--point);
+}

@@ -51,7 +51,9 @@ import { ServiceCommandes } from './service-commandes';
     <ul class="liste" id="palette-liste" role="listbox" aria-label="Résultats">
       @for (g of groupes(); track g.groupe) {
         <li role="presentation">
-          <div class="groupe" [id]="'palette-groupe-' + $index" role="presentation">{{ g.groupe }}</div>
+          <div class="groupe" [id]="'palette-groupe-' + $index" role="presentation">
+            {{ g.groupe }}
+          </div>
           <ul role="group" [attr.aria-labelledby]="'palette-groupe-' + $index">
             @for (c of g.commandes; track c.id) {
               <li
@@ -75,9 +77,7 @@ import { ServiceCommandes } from './service-commandes';
           </ul>
         </li>
       } @empty {
-        <li role="presentation" class="aucun">
-          Aucun résultat pour « {{ requete() }} ».
-        </li>
+        <li role="presentation" class="aucun">Aucun résultat pour « {{ requete() }} ».</li>
       }
     </ul>
 
@@ -91,38 +91,111 @@ import { ServiceCommandes } from './service-commandes';
     <p class="visuellement-masque" aria-live="polite">{{ annonce() }}</p>
   `,
   styles: `
-    :host { display: flex; flex-direction: column; width: 100%; max-height: min(560px, calc(100vh - 96px)); }
+    :host {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-height: min(560px, calc(100vh - 96px));
+    }
     .recherche {
-      display: flex; align-items: center; gap: var(--espace-3);
-      padding: 0 var(--espace-4); border-bottom: 1px solid var(--couleur-bordure-discrete);
+      display: flex;
+      align-items: center;
+      gap: var(--espace-3);
+      padding: 0 var(--espace-4);
+      border-bottom: 1px solid var(--couleur-bordure-discrete);
       color: var(--couleur-texte-secondaire);
     }
     .champ {
-      flex: 1; min-width: 0; height: 52px; border: 0; background: transparent;
-      font-size: var(--texte-md); color: var(--couleur-texte);
+      flex: 1;
+      min-width: 0;
+      height: 52px;
+      border: 0;
+      background: transparent;
+      font-size: var(--texte-md);
+      color: var(--couleur-texte);
     }
-    .champ::placeholder { color: var(--couleur-texte-attenue); }
-    .champ:focus-visible { outline: none; }
-    .liste { flex: 1; overflow-y: auto; margin: 0; padding: var(--espace-2); list-style: none; }
-    .liste ul { margin: 0; padding: 0; list-style: none; }
-    .groupe { padding: var(--espace-2) var(--espace-2) var(--espace-1); font-size: var(--texte-xs); font-weight: var(--graisse-moyenne); color: var(--couleur-texte-secondaire); }
+    .champ::placeholder {
+      color: var(--couleur-texte-attenue);
+    }
+    .champ:focus-visible {
+      outline: none;
+    }
+    .liste {
+      flex: 1;
+      overflow-y: auto;
+      margin: 0;
+      padding: var(--espace-2);
+      list-style: none;
+    }
+    .liste ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .groupe {
+      padding: var(--espace-2) var(--espace-2) var(--espace-1);
+      font-size: var(--texte-xs);
+      font-weight: var(--graisse-moyenne);
+      color: var(--couleur-texte-secondaire);
+    }
     .option {
-      display: flex; align-items: center; gap: var(--espace-3);
-      min-height: 36px; padding: 0 var(--espace-2); border-radius: var(--rayon-sm);
-      color: var(--couleur-texte); cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: var(--espace-3);
+      min-height: 36px;
+      padding: 0 var(--espace-2);
+      border-radius: var(--rayon-sm);
+      color: var(--couleur-texte);
+      cursor: pointer;
     }
-    .option app-icone { color: var(--couleur-texte-secondaire); }
-    .option[aria-selected='true'] { background: var(--couleur-surface-survol); box-shadow: inset 2px 0 0 var(--couleur-accent); }
-    .option[aria-selected='true'] app-icone { color: var(--couleur-texte); }
-    .libelle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .detail { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--texte-sm); color: var(--couleur-texte-secondaire); }
-    .entree { margin-left: auto; }
-    .aucun { padding: var(--espace-8) var(--espace-4); text-align: center; color: var(--couleur-texte-secondaire); }
+    .option app-icone {
+      color: var(--couleur-texte-secondaire);
+    }
+    .option[aria-selected='true'] {
+      background: var(--couleur-surface-survol);
+      box-shadow: inset 2px 0 0 var(--couleur-accent);
+    }
+    .option[aria-selected='true'] app-icone {
+      color: var(--couleur-texte);
+    }
+    .libelle {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .detail {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(--texte-sm);
+      color: var(--couleur-texte-secondaire);
+    }
+    .entree {
+      margin-left: auto;
+    }
+    .aucun {
+      padding: var(--espace-8) var(--espace-4);
+      text-align: center;
+      color: var(--couleur-texte-secondaire);
+    }
     .pied {
-      display: flex; flex-wrap: wrap; gap: var(--espace-4); padding: var(--espace-2) var(--espace-4);
-      border-top: 1px solid var(--couleur-bordure-discrete); font-size: var(--texte-xs); color: var(--couleur-texte-secondaire);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--espace-4);
+      padding: var(--espace-2) var(--espace-4);
+      border-top: 1px solid var(--couleur-bordure-discrete);
+      font-size: var(--texte-xs);
+      color: var(--couleur-texte-secondaire);
     }
-    .pied span { display: inline-flex; align-items: center; gap: var(--espace-1); }
+    .pied span {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--espace-1);
+    }
   `,
 })
 export class PaletteCommandes {
@@ -136,16 +209,24 @@ export class PaletteCommandes {
   private readonly recherche = signal<Commande[]>([]);
   private readonly indexActif = signal(0);
 
-  protected readonly groupes = computed(() => filtrerCommandes([...this.fixes(), ...this.recherche()], this.requete()));
+  protected readonly groupes = computed(() =>
+    filtrerCommandes([...this.fixes(), ...this.recherche()], this.requete()),
+  );
   private readonly aplaties = computed(() => this.groupes().flatMap((g) => g.commandes));
-  protected readonly actif = computed<Commande | null>(() => this.aplaties()[this.indexActif()] ?? null);
+  protected readonly actif = computed<Commande | null>(
+    () => this.aplaties()[this.indexActif()] ?? null,
+  );
   protected readonly idActif = computed(() => {
     const actif = this.actif();
     return actif ? `palette-${actif.id}` : null;
   });
   protected readonly annonce = computed(() => {
     const n = this.aplaties().length;
-    return this.requete().trim() === '' ? '' : n === 0 ? 'Aucun résultat' : `${n} résultat${n > 1 ? 's' : ''}`;
+    return this.requete().trim() === ''
+      ? ''
+      : n === 0
+        ? 'Aucun résultat'
+        : `${n} résultat${n > 1 ? 's' : ''}`;
   });
 
   constructor() {
@@ -161,7 +242,9 @@ export class PaletteCommandes {
     effect(() => {
       const id = this.idActif();
       if (id) {
-        this.hote.nativeElement.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView?.({ block: 'nearest' });
+        this.hote.nativeElement.ownerDocument
+          .getElementById(id)
+          ?.scrollIntoView?.({ block: 'nearest' });
       }
     });
   }

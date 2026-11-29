@@ -56,6 +56,11 @@ p {
   text-wrap: pretty;
 }
 
+// L'attribut hidden l'emporte toujours sur un display déclaré par une classe.
+[hidden] {
+  display: none !important;
+}
+
 img,
 svg {
   display: block;

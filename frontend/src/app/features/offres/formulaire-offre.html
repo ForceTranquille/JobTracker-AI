@@ -1,90 +1,171 @@
-<h1>Nouvelle offre d'emploi</h1>
+<app-entete-page
+  titre="Nouvelle offre"
+  description="Enregistrez une offre sans créer de candidature. Pour postuler, utilisez plutôt « Nouvelle candidature »."
+/>
 
-<mat-card>
-  <mat-card-content>
-    <form [formGroup]="formulaire" (ngSubmit)="soumettre()" class="grille">
-      <mat-form-field class="pleine">
-        <mat-label>Titre du poste</mat-label>
-        <input matInput formControlName="titre" required />
-        @if (formulaire.controls.titre.hasError('required')) {
-          <mat-error>Le titre est obligatoire.</mat-error>
-        } @else if (formulaire.controls.titre.hasError('maxlength')) {
-          <mat-error>200 caractères au maximum.</mat-error>
+<form class="formulaire" [formGroup]="formulaire" (ngSubmit)="soumettre()" novalidate>
+  <section class="section" aria-labelledby="titre-poste">
+    <div class="section__entete">
+      <h2 id="titre-poste">Poste</h2>
+      <p>Le titre et l’entreprise identifient l’offre dans vos listes.</p>
+    </div>
+    <div class="section__champs">
+      <div class="champ">
+        <label class="champ__libelle" for="offre-titre">Titre du poste</label>
+        <input
+          id="offre-titre"
+          class="saisie"
+          type="text"
+          formControlName="titre"
+          aria-required="true"
+          [attr.aria-invalid]="erreur('titre') ? 'true' : null"
+          [attr.aria-describedby]="erreur('titre') ? 'offre-titre-erreur' : null"
+        />
+        @if (erreur('titre'); as m) {
+          <p class="champ__erreur" id="offre-titre-erreur"><app-icone nom="alerte" />{{ m }}</p>
         }
-      </mat-form-field>
-
-      <div class="pleine ligne-entreprise">
-        <mat-form-field class="extensible">
-          <mat-label>Entreprise</mat-label>
-          <mat-select formControlName="entrepriseId" required>
-            @for (entreprise of entreprises(); track entreprise.id) {
-              <mat-option [value]="entreprise.id">{{ entreprise.nom }}</mat-option>
+      </div>
+      <div class="champ">
+        <label class="champ__libelle" for="offre-entreprise">Entreprise</label>
+        <app-champ-entreprise
+          formControlName="entreprise"
+          idChamp="offre-entreprise"
+          [entreprises]="entreprises()"
+          [invalide]="!!erreur('entreprise')"
+          [decritPar]="erreur('entreprise') ? 'offre-entreprise-erreur' : ''"
+        />
+        @if (erreur('entreprise'); as m) {
+          <p class="champ__erreur" id="offre-entreprise-erreur">
+            <app-icone nom="alerte" />{{ m }}
+          </p>
+        }
+      </div>
+      <div class="ligne">
+        <div class="champ">
+          <label class="champ__libelle" for="offre-type">Type d’emploi</label>
+          <select id="offre-type" class="saisie" formControlName="typeEmploi">
+            @for (t of typesEmploi; track t) {
+              <option [value]="t">{{ t | libelle: 'typeEmploi' }}</option>
             }
-          </mat-select>
-          <mat-error>Choisissez ou créez une entreprise.</mat-error>
-        </mat-form-field>
-        <button mat-stroked-button type="button" (click)="creationEntreprise.set(!creationEntreprise())">
-          <mat-icon>{{ creationEntreprise() ? 'close' : 'add_business' }}</mat-icon>
-          {{ creationEntreprise() ? 'Fermer' : 'Nouvelle entreprise' }}
-        </button>
+          </select>
+        </div>
+        <div class="champ">
+          <label class="champ__libelle" for="offre-mode">Mode de travail</label>
+          <select id="offre-mode" class="saisie" formControlName="modeTravail">
+            @for (m of modesTravail; track m) {
+              <option [value]="m">{{ m | libelle: 'modeTravail' }}</option>
+            }
+          </select>
+        </div>
       </div>
-
-      @if (creationEntreprise()) {
-        <app-nouvelle-entreprise-en-ligne class="pleine" (creee)="entrepriseCreee($event)" />
-      }
-
-      <mat-form-field class="pleine">
-        <mat-label>Description</mat-label>
-        <textarea matInput formControlName="description" rows="10" required></textarea>
-        <mat-hint>Collez le texte complet de l'offre : l'IA en extraira les compétences.</mat-hint>
-        <mat-error>La description est obligatoire.</mat-error>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>URL de l'offre</mat-label>
-        <input matInput formControlName="url" type="url" placeholder="https://…" />
-        <mat-error>Entrez une URL absolue en http ou https.</mat-error>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Localisation</mat-label>
-        <input matInput formControlName="localisation" placeholder="Montréal, QC" />
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Type d'emploi</mat-label>
-        <mat-select formControlName="typeEmploi">
-          @for (type of typesEmploi; track type) {
-            <mat-option [value]="type">{{ type | libelle: 'typeEmploi' }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Mode de travail</mat-label>
-        <mat-select formControlName="modeTravail">
-          @for (mode of modesTravail; track mode) {
-            <mat-option [value]="mode">{{ mode | libelle: 'modeTravail' }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Salaire minimum (CAD, facultatif)</mat-label>
-        <input matInput type="number" min="0" formControlName="salaireMinimum" />
-        <mat-error>Le salaire ne peut pas être négatif.</mat-error>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Salaire maximum (CAD, facultatif)</mat-label>
-        <input matInput type="number" min="0" formControlName="salaireMaximum" />
-        <mat-error>Le salaire ne peut pas être négatif.</mat-error>
-      </mat-form-field>
-
-      <div class="pleine actions">
-        <a mat-button routerLink="/offres">Annuler</a>
-        <button mat-flat-button type="submit" [disabled]="envoi()">Enregistrer l'offre</button>
+      <div class="champ">
+        <label class="champ__libelle" for="offre-lieu"
+          >Lieu <span class="champ__facultatif">(facultatif)</span></label
+        >
+        <input
+          id="offre-lieu"
+          class="saisie"
+          type="text"
+          formControlName="localisation"
+          placeholder="Montréal, QC"
+        />
       </div>
-    </form>
-  </mat-card-content>
-</mat-card>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="titre-contenu">
+    <div class="section__entete">
+      <h2 id="titre-contenu">Contenu</h2>
+      <p>Le texte complet permet à l’IA d’extraire les compétences demandées.</p>
+    </div>
+    <div class="section__champs">
+      <div class="champ">
+        <label class="champ__libelle" for="offre-description">Texte de l’offre</label>
+        <textarea
+          id="offre-description"
+          class="saisie saisie--lecture"
+          rows="12"
+          formControlName="description"
+          aria-required="true"
+          [attr.aria-invalid]="erreur('description') ? 'true' : null"
+          [attr.aria-describedby]="erreur('description') ? 'offre-description-erreur' : null"
+        ></textarea>
+        @if (erreur('description'); as m) {
+          <p class="champ__erreur" id="offre-description-erreur">
+            <app-icone nom="alerte" />{{ m }}
+          </p>
+        }
+      </div>
+      <div class="champ">
+        <label class="champ__libelle" for="offre-url"
+          >Lien vers l’annonce <span class="champ__facultatif">(facultatif)</span></label
+        >
+        <input
+          id="offre-url"
+          class="saisie"
+          type="url"
+          inputmode="url"
+          formControlName="url"
+          placeholder="https://"
+          [attr.aria-invalid]="erreur('url') ? 'true' : null"
+          [attr.aria-describedby]="erreur('url') ? 'offre-url-erreur' : null"
+        />
+        @if (erreur('url'); as m) {
+          <p class="champ__erreur" id="offre-url-erreur"><app-icone nom="alerte" />{{ m }}</p>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="titre-salaire">
+    <div class="section__entete">
+      <h2 id="titre-salaire">Salaire</h2>
+      <p>Annuel, en dollars canadiens. Facultatif.</p>
+    </div>
+    <div class="section__champs">
+      <div class="ligne">
+        <div class="champ">
+          <label class="champ__libelle" for="offre-min">Minimum</label>
+          <input
+            id="offre-min"
+            class="saisie chiffres"
+            type="number"
+            min="0"
+            step="1000"
+            inputmode="numeric"
+            formControlName="salaireMinimum"
+            [attr.aria-invalid]="erreur('salaireMinimum') ? 'true' : null"
+            [attr.aria-describedby]="erreur('salaireMinimum') ? 'offre-min-erreur' : null"
+          />
+          @if (erreur('salaireMinimum'); as m) {
+            <p class="champ__erreur" id="offre-min-erreur"><app-icone nom="alerte" />{{ m }}</p>
+          }
+        </div>
+        <div class="champ">
+          <label class="champ__libelle" for="offre-max">Maximum</label>
+          <input
+            id="offre-max"
+            class="saisie chiffres"
+            type="number"
+            min="0"
+            step="1000"
+            inputmode="numeric"
+            formControlName="salaireMaximum"
+            [attr.aria-invalid]="erreur('salaireMaximum') ? 'true' : null"
+            [attr.aria-describedby]="erreur('salaireMaximum') ? 'offre-max-erreur' : null"
+          />
+          @if (erreur('salaireMaximum'); as m) {
+            <p class="champ__erreur" id="offre-max-erreur"><app-icone nom="alerte" />{{ m }}</p>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="actions">
+    <a appBouton variante="fantome" routerLink="/offres">Annuler</a>
+    <button appBouton variante="primaire" type="submit" [chargement]="envoi()" [disabled]="envoi()">
+      Enregistrer l’offre
+    </button>
+  </div>
+</form>
