@@ -30,11 +30,14 @@ public sealed class FakeServiceIaTests
     }
 
     [Fact]
-    public async Task GenererTexteAsync_retourne_un_texte_identifie_comme_factice()
+    public async Task GenererTexteAsync_retourne_une_lettre_identifiee_comme_factice_et_deterministe()
     {
-        var texte = await _service.GenererTexteAsync("Instruction", "Rédige une lettre.");
+        var premiere = await _service.GenererTexteAsync("Instruction", "Rédige une lettre.");
+        var seconde = await _service.GenererTexteAsync("Autre instruction", "Autre demande.");
 
-        Assert.Contains("factice", texte, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Rédige une lettre.", texte);
+        Assert.Contains("factice", premiere, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("FakeServiceIa", premiere);
+        Assert.Contains("\n", premiere);
+        Assert.Equal(premiere, seconde);
     }
 }
