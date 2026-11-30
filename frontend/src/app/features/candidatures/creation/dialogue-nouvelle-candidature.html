@@ -1,0 +1,139 @@
+<form class="formulaire" [formGroup]="formulaire" (ngSubmit)="creer()" novalidate>
+  <div class="dialogue__entete">
+    <div>
+      <h2 id="titre-nouvelle-candidature">Nouvelle candidature</h2>
+      <p>Collez l’offre : JobTracker l’enregistre, en extrait les compétences et calcule votre score.</p>
+    </div>
+    <button appBouton variante="fantome" taille="sm" [seuleIcone]="true" icone="fermer" type="button"
+      aria-label="Fermer" [disabled]="enCours()" (click)="annuler()"></button>
+  </div>
+
+  <div class="dialogue__corps">
+    <div class="grille">
+      <div class="champ">
+        <label class="champ__libelle" [for]="ids.entreprise">Entreprise</label>
+        <app-champ-entreprise
+          formControlName="entreprise"
+          [entreprises]="entreprises()"
+          [idChamp]="ids.entreprise"
+          [invalide]="!!erreur('entreprise')"
+          [decritPar]="erreur('entreprise') ? ids.entreprise + '-erreur' : entrepriseNouvelle() ? ids.entreprise + '-aide' : ''"
+        />
+        @if (erreur('entreprise'); as message) {
+          <p class="champ__erreur" [id]="ids.entreprise + '-erreur'"><app-icone nom="alerte" />{{ message }}</p>
+        } @else if (entrepriseNouvelle()) {
+          <p class="champ__aide" [id]="ids.entreprise + '-aide'">Nouvelle entreprise : elle sera ajoutée à votre liste.</p>
+        }
+      </div>
+
+      <div class="champ">
+        <label class="champ__libelle" [for]="ids.titre">Titre du poste</label>
+        <input class="saisie" type="text" formControlName="titre" [id]="ids.titre"
+          placeholder="Développeur full stack .NET"
+          aria-required="true"
+          [attr.aria-invalid]="erreur('titre') ? 'true' : null"
+          [attr.aria-describedby]="erreur('titre') ? ids.titre + '-erreur' : null" />
+        @if (erreur('titre'); as message) {
+          <p class="champ__erreur" [id]="ids.titre + '-erreur'"><app-icone nom="alerte" />{{ message }}</p>
+        }
+      </div>
+
+      <div class="champ pleine">
+        <label class="champ__libelle" [for]="ids.description">Texte de l’offre</label>
+        <textarea class="saisie" rows="9" formControlName="description" [id]="ids.description"
+          placeholder="Collez ici la description complète du poste…"
+          aria-required="true"
+          [attr.aria-invalid]="erreur('description') ? 'true' : null"
+          [attr.aria-describedby]="(erreur('description') ? ids.description + '-erreur ' : '') + ids.description + '-aide'"></textarea>
+        @if (erreur('description'); as message) {
+          <p class="champ__erreur" [id]="ids.description + '-erreur'"><app-icone nom="alerte" />{{ message }}</p>
+        }
+        <p class="champ__aide" [id]="ids.description + '-aide'">Plus le texte est complet, plus l’analyse est précise.</p>
+      </div>
+
+      <div class="champ pleine">
+        <label class="champ__libelle" [for]="ids.url">Lien vers l’offre <span class="champ__facultatif">(facultatif)</span></label>
+        <input class="saisie" type="url" inputmode="url" formControlName="url" [id]="ids.url" placeholder="https://"
+          [attr.aria-invalid]="erreur('url') ? 'true' : null"
+          [attr.aria-describedby]="erreur('url') ? ids.url + '-erreur' : null" />
+        @if (erreur('url'); as message) {
+          <p class="champ__erreur" [id]="ids.url + '-erreur'"><app-icone nom="alerte" />{{ message }}</p>
+        }
+      </div>
+    </div>
+
+    <button type="button" class="bascule-options" [attr.aria-expanded]="optionsVisibles()" [attr.aria-controls]="ids.options"
+      (click)="optionsVisibles.set(!optionsVisibles())">
+      <app-icone [nom]="optionsVisibles() ? 'chevronBas' : 'chevronDroite'" />
+      Type de poste et lieu
+      <span class="resume">
+        {{ formulaire.controls.typeEmploi.value | libelle: 'typeEmploi' }}, {{ formulaire.controls.modeTravail.value | libelle: 'modeTravail' }}
+      </span>
+    </button>
+    <div class="grille options" [id]="ids.options" [hidden]="!optionsVisibles()">
+      <div class="champ">
+        <label class="champ__libelle" [for]="ids.typeEmploi">Type d’emploi</label>
+        <select class="saisie" formControlName="typeEmploi" [id]="ids.typeEmploi">
+          @for (t of typesEmploi; track t) {
+            <option [value]="t">{{ t | libelle: 'typeEmploi' }}</option>
+          }
+        </select>
+      </div>
+      <div class="champ">
+        <label class="champ__libelle" [for]="ids.modeTravail">Mode de travail</label>
+        <select class="saisie" formControlName="modeTravail" [id]="ids.modeTravail">
+          @for (m of modesTravail; track m) {
+            <option [value]="m">{{ m | libelle: 'modeTravail' }}</option>
+          }
+        </select>
+      </div>
+      <div class="champ pleine">
+        <label class="champ__libelle" [for]="ids.localisation">Lieu <span class="champ__facultatif">(facultatif)</span></label>
+        <input class="saisie" type="text" formControlName="localisation" [id]="ids.localisation" placeholder="Montréal, QC" />
+      </div>
+    </div>
+
+    @if (etats(); as e) {
+      <section class="progression" aria-labelledby="titre-progression">
+        <h3 id="titre-progression" class="visuellement-masque">Progression</h3>
+        <ol>
+          @for (etape of etapes; track etape.cle) {
+            <li [class]="'etape etape--' + e[etape.cle]">
+              <span class="marqueur" aria-hidden="true">
+                @switch (e[etape.cle]) {
+                  @case ('enCours') { <app-icone nom="chargement" class="tourne" /> }
+                  @case ('reussie') { <app-icone nom="coche" /> }
+                  @case ('ignoree') { <app-icone nom="coche" /> }
+                  @case ('avertissement') { <app-icone nom="avertissement" /> }
+                  @case ('echec') { <app-icone nom="alerte" /> }
+                  @default { <app-icone nom="enAttente" /> }
+                }
+              </span>
+              <span class="libelle">{{ etape.libelle }}</span>
+              <span class="etat">{{ libellesEtat[e[etape.cle]] }}</span>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+    <p class="visuellement-masque" aria-live="polite">{{ annonceEtape() }}</p>
+
+    @if (echec(); as message) {
+      <div class="alerte alerte--danger" role="alert">
+        <app-icone nom="alerte" />
+        <div>
+          <strong>La création s’est arrêtée.</strong> {{ message }}
+          Ce qui a déjà été créé est conservé : « Réessayer » reprend à l’étape en échec.
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="dialogue__pied">
+    <span class="indice" aria-hidden="true">L’analyse IA peut prendre quelques secondes.</span>
+    <button appBouton type="button" [disabled]="enCours()" (click)="annuler()">Annuler</button>
+    <button appBouton variante="primaire" type="submit" icone="analyser" [chargement]="enCours()" [disabled]="enCours()">
+      {{ enCours() ? 'Création en cours…' : echec() ? 'Réessayer' : 'Créer et analyser' }}
+    </button>
+  </div>
+</form>

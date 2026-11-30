@@ -1,73 +1,268 @@
-<h1>Mon profil</h1>
+<app-entete-page
+  titre="Profil"
+  description="Votre profil sert à calculer les scores de correspondance et à rédiger les lettres de motivation."
+/>
 
-@if (chargement()) {
-  <mat-progress-bar mode="indeterminate" />
-} @else {
-  @if (!existe()) {
-    <p class="info">Aucun profil enregistré : remplissez ce formulaire pour permettre le calcul des scores.</p>
+@switch (etat()) {
+  @case ('chargement') {
+    <app-squelette [lignes]="8" [hauteur]="16" libelle="Chargement du profil…" />
   }
-  <form [formGroup]="formulaire" (ngSubmit)="enregistrer()">
-    <mat-card>
-      <mat-card-content class="grille">
-        <mat-form-field>
-          <mat-label>Nom complet</mat-label>
-          <input matInput formControlName="nomComplet" autocomplete="name" required />
-          <mat-error>Le nom complet est obligatoire (200 caractères au maximum).</mat-error>
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Titre professionnel</mat-label>
-          <input matInput formControlName="titre" placeholder="Développeur full stack .NET / Angular" required />
-          <mat-error>Le titre est obligatoire (200 caractères au maximum).</mat-error>
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Années d'expérience</mat-label>
-          <input matInput type="number" min="0" formControlName="anneesExperience" required />
-          <mat-error>Entrez un nombre positif ou nul.</mat-error>
-        </mat-form-field>
-        <mat-form-field class="pleine">
-          <mat-label>Résumé du CV</mat-label>
-          <textarea matInput formControlName="resumeCv" rows="14" required></textarea>
-          <mat-hint>Collez le texte de votre CV : il sert à rédiger les lettres de motivation.</mat-hint>
-          <mat-error>Le texte du CV est obligatoire.</mat-error>
-        </mat-form-field>
-      </mat-card-content>
-    </mat-card>
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger votre profil"
+      message="Vérifiez que l’API est démarrée, puis réessayez."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (!existe()) {
+      <div class="alerte alerte--info premiere-fois">
+        <app-icone nom="alerte" />
+        <p>
+          Aucun profil enregistré. Remplissez ces sections : sans profil, les scores ne peuvent pas
+          être calculés.
+        </p>
+      </div>
+    }
 
-    <mat-card class="competences">
-      <mat-card-header>
-        <mat-card-title>Compétences</mat-card-title>
-        <mat-card-subtitle>Comparées aux compétences des offres pour calculer le score</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content formArrayName="competences">
-        @for (ligne of competences.controls; track ligne; let i = $index) {
-          <div class="ligne" [formGroupName]="i">
-            <mat-form-field class="nom">
-              <mat-label>Compétence</mat-label>
-              <input matInput formControlName="nom" required />
-              <mat-error>Nom obligatoire (100 caractères au maximum).</mat-error>
-            </mat-form-field>
-            <mat-form-field class="annees">
-              <mat-label>Années</mat-label>
-              <input matInput type="number" min="0" formControlName="anneesExperience" required />
-              <mat-error>≥ 0</mat-error>
-            </mat-form-field>
-            <button mat-icon-button type="button" (click)="retirerCompetence(i)" aria-label="Retirer la compétence">
-              <mat-icon>delete</mat-icon>
-            </button>
+    <form class="formulaire" [formGroup]="formulaire" (ngSubmit)="enregistrer()" novalidate>
+      <section class="section" aria-labelledby="titre-identite">
+        <div class="section__entete">
+          <h2 id="titre-identite">Identité</h2>
+          <p>Utilisée dans la signature des lettres.</p>
+        </div>
+        <div class="section__champs">
+          <div class="champ">
+            <label class="champ__libelle" for="profil-nom">Nom complet</label>
+            <input
+              id="profil-nom"
+              class="saisie"
+              type="text"
+              formControlName="nomComplet"
+              autocomplete="name"
+              aria-required="true"
+              [attr.aria-invalid]="erreur('nomComplet') ? 'true' : null"
+              [attr.aria-describedby]="erreur('nomComplet') ? 'profil-nom-erreur' : null"
+            />
+            @if (erreur('nomComplet'); as m) {
+              <p class="champ__erreur" id="profil-nom-erreur"><app-icone nom="alerte" />{{ m }}</p>
+            }
           </div>
-        } @empty {
-          <p class="info">Aucune compétence pour l'instant.</p>
-        }
-        <button mat-stroked-button type="button" (click)="ajouterCompetence()">
-          <mat-icon>add</mat-icon> Ajouter une compétence
-        </button>
-      </mat-card-content>
-    </mat-card>
+          <div class="champ">
+            <label class="champ__libelle" for="profil-titre">Titre professionnel</label>
+            <input
+              id="profil-titre"
+              class="saisie"
+              type="text"
+              formControlName="titre"
+              autocomplete="organization-title"
+              placeholder="Développeur full stack .NET / Angular"
+              aria-required="true"
+              [attr.aria-invalid]="erreur('titre') ? 'true' : null"
+              [attr.aria-describedby]="erreur('titre') ? 'profil-titre-erreur' : null"
+            />
+            @if (erreur('titre'); as m) {
+              <p class="champ__erreur" id="profil-titre-erreur">
+                <app-icone nom="alerte" />{{ m }}
+              </p>
+            }
+          </div>
+        </div>
+      </section>
 
-    <div class="actions">
-      <button mat-flat-button type="submit" [disabled]="envoi()">
-        <mat-icon>save</mat-icon> Enregistrer le profil
-      </button>
-    </div>
-  </form>
+      <section class="section" aria-labelledby="titre-experience">
+        <div class="section__entete">
+          <h2 id="titre-experience">Expérience</h2>
+          <p>Comparée aux exigences des offres.</p>
+        </div>
+        <div class="section__champs">
+          <div class="champ etroit">
+            <label class="champ__libelle" for="profil-annees">Années d’expérience</label>
+            <input
+              id="profil-annees"
+              class="saisie chiffres"
+              type="number"
+              min="0"
+              max="60"
+              inputmode="numeric"
+              formControlName="anneesExperience"
+              aria-required="true"
+              [attr.aria-invalid]="erreur('anneesExperience') ? 'true' : null"
+              [attr.aria-describedby]="erreur('anneesExperience') ? 'profil-annees-erreur' : null"
+            />
+            @if (erreur('anneesExperience'); as m) {
+              <p class="champ__erreur" id="profil-annees-erreur">
+                <app-icone nom="alerte" />{{ m }}
+              </p>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="titre-cv">
+        <div class="section__entete">
+          <h2 id="titre-cv">CV</h2>
+          <p>Le texte brut suffit : l’IA s’en sert pour personnaliser les lettres.</p>
+        </div>
+        <div class="section__champs">
+          <div class="champ">
+            <label class="champ__libelle" for="profil-cv">Texte du CV</label>
+            <textarea
+              id="profil-cv"
+              class="saisie saisie--lecture"
+              rows="14"
+              formControlName="resumeCv"
+              aria-required="true"
+              [attr.aria-invalid]="erreur('resumeCv') ? 'true' : null"
+              [attr.aria-describedby]="erreur('resumeCv') ? 'profil-cv-erreur' : null"
+            ></textarea>
+            @if (erreur('resumeCv'); as m) {
+              <p class="champ__erreur" id="profil-cv-erreur"><app-icone nom="alerte" />{{ m }}</p>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="titre-competences">
+        <div class="section__entete">
+          <h2 id="titre-competences">Compétences</h2>
+          <p>
+            Comparées une à une aux compétences des offres. Cliquez sur une compétence pour la
+            modifier.
+          </p>
+        </div>
+        <div class="section__champs">
+          @if (competences.length > 0) {
+            <ul class="puces liste-competences" aria-label="Vos compétences">
+              @for (ligne of competences.controls; track ligne; let i = $index) {
+                @let c = ligne.getRawValue();
+                <li class="puce puce-editable" [class.en-edition]="indexEdition() === i">
+                  <button
+                    type="button"
+                    class="puce-editable__corps"
+                    [attr.aria-label]="
+                      'Modifier ' +
+                      c.nom +
+                      ', ' +
+                      c.anneesExperience +
+                      ' an' +
+                      (c.anneesExperience > 1 ? 's' : '')
+                    "
+                    (click)="modifierCompetence(i)"
+                  >
+                    {{ c.nom
+                    }}<span class="puce__secondaire chiffres"
+                      >{{ c.anneesExperience }} an{{ c.anneesExperience > 1 ? 's' : '' }}</span
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    class="puce-editable__retirer"
+                    [attr.aria-label]="'Retirer ' + c.nom"
+                    (click)="retirerCompetence(i)"
+                  >
+                    <app-icone nom="fermer" [taille]="14" />
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="neutre">
+              Aucune compétence pour l’instant. Ajoutez celles que vous maîtrisez, avec vos années
+              de pratique.
+            </p>
+          }
+
+          <fieldset
+            class="editeur"
+            [formGroup]="editeur"
+            (keydown.enter)="$event.preventDefault(); validerCompetence()"
+          >
+            <legend class="champ__libelle">
+              {{ indexEdition() === null ? 'Ajouter une compétence' : 'Modifier la compétence' }}
+            </legend>
+            <div class="editeur__ligne">
+              <div class="champ editeur__nom">
+                <label class="visuellement-masque" for="competence-nom">Nom de la compétence</label>
+                <input
+                  id="competence-nom"
+                  class="saisie"
+                  type="text"
+                  formControlName="nom"
+                  placeholder="Ex. Angular"
+                  [attr.aria-invalid]="erreurCompetence() ? 'true' : null"
+                  [attr.aria-describedby]="erreurCompetence() ? 'competence-erreur' : null"
+                />
+              </div>
+              <div class="champ editeur__annees">
+                <label class="visuellement-masque" for="competence-annees"
+                  >Années de pratique</label
+                >
+                <input
+                  id="competence-annees"
+                  class="saisie chiffres"
+                  type="number"
+                  min="0"
+                  max="60"
+                  inputmode="numeric"
+                  formControlName="annees"
+                />
+              </div>
+              <span class="editeur__unite" aria-hidden="true">ans</span>
+              <button
+                appBouton
+                type="button"
+                [icone]="indexEdition() === null ? 'ajouter' : 'coche'"
+                (click)="validerCompetence()"
+              >
+                {{ indexEdition() === null ? 'Ajouter' : 'Mettre à jour' }}
+              </button>
+              @if (indexEdition() !== null) {
+                <button appBouton variante="fantome" type="button" (click)="reinitialiserEditeur()">
+                  Annuler
+                </button>
+              }
+            </div>
+            @if (erreurCompetence(); as m) {
+              <p class="champ__erreur" id="competence-erreur" role="alert">
+                <app-icone nom="alerte" />{{ m }}
+              </p>
+            }
+          </fieldset>
+        </div>
+      </section>
+
+      @if (formulaire.dirty || !existe()) {
+        <div class="barre-enregistrement">
+          <p class="barre-enregistrement__texte" role="status">
+            <span class="point" aria-hidden="true"></span>
+            {{ existe() ? 'Modifications non enregistrées' : 'Profil pas encore enregistré' }}
+          </p>
+          @if (existe()) {
+            <button
+              appBouton
+              variante="fantome"
+              type="button"
+              [disabled]="envoi()"
+              (click)="annulerModifications()"
+            >
+              Annuler les modifications
+            </button>
+          }
+          <button
+            appBouton
+            variante="primaire"
+            type="submit"
+            [chargement]="envoi()"
+            [disabled]="envoi()"
+          >
+            Enregistrer le profil
+          </button>
+        </div>
+      }
+    </form>
+  }
 }

@@ -20,6 +20,11 @@ public sealed class FakeEntrepriseRepository : IEntrepriseRepository
         Task.FromResult(Entreprises.Any(e => e.Id == id));
 
     /// <inheritdoc />
+    public Task<Entreprise?> TrouverParNomAsync(string nom, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Entreprises.FirstOrDefault(
+            e => string.Equals(e.Nom, nom?.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<Entreprise>> ListerAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Entreprise>>(Entreprises.OrderBy(e => e.Nom).ToList());
 

@@ -1,0 +1,128 @@
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-3);
+  margin-bottom: var(--espace-4);
+
+  .recherche {
+    flex: 0 1 320px;
+  }
+
+  .resume {
+    margin-left: auto;
+    font-size: var(--texte-sm);
+    color: var(--couleur-texte-secondaire);
+  }
+}
+
+.cadre {
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface);
+  box-shadow: var(--ombre-xs);
+  overflow: hidden;
+}
+
+.cadre--squelette {
+  padding: var(--espace-5);
+}
+
+.tableau-donnees {
+  th {
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-color: var(--couleur-bordure);
+  }
+
+  th.num .tri {
+    margin-left: auto;
+  }
+
+  tbody tr {
+    position: relative;
+  }
+}
+
+.tri {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+  height: 28px;
+  margin: 0 calc(-1 * var(--espace-1));
+  padding: 0 var(--espace-1);
+  border: 0;
+  border-radius: var(--rayon-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+
+  &:hover {
+    color: var(--couleur-texte);
+    background: var(--couleur-surface-survol);
+  }
+
+  .inactif {
+    opacity: 0.55;
+  }
+}
+
+.cellule-titre {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+// Toute la ligne est cliquable via le lien du titre (lien étendu).
+.lien-ligne {
+  color: var(--couleur-texte);
+  font-weight: var(--graisse-moyenne);
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+tr:has(.lien-ligne:focus-visible) {
+  outline: var(--focus-anneau);
+  outline-offset: -2px;
+}
+
+.sous-texte {
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+}
+
+.entreprise {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.date {
+  color: var(--couleur-texte-secondaire);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .masquable {
+    display: none;
+  }
+
+  .tableau-donnees th,
+  .tableau-donnees td {
+    padding-left: var(--espace-2);
+    padding-right: var(--espace-2);
+  }
+
+  .entreprise app-avatar {
+    display: none;
+  }
+}

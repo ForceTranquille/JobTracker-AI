@@ -1,0 +1,42 @@
+# Contexte de build Docker : n'envoyer que les sources nécessaires.
+
+# Git et éditeurs
+.git
+.gitignore
+.gitattributes
+.vs
+.vscode
+.idea
+**/*.user
+**/*.suo
+
+# Résultats de build .NET
+**/bin
+**/obj
+**/publish
+**/TestResults
+tests/
+
+# Frontend : dépendances et sorties régénérées dans l'image
+**/node_modules
+frontend/dist
+frontend/.angular
+frontend/coverage
+
+# Secrets et configuration locale : ne jamais les copier dans l'image
+.env
+.env.*
+!.env.example
+**/secrets.json
+**/appsettings.*.local.json
+**/appsettings.local.json
+**/*.pfx
+**/*.key
+
+# Divers
+docs/
+infra/
+.github/
+*.md
+Dockerfile
+docker-compose*.yml

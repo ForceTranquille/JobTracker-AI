@@ -1,0 +1,115 @@
+<app-entete-page titre="Candidatures">
+  @if (etat() === 'pret' && total() > 0) {
+    <div actions class="outils">
+      <fieldset class="segments">
+        <legend class="visuellement-masque">Affichage</legend>
+        <label class="segment">
+          <input
+            type="radio"
+            name="vue-candidatures"
+            value="tableau"
+            class="visuellement-masque"
+            [checked]="vue() === 'tableau'"
+            (change)="definirVue('tableau')"
+          />
+          <app-icone nom="colonnes" [taille]="14" />Tableau
+        </label>
+        <label class="segment">
+          <input
+            type="radio"
+            name="vue-candidatures"
+            value="liste"
+            class="visuellement-masque"
+            [checked]="vue() === 'liste'"
+            (change)="definirVue('liste')"
+          />
+          <app-icone nom="liste" [taille]="14" />Liste
+        </label>
+      </fieldset>
+      @if (vue() === 'tableau') {
+        <button
+          appBouton
+          taille="sm"
+          icone="parametres"
+          type="button"
+          aria-haspopup="dialog"
+          (click)="ouvrirParametres()"
+        >
+          <span class="libelle-parametres">Paramètres du tableau</span>
+        </button>
+      }
+    </div>
+  }
+</app-entete-page>
+
+@switch (etat()) {
+  @case ('chargement') {
+    <div class="squelette-tableau" aria-busy="true">
+      @for (s of statuts; track s) {
+        <div class="colonne-squelette">
+          <app-squelette
+            [lignes]="1"
+            [hauteur]="14"
+            [libelle]="$first ? 'Chargement des candidatures…' : ''"
+          />
+          <div class="squelette-cartes" aria-hidden="true"><span></span><span></span></div>
+        </div>
+      }
+    </div>
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger vos candidatures"
+      message="Vérifiez que l’API est démarrée, puis réessayez."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (total() === 0) {
+      <app-etat-vide
+        icone="candidatures"
+        titre="Aucune candidature pour l’instant"
+        message="Collez le texte d’une offre : JobTracker crée la candidature et calcule votre score de correspondance."
+      >
+        <button
+          appBouton
+          variante="primaire"
+          icone="ajouter"
+          type="button"
+          (click)="nouvelleCandidature.ouvrir()"
+        >
+          Nouvelle candidature
+        </button>
+      </app-etat-vide>
+    } @else {
+      <app-barre-filtres
+        [filtres]="filtres()"
+        [entreprises]="optionsEntreprises()"
+        [resume]="resume()"
+        (filtresChange)="definirFiltres($event)"
+      />
+
+      @if (vue() === 'tableau') {
+        <app-tableau-kanban
+          [cartes]="visibles()"
+          [totaux]="totaux()"
+          [parametres]="parametres()"
+          [filtrage]="filtrage()"
+          (deplacer)="surDeplacement($event)"
+          (basculerColonne)="basculerColonne($event)"
+          (basculerCouloir)="basculerCouloir($event)"
+          (nouvelle)="nouvelleCandidature.ouvrir()"
+        />
+      } @else {
+        <app-liste-candidatures
+          [cartes]="visibles()"
+          [filtrage]="filtrage()"
+          (ouvrir)="ouvrirDetail($event)"
+        />
+      }
+    }
+  }
+}

@@ -1,0 +1,110 @@
+<div class="cadre">
+  <table class="tableau-donnees liste">
+    <caption class="visuellement-masque">
+      Candidatures, triées par «
+      {{
+        libelleTri()
+      }}
+      », ordre
+      {{
+        tri().sens === 'asc' ? 'croissant' : 'décroissant'
+      }}
+    </caption>
+    <thead>
+      <tr>
+        @for (col of colonnes; track col.id) {
+          <th scope="col" [class]="col.classe" [attr.aria-sort]="ariaSort(col.id)">
+            <button type="button" class="tri" (click)="trier(col.id)">
+              {{ col.libelle }}
+              <app-icone
+                class="tri__icone"
+                [class.actif]="tri().colonne === col.id"
+                [nom]="
+                  tri().colonne === col.id
+                    ? tri().sens === 'asc'
+                      ? 'flecheHaut'
+                      : 'flecheBas'
+                    : 'trier'
+                "
+                [taille]="14"
+              />
+            </button>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of lignes(); track l.carte.candidature.id) {
+        @let c = l.carte.candidature;
+        <tr (click)="cliquerLigne($event, c.id)">
+          <td class="col-numero" data-libelle="ID">
+            <span class="numero">{{ l.numero }}</span>
+          </td>
+          <td class="col-poste" data-libelle="Poste">
+            <a
+              class="lien"
+              [routerLink]="[]"
+              [queryParams]="{ detail: c.id }"
+              queryParamsHandling="merge"
+              >{{ l.carte.titreOffre }}</a
+            >
+          </td>
+          <td class="col-entreprise" data-libelle="Entreprise">
+            <span class="entreprise"
+              ><app-avatar [nom]="l.carte.nomEntreprise" [taille]="20" />{{
+                l.carte.nomEntreprise
+              }}</span
+            >
+          </td>
+          <td class="col-statut" data-libelle="Statut">
+            <app-pastille-statut [statut]="l.carte.statut" />
+          </td>
+          <td class="col-score num" data-libelle="Score">
+            @if (c.score; as s) {
+              <span [class]="'score plage-' + l.plage"
+                ><span class="score__point" aria-hidden="true"></span
+                ><span class="chiffres">{{ s.valeur }}</span
+                ><span class="visuellement-masque">
+                  sur 100, {{ libellePlage(l.plage) }}</span
+                ></span
+              >
+            } @else {
+              <span class="neutre">—<span class="visuellement-masque">Non calculé</span></span>
+            }
+          </td>
+          <td class="col-relance" data-libelle="Relance" [class.sans-valeur]="!l.dateRelance">
+            @if (l.dateRelance; as d) {
+              <span class="relance" [class.due]="c.relanceEstDue">
+                @if (c.relanceEstDue) {
+                  <app-icone nom="relance" [taille]="14" />
+                }
+                <time [attr.datetime]="c.dateRelance">{{ d | date: 'd MMM' }}</time>
+                @if (c.relanceEstDue) {
+                  <span>· due</span>
+                }
+              </span>
+            } @else {
+              <span class="neutre">—<span class="visuellement-masque">Aucune relance</span></span>
+            }
+          </td>
+          <td class="col-activite" data-libelle="Mis à jour">
+            <time
+              class="neutre chiffres"
+              [attr.datetime]="l.carte.activiteLe"
+              [attr.title]="l.carte.activiteLe | date: 'long'"
+              >{{ l.quand }}</time
+            >
+          </td>
+        </tr>
+      } @empty {
+        <tr class="ligne-vide">
+          <td [attr.colspan]="colonnes.length">
+            {{
+              filtrage() ? 'Aucune candidature ne correspond aux filtres.' : 'Aucune candidature.'
+            }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

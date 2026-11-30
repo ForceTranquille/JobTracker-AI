@@ -1,0 +1,96 @@
+:host {
+  display: block;
+}
+
+.outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+// Sélecteur de vue segmenté : groupe de boutons radio natifs (flèches au clavier).
+.segments {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon-md);
+  background: var(--couleur-surface-discrete);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+  height: 24px;
+  padding: 0 var(--espace-2-5);
+  border-radius: var(--rayon-sm);
+  color: var(--couleur-texte-secondaire);
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-moyenne);
+  cursor: pointer;
+  transition:
+    background-color var(--duree-rapide) var(--courbe-standard),
+    color var(--duree-rapide) var(--courbe-standard);
+
+  &:hover {
+    color: var(--couleur-texte);
+  }
+
+  &:has(input:checked) {
+    background: var(--couleur-surface);
+    color: var(--couleur-texte);
+    box-shadow:
+      0 0 0 1px var(--couleur-bordure),
+      var(--ombre-xs);
+  }
+
+  &:has(input:focus-visible) {
+    outline: var(--focus-anneau);
+    outline-offset: 1px;
+  }
+}
+
+// Squelette de chargement
+.squelette-tableau {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 264px;
+  gap: var(--espace-3);
+  overflow: hidden;
+}
+
+.colonne-squelette {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  min-height: 60vh;
+  padding: var(--espace-3);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface-discrete);
+}
+
+.squelette-cartes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+
+  span {
+    height: 96px;
+    border-radius: var(--rayon-md);
+    background: var(--couleur-surface);
+    opacity: 0.7;
+  }
+}
+
+// Mobile : le bouton de paramètres garde son nom accessible mais n'affiche que l'icône.
+@media (max-width: 480px) {
+  .libelle-parametres {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

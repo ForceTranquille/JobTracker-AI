@@ -1,0 +1,320 @@
+import { DatePipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Observable, of, switchMap, tap } from 'rxjs';
+
+import { ServiceEntete } from '../../../core/layout/service-entete';
+import { Candidature, DateIso, Entreprise, OffreEmploi } from '../../../core/models/api.models';
+import { StatutCandidature } from '../../../core/models/enums';
+import { ServiceNotifications } from '../../../core/notifications/service-notifications';
+import { ServiceCandidatures } from '../../../core/services/candidatures.service';
+import { ServiceEntreprises } from '../../../core/services/entreprises.service';
+import { ServiceOffresEmploi } from '../../../core/services/offres-emploi.service';
+import { LIBELLES_STATUT } from '../../../shared/libelles';
+import { STATUTS_TERMINAUX, transitionsPossibles } from '../../../shared/transitions';
+import { Avatar } from '../../../shared/ui/avatar';
+import { Bouton } from '../../../shared/ui/bouton';
+import { EtatVide } from '../../../shared/ui/etat-vide';
+import { Icone } from '../../../shared/ui/icone';
+import { Onglet, Onglets } from '../../../shared/ui/onglets';
+import { PastilleStatut } from '../../../shared/ui/pastille-statut';
+import { ServiceConfirmation } from '../../../shared/ui/service-confirmation';
+import { Squelette } from '../../../shared/ui/squelette';
+import { Historique } from './historique';
+import { OngletCv } from './onglet-cv';
+import { OngletLettre } from './onglet-lettre';
+import { PanneauScore } from './panneau-score';
+import { SectionRelance } from './section-relance';
+
+type Action = 'score' | 'lettre' | 'cv' | 'relance' | 'notes' | 'statut';
+type Etat = 'chargement' | 'pret' | 'erreur';
+
+/** Données publiées une fois la candidature chargée (en-tête du panneau latéral). */
+export interface CandidatureChargee {
+  candidature: Candidature;
+  offre: OffreEmploi | null;
+  entreprise: Entreprise | null;
+}
+
+/**
+ * Détail d'une candidature, réutilisé par la page pleine (/candidatures/:id) et par le panneau latéral
+ * du tableau (?detail=<id>).
+ *   - mode « page » : titre h1, fil d'Ariane et titre du document mis à jour ; ≥ 1024 px, contenu à gauche
+ *     (en-tête, onglets Aperçu / Lettre / Historique) et panneau de score collant à droite.
+ *   - mode « panneau » : une seule colonne, sans h1 (le titre est dans l'en-tête du panneau).
+ * Chaque modification (statut, score, relance, notes) est publiée par « modifiee » : le tableau se met à jour.
+ */
+@Component({
+  selector: 'app-detail-candidature',
+  imports: [
+    DatePipe,
+    ReactiveFormsModule,
+    RouterLink,
+    Avatar,
+    Bouton,
+    EtatVide,
+    Icone,
+    Onglets,
+    PastilleStatut,
+    Squelette,
+    Historique,
+    OngletCv, OngletLettre,
+    PanneauScore,
+    SectionRelance,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './detail-candidature.html',
+  styleUrl: './detail-candidature.scss',
+  host: { '[class.panneau-lateral]': 'mode() === "panneau"' },
+})
+export class DetailCandidature {
+  private readonly serviceCandidatures = inject(ServiceCandidatures);
+  private readonly serviceOffres = inject(ServiceOffresEmploi);
+  private readonly serviceEntreprises = inject(ServiceEntreprises);
+  private readonly notifications = inject(ServiceNotifications);
+  private readonly confirmation = inject(ServiceConfirmation);
+  private readonly entete = inject(ServiceEntete);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly id = input.required<string>();
+  readonly mode = input<'page' | 'panneau'>('page');
+  /** Candidature chargée (avec son offre et son entreprise si disponibles). */
+  readonly chargee = output<CandidatureChargee>();
+  /** Candidature modifiée (statut, score, relance, notes) : à répercuter sur les listes. */
+  readonly modifiee = output<Candidature>();
+
+  protected readonly etat = signal<Etat>('chargement');
+  protected readonly candidature = signal<Candidature | null>(null);
+  protected readonly offre = signal<OffreEmploi | null>(null);
+  protected readonly entreprise = signal<Entreprise | null>(null);
+  protected readonly lettre = signal<string | null>(null);
+  protected readonly cv = signal<string | null>(null);
+  protected readonly actionEnCours = signal<Action | null>(null);
+  protected readonly ongletActif = signal('apercu');
+
+  protected readonly notes = new FormControl('', {
+    nonNullable: true,
+    validators: Validators.maxLength(4000),
+  });
+  protected readonly nouveauStatut = new FormControl<StatutCandidature | null>(
+    null,
+    Validators.required,
+  );
+  protected readonly commentaire = new FormControl('', {
+    nonNullable: true,
+    validators: Validators.maxLength(1000),
+  });
+
+  protected readonly libellesStatut = LIBELLES_STATUT;
+  protected readonly destinations = computed(() => {
+    const c = this.candidature();
+    return c ? transitionsPossibles(c.statut) : [];
+  });
+  protected readonly onglets = computed<Onglet[]>(() => [
+    { id: 'apercu', libelle: 'Aperçu' },
+    { id: 'lettre', libelle: 'Lettre' },
+    { id: 'cv', libelle: 'CV adapté' },
+    {
+      id: 'historique',
+      libelle: 'Historique',
+      compteur: this.candidature()?.historique.length ?? null,
+    },
+  ]);
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => this.charger(id));
+    });
+  }
+
+  protected charger(id: string = this.id()): void {
+    this.etat.set('chargement');
+    this.candidature.set(null);
+    this.lettre.set(null);
+    this.cv.set(null);
+    this.serviceCandidatures
+      .obtenir(id)
+      .pipe(
+        tap((candidature) => this.appliquer(candidature)),
+        switchMap((candidature) => this.serviceOffres.obtenir(candidature.offreEmploiId)),
+        tap((offre) => {
+          this.offre.set(offre);
+          if (this.mode() === 'page') {
+            this.entete.definirCourant(offre.titre);
+          }
+        }),
+        switchMap((offre) => this.serviceEntreprises.obtenir(offre.entrepriseId)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (entreprise) => {
+          this.entreprise.set(entreprise);
+          this.etat.set('pret');
+          this.publierChargement();
+        },
+        error: () => {
+          this.etat.set(this.candidature() ? 'pret' : 'erreur');
+          this.publierChargement();
+        },
+      });
+  }
+
+  protected calculerScore(): void {
+    this.executer('score', this.serviceCandidatures.calculerScore(this.id()), (score) => {
+      this.candidature.update((c) => (c ? { ...c, score } : c));
+      this.publierModification();
+      this.notifications.succes(`Score recalculé : ${score.valeur} sur 100.`);
+    });
+  }
+
+  protected genererLettre(ton: string | null): void {
+    this.executer('lettre', this.serviceCandidatures.genererLettre(this.id(), ton), (lettre) => {
+      this.lettre.set(lettre);
+      this.notifications.succes('Lettre rédigée.');
+    });
+  }
+
+  protected planifierRelance(date: DateIso): void {
+    this.executerPuisRecharger(
+      'relance',
+      this.serviceCandidatures.planifierRelance(this.id(), date),
+      'Relance planifiée.',
+    );
+  }
+
+  protected annulerRelance(): void {
+    this.executerPuisRecharger(
+      'relance',
+      this.serviceCandidatures.annulerRelance(this.id()),
+      'Relance annulée.',
+    );
+  }
+
+  protected enregistrerNotes(): void {
+    const notes = this.notes.value.trim() || null;
+    this.executerPuisRecharger(
+      'notes',
+      this.serviceCandidatures.modifierNotes(this.id(), notes),
+      'Notes enregistrées.',
+    );
+  }
+
+  protected changerStatut(): void {
+    const statut = this.nouveauStatut.value;
+    if (!statut || this.commentaire.invalid) {
+      return;
+    }
+    const libelle = LIBELLES_STATUT[statut];
+    const confirmer: Observable<boolean> = STATUTS_TERMINAUX.includes(statut)
+      ? this.confirmation.confirmer({
+          titre: `Passer à « ${libelle} » ?`,
+          message:
+            'La candidature sera terminée : plus de changement de statut ni de relance possible.',
+          libelleConfirmer: `Passer à « ${libelle} »`,
+          danger: statut !== 'Acceptee',
+        })
+      : of(true);
+    confirmer.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ok) => {
+      if (!ok) {
+        return;
+      }
+      const commentaire = this.commentaire.value.trim() || null;
+      this.executerPuisRecharger(
+        'statut',
+        this.serviceCandidatures.changerStatut(this.id(), statut, commentaire),
+        `Statut changé : ${libelle}.`,
+        () => {
+          this.nouveauStatut.reset();
+          this.commentaire.reset();
+        },
+      );
+    });
+  }
+
+  protected genererCv(): void {
+    this.executer('cv', this.serviceCandidatures.genererCv(this.id()), (cv) => {
+      this.cv.set(cv);
+      this.notifications.succes('CV adapté rédigé.');
+    });
+  }
+
+  protected exportImpossible(message: string): void {
+    this.notifications.erreur(message);
+  }
+
+  protected copieImpossible(): void {
+    this.notifications.erreur(
+      'Copie impossible : sélectionnez le texte et copiez-le manuellement.',
+    );
+  }
+
+  private executer<T>(action: Action, requete: Observable<T>, succes: (resultat: T) => void): void {
+    this.actionEnCours.set(action);
+    requete.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (resultat) => {
+        this.actionEnCours.set(null);
+        succes(resultat);
+      },
+      // L'intercepteur affiche déjà le message de l'API (ProblemDetails).
+      error: () => this.actionEnCours.set(null),
+    });
+  }
+
+  private executerPuisRecharger(
+    action: Action,
+    requete: Observable<void>,
+    message: string,
+    apres?: () => void,
+  ): void {
+    this.executer(
+      action,
+      requete.pipe(switchMap(() => this.serviceCandidatures.obtenir(this.id()))),
+      (candidature) => {
+        this.appliquer(candidature);
+        this.publierModification();
+        apres?.();
+        this.notifications.succes(message);
+      },
+    );
+  }
+
+  private publierChargement(): void {
+    const candidature = this.candidature();
+    if (candidature) {
+      this.chargee.emit({ candidature, offre: this.offre(), entreprise: this.entreprise() });
+    }
+  }
+
+  private publierModification(): void {
+    const candidature = this.candidature();
+    if (candidature) {
+      this.modifiee.emit(candidature);
+    }
+  }
+
+  private appliquer(candidature: Candidature): void {
+    this.candidature.set(candidature);
+    this.notes.setValue(candidature.notes ?? '');
+    this.notes.markAsPristine();
+    if (candidature.lettreMotivation) {
+      this.lettre.set(candidature.lettreMotivation);
+    }
+    if (candidature.cvAdapte) {
+      this.cv.set(candidature.cvAdapte);
+    }
+  }
+}

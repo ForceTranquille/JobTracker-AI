@@ -1,0 +1,27 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+
+import { DialogueConfirmation, DonneesConfirmation } from './dialogue-confirmation';
+
+/** Demande une confirmation ; émet true si l'utilisateur confirme, false sinon (Annuler, Échap, clic hors). */
+@Injectable({ providedIn: 'root' })
+export class ServiceConfirmation {
+  private readonly dialogue = inject(Dialog);
+
+  confirmer(donnees: DonneesConfirmation): Observable<boolean> {
+    return this.dialogue
+      .open<boolean, DonneesConfirmation>(DialogueConfirmation, {
+        data: donnees,
+        role: 'alertdialog',
+        ariaLabelledBy: 'titre-confirmation',
+        ariaDescribedBy: 'message-confirmation',
+        panelClass: 'dialogue-panneau',
+        backdropClass: 'dialogue-fond',
+        width: '440px',
+        autoFocus: '[data-annuler]',
+        restoreFocus: true,
+      })
+      .closed.pipe(map((resultat) => resultat === true));
+  }
+}

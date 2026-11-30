@@ -1,0 +1,209 @@
+@switch (etat()) {
+  @case ('chargement') {
+    <div class="mise-en-page">
+      <div class="zone-entete">
+        <app-squelette [lignes]="1" [hauteur]="28" libelle="Chargement de la candidature…" />
+        <app-squelette [lignes]="1" [hauteur]="14" libelle="" />
+      </div>
+      <div class="zone-score"><div class="squelette-panneau" aria-hidden="true"></div></div>
+      <div class="zone-contenu"><app-squelette [lignes]="5" libelle="" /></div>
+    </div>
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible d’afficher cette candidature"
+      message="Elle a peut-être été supprimée, ou l’API ne répond pas."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+      @if (mode() === 'page') {
+        <a appBouton variante="fantome" routerLink="/candidatures">Retour aux candidatures</a>
+      }
+    </app-etat-vide>
+  }
+  @default {
+    @if (candidature(); as c) {
+      <div class="mise-en-page">
+        <header class="zone-entete entete">
+          <div class="entete__ligne">
+            <app-pastille-statut [statut]="c.statut" />
+            @if (c.relanceEstDue) {
+              <span class="relance-due"><app-icone nom="relance" [taille]="14" />Relance due</span>
+            }
+          </div>
+          @if (mode() === 'page') {
+            <h1 class="titre" tabindex="-1" data-titre-page>{{ offre()?.titre ?? 'Candidature' }}</h1>
+          }
+          <div class="meta">
+            @if (entreprise(); as e) {
+              <span class="meta__entreprise"
+                ><app-avatar [nom]="e.nom" [taille]="20" />{{ e.nom }}</span
+              >
+            }
+            <span>Créée le {{ c.createdAtUtc | date: 'd MMM y' }}</span>
+            @if (c.dateCandidature) {
+              <span>Postulée le {{ c.dateCandidature | date: 'd MMM y' }}</span>
+            }
+            @if (offre(); as o) {
+              <a [routerLink]="['/offres', o.id]">Voir l’offre</a>
+            }
+          </div>
+
+          @if (destinations().length > 0) {
+            <div class="changement-statut" role="group" aria-labelledby="libelle-statut">
+              <div class="champ">
+                <label class="champ__libelle" id="libelle-statut" for="nouveau-statut"
+                  >Changer le statut</label
+                >
+                <select id="nouveau-statut" class="saisie" [formControl]="nouveauStatut">
+                  <option [ngValue]="null" disabled>Choisir…</option>
+                  @for (s of destinations(); track s) {
+                    <option [ngValue]="s">{{ libellesStatut[s] }}</option>
+                  }
+                </select>
+              </div>
+              @if (nouveauStatut.value) {
+                <div class="champ commentaire">
+                  <label class="champ__libelle" for="commentaire-statut"
+                    >Commentaire <span class="champ__facultatif">(facultatif)</span></label
+                  >
+                  <input
+                    id="commentaire-statut"
+                    class="saisie"
+                    type="text"
+                    maxlength="1000"
+                    [formControl]="commentaire"
+                    placeholder="Ex. entrevue avec la gestionnaire"
+                  />
+                </div>
+                <button
+                  appBouton
+                  variante="primaire"
+                  type="button"
+                  [chargement]="actionEnCours() === 'statut'"
+                  [disabled]="actionEnCours() === 'statut'"
+                  (click)="changerStatut()"
+                >
+                  Appliquer
+                </button>
+              }
+            </div>
+          }
+        </header>
+
+        <aside class="zone-score" aria-label="Score de correspondance">
+          <app-panneau-score
+            [score]="c.score"
+            [competences]="offre()?.competences ?? []"
+            [enCours]="actionEnCours() === 'score'"
+            (calculer)="calculerScore()"
+          />
+        </aside>
+
+        <div class="zone-contenu">
+          <app-onglets
+            libelle="Sections de la candidature"
+            [onglets]="onglets()"
+            [(actif)]="ongletActif"
+          />
+
+          <div
+            class="panneau"
+            role="tabpanel"
+            id="panneau-apercu"
+            aria-labelledby="onglet-apercu"
+            tabindex="0"
+            [hidden]="ongletActif() !== 'apercu'"
+          >
+            <section class="section" aria-labelledby="titre-relance">
+              <h2 class="section__titre" id="titre-relance">Relance</h2>
+              <app-section-relance
+                [dateRelance]="c.dateRelance"
+                [relanceDue]="c.relanceEstDue"
+                [statut]="c.statut"
+                [estTerminee]="c.estTerminee"
+                [enCours]="actionEnCours() === 'relance'"
+                (planifierLe)="planifierRelance($event)"
+                (annuler)="annulerRelance()"
+              />
+            </section>
+
+            <section class="section" aria-labelledby="titre-notes">
+              <h2 class="section__titre" id="titre-notes">Notes</h2>
+              <label class="visuellement-masque" for="notes">Notes personnelles</label>
+              <textarea
+                id="notes"
+                class="saisie"
+                rows="6"
+                [formControl]="notes"
+                placeholder="Contacts, impressions, questions à poser…"
+                aria-describedby="notes-aide"
+              ></textarea>
+              <div class="section__pied">
+                <p class="champ__aide" id="notes-aide">
+                  {{
+                    notes.dirty ? 'Modifications non enregistrées.' : 'Visibles par vous seulement.'
+                  }}
+                </p>
+                <button
+                  appBouton
+                  type="button"
+                  [chargement]="actionEnCours() === 'notes'"
+                  [disabled]="notes.pristine || notes.invalid || actionEnCours() === 'notes'"
+                  (click)="enregistrerNotes()"
+                >
+                  Enregistrer les notes
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div
+            class="panneau"
+            role="tabpanel"
+            id="panneau-lettre"
+            aria-labelledby="onglet-lettre"
+            tabindex="0"
+            [hidden]="ongletActif() !== 'lettre'"
+          >
+            <app-onglet-lettre
+              [lettre]="lettre()"
+              [enCours]="actionEnCours() === 'lettre'"
+              (generer)="genererLettre($event)"
+              (echecCopie)="copieImpossible()"
+            />
+          </div>
+
+          <div
+            class="panneau"
+            role="tabpanel"
+            id="panneau-cv"
+            aria-labelledby="onglet-cv"
+            tabindex="0"
+            [hidden]="ongletActif() !== 'cv'"
+          >
+            <app-onglet-cv
+              [cv]="cv()"
+              [poste]="offre()?.titre ?? null"
+              [enCours]="actionEnCours() === 'cv'"
+              (generer)="genererCv()"
+              (echecExport)="exportImpossible($event)"
+            />
+          </div>
+
+          <div
+            class="panneau"
+            role="tabpanel"
+            id="panneau-historique"
+            aria-labelledby="onglet-historique"
+            tabindex="0"
+            [hidden]="ongletActif() !== 'historique'"
+          >
+            <app-historique [evenements]="c.historique" />
+          </div>
+        </div>
+      </div>
+    }
+  }
+}
