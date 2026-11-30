@@ -1,7 +1,9 @@
+using JobTracker.Application.Abstractions.Alertes;
 using JobTracker.Application.Abstractions.Ia;
 using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Application.Abstractions.Persistence;
 using JobTracker.Application.Common.Options;
+using JobTracker.Infrastructure.Alertes;
 using JobTracker.Infrastructure.Ia;
 using JobTracker.Infrastructure.Offres;
 using JobTracker.Infrastructure.Persistence;
@@ -24,8 +26,8 @@ public static class DependencyInjection
     /// <summary>
     /// Enregistre EF Core (SQL Server), les dépôts, l'unité de travail, le service d'IA
     /// (factice ou Claude selon <c>Ia:Fournisseur</c>), les sources des offres suggérées (Adzuna si ses clés sont
-    /// configurées, sinon les offres d'exemple ; Jooble en plus si au moins une clé Jooble est configurée) et la
-    /// collecte quotidienne.
+    /// configurées, sinon les offres d'exemple ; Jooble en plus si au moins une clé Jooble est configurée), la
+    /// collecte quotidienne et les alertes (courriel et ntfy, chacun actif seulement s'il est configuré).
     /// </summary>
     /// <exception cref="InvalidOperationException">Si la chaîne de connexion est absente ou vide.</exception>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -58,6 +60,7 @@ public static class DependencyInjection
 
         AjouterServiceIa(services, configuration);
         AjouterOffresSuggerees(services, configuration);
+        AjouterAlertes(services, configuration);
 
         return services;
     }
@@ -82,6 +85,37 @@ public static class DependencyInjection
         {
             services.AddSingleton<IServiceIa, FakeServiceIa>();
         }
+    }
+
+    private static void AjouterAlertes(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<OptionsAlertes>(configuration.GetSection(OptionsAlertes.Section));
+
+        var sectionCourriel = configuration.GetSection(OptionsCourriel.Section);
+        services.Configure<OptionsCourriel>(sectionCourriel);
+        if (sectionCourriel.Get<OptionsCourriel>()?.EstConfiguree == true)
+        {
+            services.AddSingleton<ICanalAlerte, CanalCourriel>();
+        }
+
+        var sectionNtfy = configuration.GetSection(OptionsNtfy.Section);
+        services.Configure<OptionsNtfy>(sectionNtfy);
+        if (sectionNtfy.Get<OptionsNtfy>()?.EstConfiguree == true)
+        {
+            services.AddHttpClient<ICanalAlerte, CanalNtfy>(
+                CanalNtfy.NomCanal,
+                (fournisseurServices, client) =>
+                {
+                    var options = fournisseurServices.GetRequiredService<IOptions<OptionsNtfy>>().Value;
+                    var serveur = string.IsNullOrWhiteSpace(options.Serveur) ? OptionsNtfy.ServeurParDefaut : options.Serveur.Trim();
+                    client.BaseAddress = new Uri(serveur.EndsWith('/') ? serveur : serveur + "/", UriKind.Absolute);
+                    client.Timeout = TimeSpan.FromSeconds(15);
+                })
+                // Le sujet ntfy fait office de secret : aucun journal d'IHttpClientFactory.
+                .RemoveAllLoggers();
+        }
+
+        services.AddScoped<IServiceAlertes, ServiceAlertes>();
     }
 
     private static void AjouterOffresSuggerees(IServiceCollection services, IConfiguration configuration)
