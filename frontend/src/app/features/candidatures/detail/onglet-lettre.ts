@@ -4,6 +4,8 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Bouton } from '../../../shared/ui/bouton';
 import { EtatVide } from '../../../shared/ui/etat-vide';
 import { Icone } from '../../../shared/ui/icone';
+import { genererDocxLettre, imprimerLettre, nomFichierLettre } from './export-lettre';
+import { telecharger } from './export-cv';
 
 export const TONS_LETTRE = [
   { valeur: 'formel', libelle: 'Formel' },
@@ -12,8 +14,9 @@ export const TONS_LETTRE = [
 ] as const;
 
 /**
- * Lettre de motivation : choix du ton, génération par l'IA, lecture, retouche locale avant copie.
- * L'API ne stocke pas les retouches : l'interface le dit clairement.
+ * Lettre de motivation : choix du ton, génération par l'IA, lecture, retouche locale, copie et téléchargement en
+ * Word (.docx) ou en PDF (texte affiché, retouches comprises). L'API ne stocke pas les retouches : l'interface le
+ * dit clairement.
  */
 @Component({
   selector: 'app-onglet-lettre',
@@ -74,6 +77,18 @@ export const TONS_LETTRE = [
             >
               {{ copiee() ? 'Copiée' : 'Copier' }}
             </button>
+            <button
+              appBouton
+              taille="sm"
+              icone="telecharger"
+              type="button"
+              [chargement]="exportWord()"
+              [disabled]="exportWord()"
+              (click)="word()"
+            >
+              Word<span class="visuellement-masque"> (.docx)</span>
+            </button>
+            <button appBouton taille="sm" icone="document" type="button" (click)="pdf()">PDF</button>
           </div>
         </div>
         @if (edition()) {
@@ -91,6 +106,7 @@ export const TONS_LETTRE = [
           </article>
         }
       </div>
+      <p class="indice indice--bas">Pour le PDF, choisissez « Enregistrer en PDF » dans la fenêtre d’impression.</p>
       <p class="visuellement-masque" aria-live="polite">
         {{ copiee() ? 'Lettre copiée dans le presse-papiers.' : '' }}
       </p>
@@ -131,7 +147,11 @@ export const TONS_LETTRE = [
     }
     .document__actions {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--espace-1);
+    }
+    .indice--bas {
+      margin-top: var(--espace-2);
     }
     .indice {
       display: flex;
@@ -160,12 +180,17 @@ export class OngletLettre {
   readonly enCours = input(false);
   readonly generer = output<string | null>();
   readonly echecCopie = output<void>();
+  /** Intitulé du poste et entreprise, pour le nom du fichier téléchargé. */
+  readonly poste = input<string | null>(null);
+  readonly entreprise = input<string | null>(null);
+  readonly echecExport = output<string>();
 
   protected readonly tons = TONS_LETTRE;
   protected readonly ton = new FormControl<string | null>(null);
   protected readonly texte = signal<string | null>(null);
   protected readonly edition = signal(false);
   protected readonly copiee = signal(false);
+  protected readonly exportWord = signal(false);
 
   constructor() {
     effect(() => {
@@ -180,6 +205,24 @@ export class OngletLettre {
 
   protected retoucher(evenement: Event): void {
     this.texte.set((evenement.target as HTMLTextAreaElement).value);
+  }
+
+  protected async word(): Promise<void> {
+    this.exportWord.set(true);
+    try {
+      const blob = await genererDocxLettre(this.texte() ?? '');
+      telecharger(blob, `${nomFichierLettre(this.poste(), this.entreprise())}.docx`);
+    } catch {
+      this.echecExport.emit('Le fichier Word n’a pas pu être créé.');
+    } finally {
+      this.exportWord.set(false);
+    }
+  }
+
+  protected pdf(): void {
+    if (!imprimerLettre(this.texte() ?? '', nomFichierLettre(this.poste(), this.entreprise()))) {
+      this.echecExport.emit('La fenêtre d’impression n’a pas pu s’ouvrir.');
+    }
   }
 
   protected async copier(): Promise<void> {
