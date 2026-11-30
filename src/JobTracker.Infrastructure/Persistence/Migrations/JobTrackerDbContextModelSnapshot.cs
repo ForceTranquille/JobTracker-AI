@@ -17,7 +17,7 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -29,6 +29,9 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("CvAdapte")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateOnly?>("DateCandidature")
                         .HasColumnType("date");
@@ -97,6 +100,27 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.HasIndex("Nom");
 
                     b.ToTable("Entreprises", (string)null);
+                });
+
+            modelBuilder.Entity("JobTracker.Domain.Entities.EntrepriseSuivie", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EntreprisesSuivies", (string)null);
                 });
 
             modelBuilder.Entity("JobTracker.Domain.Entities.EvenementCandidature", b =>
@@ -187,6 +211,87 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("OffresEmploi", (string)null);
                 });
 
+            modelBuilder.Entity("JobTracker.Domain.Entities.OffreSuggeree", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CandidatureId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CollecteeLeUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("DatePublication")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Extrait")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("IdExterne")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Lieu")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ModeTravail")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("NomEntreprise")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NomVeille")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Pays")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Titre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Statut");
+
+                    b.HasIndex("Source", "IdExterne")
+                        .IsUnique();
+
+                    b.ToTable("OffresSuggerees", (string)null);
+                });
+
             modelBuilder.Entity("JobTracker.Domain.Entities.Profil", b =>
                 {
                     b.Property<Guid>("Id")
@@ -218,6 +323,44 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Profils", (string)null);
+                });
+
+            modelBuilder.Entity("JobTracker.Domain.Entities.Veille", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Lieux")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("MotsCles")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Pays")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Veilles", (string)null);
                 });
 
             modelBuilder.Entity("JobTracker.Domain.Entities.Candidature", b =>
@@ -345,6 +488,109 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.Navigation("Competences");
 
                     b.Navigation("Salaire");
+                });
+
+            modelBuilder.Entity("JobTracker.Domain.Entities.OffreSuggeree", b =>
+                {
+                    b.OwnsMany("JobTracker.Domain.ValueObjects.CompetenceRequise", "Competences", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<int?>("AnneesMinimum")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Importance")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("nvarchar(30)");
+
+                            b1.Property<string>("Nom")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)");
+
+                            b1.Property<Guid>("OffreSuggereeId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("OffreSuggereeId");
+
+                            b1.ToTable("OffreSuggereeCompetences", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("OffreSuggereeId");
+                        });
+
+                    b.OwnsOne("JobTracker.Domain.ValueObjects.Salaire", "Salaire", b1 =>
+                        {
+                            b1.Property<Guid>("OffreSuggereeId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Devise")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("nvarchar(3)")
+                                .HasColumnName("Salaire_Devise");
+
+                            b1.Property<decimal?>("Maximum")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)")
+                                .HasColumnName("Salaire_Maximum");
+
+                            b1.Property<decimal?>("Minimum")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)")
+                                .HasColumnName("Salaire_Minimum");
+
+                            b1.HasKey("OffreSuggereeId");
+
+                            b1.ToTable("OffresSuggerees");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OffreSuggereeId");
+                        });
+
+                    b.OwnsOne("JobTracker.Domain.ValueObjects.ScoreCorrespondance", "Score", b1 =>
+                        {
+                            b1.Property<Guid>("OffreSuggereeId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<DateTime>("CalculeLeUtc")
+                                .HasColumnType("datetime2")
+                                .HasColumnName("Score_CalculeLeUtc");
+
+                            b1.Property<string>("Manques")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Score_Manques");
+
+                            b1.Property<string>("PointsForts")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Score_PointsForts");
+
+                            b1.Property<int>("Valeur")
+                                .HasColumnType("int")
+                                .HasColumnName("Score_Valeur");
+
+                            b1.HasKey("OffreSuggereeId");
+
+                            b1.ToTable("OffresSuggerees");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OffreSuggereeId");
+                        });
+
+                    b.Navigation("Competences");
+
+                    b.Navigation("Salaire");
+
+                    b.Navigation("Score");
                 });
 
             modelBuilder.Entity("JobTracker.Domain.Entities.Profil", b =>
