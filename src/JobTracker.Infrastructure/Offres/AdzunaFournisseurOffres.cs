@@ -121,7 +121,8 @@ public sealed class AdzunaFournisseurOffres : IFournisseurOffres
             string json;
             try
             {
-                json = await reponse.Content.ReadAsStringAsync(cancellationToken);
+                var octets = await reponse.Content.ReadAsByteArrayAsync(cancellationToken);
+                json = Encoding.UTF8.GetString(octets);
             }
             catch (HttpRequestException ex)
             {
