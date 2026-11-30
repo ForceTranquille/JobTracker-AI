@@ -80,3 +80,6 @@ Thumbs.db
 *key*.txt
 *secret*.txt
 *.key
+
+# Scripts PowerShell locaux (peuvent contenir une clé d'API)
+*.ps1
