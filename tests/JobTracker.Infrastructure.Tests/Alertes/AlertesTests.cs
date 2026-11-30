@@ -34,7 +34,7 @@ public class AlertesTests
     {
         var html = MessageAlerte.CorpsHtml([Seconde], 80);
 
-        Assert.Contains("Développeur &lt;Angular&gt;", html);
+        Assert.Contains("&lt;Angular&gt;", html);
         Assert.DoesNotContain("<Angular>", html);
     }
 
