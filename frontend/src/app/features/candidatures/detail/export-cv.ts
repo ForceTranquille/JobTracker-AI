@@ -1,7 +1,18 @@
 /**
  * CV adapté : lecture du texte structuré renvoyé par l'API (« # » nom, « ## » sections, « - » puces) et export
  * en Word (.docx, bibliothèque docx chargée à la demande) ou en PDF (impression du navigateur).
+ *
+ * Gabarit : Calibri, titres de section bleus soulignés, bandeau « empreinte digitale » sous l'en-tête,
+ * format Lettre. Le bandeau est une image servie par le frontend ; s'il ne se charge pas, le CV sort sans.
  */
+
+/** Couleurs du gabarit. */
+const BLEU_FONCE = '1F4E79';
+const BLEU = '2E75B6';
+const ENCRE = '262626';
+
+/** Image du bandeau (dossier public du frontend). */
+export const CHEMIN_BANDEAU = 'cv/bandeau-empreinte.png';
 
 export type BlocCv =
   | { type: 'nom'; texte: string }
@@ -42,12 +53,17 @@ export function nomFichierCv(blocs: readonly BlocCv[], poste: string | null): st
   return morceaux.join(' - ').slice(0, 120);
 }
 
+/** Paragraphe suivi de puces (« Employeur, ville (dates) : poste ») : affiché en gras comme un en-tête. */
+function enteteDePoste(blocs: readonly BlocCv[], index: number): boolean {
+  return blocs[index].type === 'paragraphe' && blocs[index + 1]?.type === 'puce';
+}
+
 function echapperHtml(texte: string): string {
   return texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** Page HTML autonome, mise en page pour l'impression (A4 / Lettre, marges de 2 cm). */
-export function htmlCv(blocs: readonly BlocCv[], titre: string): string {
+/** Page HTML autonome, mise en page pour l'impression (format Lettre), avec le bandeau sous le titre s'il est fourni. */
+export function htmlCv(blocs: readonly BlocCv[], titre: string, urlBandeau: string | null = null): string {
   let corps = '';
   let dansListe = false;
   const fermerListe = () => {
@@ -72,21 +88,28 @@ export function htmlCv(blocs: readonly BlocCv[], titre: string): string {
       corps += `<h2>${echapperHtml(bloc.texte)}</h2>`;
     } else {
       const sousTitre = index > 0 && blocs[index - 1].type === 'nom';
-      corps += `<p${sousTitre ? ' class="titre"' : ''}>${echapperHtml(bloc.texte)}</p>`;
+      const classe = sousTitre ? ' class="titre"' : enteteDePoste(blocs, index) ? ' class="poste"' : '';
+      corps += `<p${classe}>${echapperHtml(bloc.texte)}</p>`;
+      if (sousTitre && urlBandeau) {
+        corps += `<img class="bandeau" src="${echapperHtml(urlBandeau)}" alt="">`;
+      }
     }
   });
   fermerListe();
   return `<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><title>${echapperHtml(titre)}</title>
 <style>
-@page { margin: 2cm; }
-body { font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.4; color: #111; margin: 0; }
-h1 { font-size: 22pt; margin: 0 0 2pt; }
-.titre { font-size: 12.5pt; color: #3f3f8f; margin: 0 0 10pt; }
-h2 { font-size: 12pt; text-transform: uppercase; letter-spacing: .04em; color: #3f3f8f;
-  border-bottom: 1px solid #c7c9e6; padding-bottom: 2pt; margin: 14pt 0 6pt; break-after: avoid; }
-p { margin: 0 0 6pt; }
-ul { margin: 0 0 6pt; padding-left: 16pt; }
-li { margin: 0 0 3pt; break-inside: avoid; }
+@page { size: letter; margin: 1.3cm 1.5cm; }
+body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.35; color: #${ENCRE}; margin: 0; }
+h1 { font-size: 22pt; margin: 0; color: #${ENCRE}; }
+.titre { font-size: 13pt; font-weight: 700; color: #${BLEU_FONCE}; margin: 0 0 6pt; }
+.poste { font-weight: 700; margin: 8pt 0 2pt; }
+.bandeau { display: block; width: 100%; height: 0.36in; object-fit: cover; margin: 0 0 8pt; }
+h2 { font-size: 11pt; text-transform: uppercase; color: #${BLEU_FONCE};
+  border-bottom: 1px solid #${BLEU}; padding-bottom: 1pt; margin: 12pt 0 5pt; break-after: avoid; }
+p { margin: 0 0 5pt; }
+ul { margin: 0 0 5pt; padding-left: 15pt; }
+li { margin: 0 0 2pt; break-inside: avoid; }
+li::marker { color: #${BLEU}; }
 </style></head><body>${corps}</body></html>`;
 }
 
@@ -102,7 +125,7 @@ export function imprimerCv(blocs: readonly BlocCv[], titre: string): boolean {
     return false;
   }
   fenetre.document.open();
-  fenetre.document.write(htmlCv(blocs, titre));
+  fenetre.document.write(htmlCv(blocs, titre, new URL(CHEMIN_BANDEAU, document.baseURI).href));
   fenetre.document.close();
   const titreOriginal = document.title;
   // Le titre de la page devient le nom de fichier proposé par « Enregistrer en PDF ».
@@ -116,49 +139,112 @@ export function imprimerCv(blocs: readonly BlocCv[], titre: string): boolean {
   return true;
 }
 
-/** Document Word (.docx) : nom en titre, sections avec filet, puces natives. */
+/** Charge l'image du bandeau ; null si elle est introuvable (le CV sort alors sans bandeau). */
+async function chargerBandeau(): Promise<ArrayBuffer | null> {
+  try {
+    const reponse = await fetch(new URL(CHEMIN_BANDEAU, document.baseURI).href);
+    return reponse.ok ? await reponse.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Document Word (.docx) au format Lettre : nom, titre, bandeau, sections soulignées, puces natives. */
 export async function genererDocxCv(blocs: readonly BlocCv[]): Promise<Blob> {
-  const { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } = await import('docx');
-  const accent = '3F3F8F';
-  const paragraphes = blocs.map((bloc, index) => {
+  const { AlignmentType, BorderStyle, Document, HeadingLevel, ImageRun, LevelFormat, Packer, Paragraph, TextRun } =
+    await import('docx');
+  const bandeau = await chargerBandeau();
+  const paragraphes = blocs.flatMap((bloc, index) => {
     switch (bloc.type) {
       case 'nom':
-        return new Paragraph({
-          heading: HeadingLevel.TITLE,
-          spacing: { after: 40 },
-          children: [new TextRun({ text: bloc.texte, bold: true, size: 44, color: '111111' })],
-        });
+        return [
+          new Paragraph({
+            heading: HeadingLevel.TITLE,
+            spacing: { after: 0 },
+            children: [new TextRun({ text: bloc.texte, bold: true, size: 44, color: ENCRE })],
+          }),
+        ];
       case 'section':
-        return new Paragraph({
-          heading: HeadingLevel.HEADING_2,
-          spacing: { before: 280, after: 120 },
-          border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'C7C9E6', space: 2 } },
-          keepNext: true,
-          children: [new TextRun({ text: bloc.texte.toUpperCase(), bold: true, size: 24, color: accent })],
-        });
+        return [
+          new Paragraph({
+            heading: HeadingLevel.HEADING_2,
+            spacing: { before: 220, after: 80 },
+            border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: BLEU, space: 1 } },
+            keepNext: true,
+            children: [new TextRun({ text: bloc.texte.toUpperCase(), bold: true, size: 22, color: BLEU_FONCE })],
+          }),
+        ];
       case 'puce':
-        return new Paragraph({
-          bullet: { level: 0 },
-          spacing: { after: 60 },
-          children: [new TextRun({ text: bloc.texte, size: 22 })],
-        });
+        return [
+          new Paragraph({
+            numbering: { reference: 'puces', level: 0 },
+            spacing: { after: 30 },
+            children: [new TextRun({ text: bloc.texte, size: 21 })],
+          }),
+        ];
       default: {
         const sousTitre = index > 0 && blocs[index - 1].type === 'nom';
-        return new Paragraph({
+        const poste = !sousTitre && enteteDePoste(blocs, index);
+        const paragraphe = new Paragraph({
           alignment: AlignmentType.LEFT,
-          spacing: { after: sousTitre ? 200 : 120 },
-          children: [new TextRun({ text: bloc.texte, size: sousTitre ? 25 : 22, color: sousTitre ? accent : '111111' })],
+          spacing: { before: poste ? 120 : 0, after: sousTitre ? 80 : poste ? 30 : 100 },
+          keepNext: poste,
+          children: [
+            new TextRun({
+              text: bloc.texte,
+              size: sousTitre ? 26 : 21,
+              bold: sousTitre || poste,
+              color: sousTitre ? BLEU_FONCE : ENCRE,
+            }),
+          ],
         });
+        if (!sousTitre || !bandeau) {
+          return [paragraphe];
+        }
+        return [
+          paragraphe,
+          new Paragraph({
+            spacing: { after: 120 },
+            children: [
+              new ImageRun({
+                type: 'png',
+                data: bandeau,
+                transformation: { width: 708, height: 35 },
+                altText: { name: 'bandeau', title: 'Bandeau', description: 'Bandeau décoratif' },
+              }),
+            ],
+          }),
+        ];
       }
     }
   });
 
   const document = new Document({
     creator: 'JobTracker-AI',
-    styles: { default: { document: { run: { font: 'Calibri' } } } },
+    styles: {
+      default: { document: { run: { font: 'Calibri', size: 21, color: ENCRE } } },
+    },
+    numbering: {
+      config: [
+        {
+          reference: 'puces',
+          levels: [
+            {
+              level: 0,
+              format: LevelFormat.BULLET,
+              text: '•',
+              alignment: AlignmentType.LEFT,
+              style: { run: { color: BLEU }, paragraph: { indent: { left: 360, hanging: 240 } } },
+            },
+          ],
+        },
+      ],
+    },
     sections: [
       {
-        properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+        properties: {
+          page: { size: { width: 12240, height: 15840 }, margin: { top: 737, bottom: 737, left: 850, right: 850 } },
+        },
         children: paragraphes,
       },
     ],

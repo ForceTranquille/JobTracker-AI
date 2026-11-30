@@ -34,4 +34,20 @@ describe('export du CV', () => {
     expect(html).toContain('<ul><li>un</li><li>deux</li></ul>');
     expect(html).toContain('<p>fin</p>');
   });
+
+  it('place le bandeau sous le titre quand son adresse est fournie', () => {
+    const html = htmlCv(analyserCv(CV), 'CV', 'https://exemple.test/cv/bandeau-empreinte.png');
+    expect(html).toContain(
+      '<p class="titre">Développeur full stack .NET / Angular</p><img class="bandeau" src="https://exemple.test/cv/bandeau-empreinte.png" alt="">',
+    );
+  });
+
+  it('sort sans bandeau quand aucune adresse n\'est fournie', () => {
+    expect(htmlCv(analyserCv(CV), 'CV')).not.toContain('class="bandeau"');
+  });
+
+  it('met en gras la ligne de poste qui précède des puces', () => {
+    const html = htmlCv(analyserCv('# A\nTitre\n## Expérience\nTELUS Santé (2021 – 2024)\n- maintien'), 'CV');
+    expect(html).toContain('<p class="poste">TELUS Santé (2021 – 2024)</p><ul><li>maintien</li></ul>');
+  });
 });
