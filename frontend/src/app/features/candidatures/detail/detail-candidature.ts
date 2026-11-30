@@ -23,6 +23,7 @@ import { ServiceNotifications } from '../../../core/notifications/service-notifi
 import { ServiceCandidatures } from '../../../core/services/candidatures.service';
 import { ServiceEntreprises } from '../../../core/services/entreprises.service';
 import { ServiceOffresEmploi } from '../../../core/services/offres-emploi.service';
+import { dateIsoDans } from '../../../shared/dates';
 import { LIBELLES_STATUT } from '../../../shared/libelles';
 import { STATUTS_TERMINAUX, transitionsPossibles } from '../../../shared/transitions';
 import { Avatar } from '../../../shared/ui/avatar';
@@ -38,6 +39,9 @@ import { OngletCv } from './onglet-cv';
 import { OngletLettre } from './onglet-lettre';
 import { PanneauScore } from './panneau-score';
 import { SectionRelance } from './section-relance';
+
+/** Délai de la relance planifiée quand une candidature est envoyée depuis l'annonce. */
+export const JOURS_AVANT_RELANCE = 7;
 
 type Action = 'score' | 'lettre' | 'cv' | 'relance' | 'notes' | 'statut';
 type Etat = 'chargement' | 'pret' | 'erreur';
@@ -123,6 +127,10 @@ export class DetailCandidature {
     const c = this.candidature();
     return c ? transitionsPossibles(c.statut) : [];
   });
+  /** Lien vers l'annonce d'origine (site de l'employeur ou de la source), s'il est connu. */
+  protected readonly lienAnnonce = computed(() => this.offre()?.url ?? null);
+  /** Une candidature encore en brouillon peut être envoyée depuis l'annonce. */
+  protected readonly peutPostuler = computed(() => this.candidature()?.statut === 'Brouillon');
   protected readonly onglets = computed<Onglet[]>(() => [
     { id: 'apercu', libelle: 'Aperçu' },
     { id: 'lettre', libelle: 'Lettre' },
@@ -243,6 +251,41 @@ export class DetailCandidature {
         },
       );
     });
+  }
+
+  /**
+   * L'annonce vient de s'ouvrir dans un nouvel onglet (le lien n'est pas bloqué) : au retour, on demande si la
+   * candidature a été envoyée. Si oui, elle passe à « Postulée » (date du jour) et une relance est planifiée
+   * dans {@link JOURS_AVANT_RELANCE} jours.
+   */
+  protected annonceOuverte(): void {
+    if (!this.peutPostuler() || this.actionEnCours()) {
+      return;
+    }
+    this.confirmation
+      .confirmer({
+        titre: 'Avez-vous envoyé votre candidature ?',
+        message: `Si oui, elle passe à « ${LIBELLES_STATUT.Postulee} » avec la date d’aujourd’hui, et une relance est planifiée dans ${JOURS_AVANT_RELANCE} jours.`,
+        libelleConfirmer: 'Oui, c’est envoyé',
+        libelleAnnuler: 'Pas encore',
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ok) => {
+        if (!ok) {
+          return;
+        }
+        this.executerPuisRecharger(
+          'statut',
+          this.serviceCandidatures
+            .changerStatut(this.id(), 'Postulee', 'Envoyée sur le site de l’annonce.')
+            .pipe(
+              switchMap(() =>
+                this.serviceCandidatures.planifierRelance(this.id(), dateIsoDans(JOURS_AVANT_RELANCE)),
+              ),
+            ),
+          `Candidature postulée. Relance prévue dans ${JOURS_AVANT_RELANCE} jours.`,
+        );
+      });
   }
 
   protected genererCv(): void {
