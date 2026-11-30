@@ -50,6 +50,19 @@
   outline: none;
 }
 
+.postuler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-3);
+  margin-top: var(--espace-3);
+}
+
+.postuler__aide {
+  color: var(--couleur-texte-secondaire);
+  font-size: 0.875rem;
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;
