@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
+import { OptionsRequete, contexteOptions } from '../http/contexte-http';
 import {
   Candidature,
   ChangerStatutRequete,
@@ -9,6 +10,7 @@ import {
   DateIso,
   GenererLettreMotivationRequete,
   IdentifiantRessource,
+  CvAdapteReponse,
   LettreMotivationReponse,
   ModifierNotesRequete,
   PlanifierRelanceRequete,
@@ -35,14 +37,19 @@ export class ServiceCandidatures {
   }
 
   /** 201 + { id } ; la candidature est créée au statut Brouillon. */
-  creer(requete: CreerCandidatureRequete): Observable<IdentifiantRessource> {
-    return this.http.post<IdentifiantRessource>(this.url, requete);
+  creer(requete: CreerCandidatureRequete, options?: OptionsRequete): Observable<IdentifiantRessource> {
+    return this.http.post<IdentifiantRessource>(this.url, requete, { context: contexteOptions(options) });
   }
 
   /** 204 ; 422 si la transition est interdite. */
-  changerStatut(id: string, nouveauStatut: StatutCandidature, commentaire?: string | null): Observable<void> {
+  changerStatut(
+    id: string,
+    nouveauStatut: StatutCandidature,
+    commentaire?: string | null,
+    options?: OptionsRequete,
+  ): Observable<void> {
     const corps: ChangerStatutRequete = { nouveauStatut, commentaire: commentaire ?? null };
-    return this.http.put<void>(`${this.url}/${id}/statut`, corps);
+    return this.http.put<void>(`${this.url}/${id}/statut`, corps, { context: contexteOptions(options) });
   }
 
   /** 204. */
@@ -62,8 +69,9 @@ export class ServiceCandidatures {
     return this.http.put<void>(`${this.url}/${id}/notes`, corps);
   }
 
-  calculerScore(id: string): Observable<ScoreCorrespondance> {
-    return this.http.post<ScoreCorrespondance>(`${this.url}/${id}/score`, null);
+  /** 400 si le profil n'existe pas encore. */
+  calculerScore(id: string, options?: OptionsRequete): Observable<ScoreCorrespondance> {
+    return this.http.post<ScoreCorrespondance>(`${this.url}/${id}/score`, null, { context: contexteOptions(options) });
   }
 
   /** 503 si le service d'IA est indisponible. */
@@ -72,5 +80,12 @@ export class ServiceCandidatures {
     return this.http
       .post<LettreMotivationReponse>(`${this.url}/${id}/lettre-motivation`, corps)
       .pipe(map((reponse) => reponse.lettre));
+  }
+
+  /** CV adapté à l'offre ; 400 sans profil, 503 si le service d'IA est indisponible. */
+  genererCv(id: string): Observable<string> {
+    return this.http
+      .post<CvAdapteReponse>(`${this.url}/${id}/cv-adapte`, null)
+      .pipe(map((reponse) => reponse.cv));
   }
 }

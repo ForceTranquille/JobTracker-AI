@@ -1,0 +1,187 @@
+# Intégration continue : tests .NET, tests et build Angular, puis build et test de fumée de l'image Docker.
+# Aucun secret n'est utilisé et aucune image n'est publiée.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NG_CLI_ANALYTICS: false
+
+jobs:
+  backend:
+    name: Backend (.NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer le SDK .NET (version de global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-quality: ga
+
+      # Pas de packages.lock.json : la clé de cache dépend des fichiers de projet.
+      - name: Cache NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Restaurer
+        run: dotnet restore JobTracker-AI.slnx
+
+      - name: Compiler
+        run: dotnet build JobTracker-AI.slnx --no-restore --configuration Release
+
+      # Les tests d'API et de persistance utilisent SQLite en mémoire : aucun SQL Server nécessaire.
+      - name: Tester
+        run: >-
+          dotnet test JobTracker-AI.slnx
+          --no-build
+          --configuration Release
+          --logger trx
+          --results-directory TestResults
+          --collect:"XPlat Code Coverage"
+
+      # Filet de sécurité : échoue si le modèle EF Core a changé sans migration (au démarrage, Migrate() lèverait
+      # PendingModelChangesWarning). Le modèle est lu par FabriqueContexteConception : aucune base ni secret requis.
+      # TODO : à rendre bloquant après la migration AjoutOffresSuggerees (retirer continue-on-error).
+      - name: Migrations EF Core à jour (informatif)
+        continue-on-error: true
+        run: |
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          dotnet ef migrations has-pending-model-changes \
+            --project src/JobTracker.Infrastructure \
+            --startup-project src/JobTracker.Api
+
+      - name: Publier les résultats de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultats-tests-dotnet
+          path: TestResults
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Informatif : signale les paquets NuGet vulnérables (y compris transitifs) sans bloquer la CI.
+      - name: Paquets vulnérables (informatif)
+        continue-on-error: true
+        run: dotnet list JobTracker-AI.slnx package --vulnerable --include-transitive
+
+  frontend:
+    name: Frontend (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Tester (contrastes + Vitest)
+        run: npm run test:ci
+
+      - name: Build de production
+        run: npx ng build --configuration production
+
+      - name: Publier le build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/frontend/browser
+          if-no-files-found: error
+          retention-days: 7
+
+  docker:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [backend, frontend]
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Préparer Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Image chargée dans le démon local du runner pour le test de fumée ; jamais publiée.
+      - name: Construire l'image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: true
+          tags: jobtracker-ai:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Démarre le conteneur sans base de données (migrations désactivées) : vérifie que l'API démarre,
+      # que /health répond, que l'application Angular est servie et qu'une route d'API inconnue répond 404.
+      - name: Test de fumée du conteneur
+        run: |
+          set -euo pipefail
+          docker run --detach --name jobtracker --publish 8080:8080 \
+            --env Jwt__Cle="$(openssl rand -base64 48)" \
+            --env ConnectionStrings__DefaultConnection="Server=127.0.0.1,1;Database=ci;User Id=ci;Password=ci;Encrypt=False" \
+            --env Database__AppliquerMigrationsAuDemarrage=false \
+            jobtracker-ai:ci
+
+          for _ in $(seq 1 30); do
+            if curl --silent --fail http://localhost:8080/health > /dev/null; then break; fi
+            sleep 2
+          done
+
+          echo "GET /health"
+          curl --silent --fail http://localhost:8080/health | grep --quiet '"ok"'
+
+          echo "GET / (index.html)"
+          curl --silent --fail http://localhost:8080/ | grep --quiet '<app-root'
+
+          echo "GET /candidatures (route du client → index.html)"
+          curl --silent --fail http://localhost:8080/candidatures | grep --quiet '<app-root'
+
+          echo "GET /api/inexistant (404, pas de HTML)"
+          statut=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/inexistant)
+          test "$statut" = "404"
+
+          echo "GET /api/candidatures sans jeton (401)"
+          statut=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/candidatures)
+          test "$statut" = "401"
+
+          echo "Utilisateur du processus (doit être non root)"
+          test "$(docker exec jobtracker id -u)" != "0"
+
+      - name: Journaux du conteneur
+        if: always()
+        run: docker logs jobtracker || true

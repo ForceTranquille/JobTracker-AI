@@ -1,6 +1,11 @@
+using JobTracker.Application.Abstractions.Alertes;
 using JobTracker.Application.Abstractions.Ia;
+using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Application.Abstractions.Persistence;
+using JobTracker.Application.Common.Options;
+using JobTracker.Infrastructure.Alertes;
 using JobTracker.Infrastructure.Ia;
+using JobTracker.Infrastructure.Offres;
 using JobTracker.Infrastructure.Persistence;
 using JobTracker.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +24,10 @@ public static class DependencyInjection
     public const string NomChaineConnexion = "DefaultConnection";
 
     /// <summary>
-    /// Enregistre EF Core (SQL Server), les dépôts, l'unité de travail et le service d'IA
-    /// (factice ou Claude selon <c>Ia:Fournisseur</c>).
+    /// Enregistre EF Core (SQL Server), les dépôts, l'unité de travail, le service d'IA
+    /// (factice ou Claude selon <c>Ia:Fournisseur</c>), les sources des offres suggérées (Adzuna si ses clés sont
+    /// configurées, sinon les offres d'exemple ; Jooble en plus si au moins une clé Jooble est configurée), la
+    /// collecte quotidienne et les alertes (courriel et ntfy, chacun actif seulement s'il est configuré).
     /// </summary>
     /// <exception cref="InvalidOperationException">Si la chaîne de connexion est absente ou vide.</exception>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -37,15 +44,23 @@ public static class DependencyInjection
                 + "dans les secrets utilisateur ou dans une variable d'environnement.");
         }
 
-        services.AddDbContext<JobTrackerDbContext>(options => options.UseSqlServer(chaineConnexion));
+        // Nouvelles tentatives sur les erreurs transitoires de SQL Server (réveil d'une base Azure SQL serverless
+        // en pause, conteneur SQL Server encore en démarrage, coupure réseau brève).
+        services.AddDbContext<JobTrackerDbContext>(options =>
+            options.UseSqlServer(chaineConnexion, sql => sql.EnableRetryOnFailure()));
 
         services.AddScoped<IEntrepriseRepository, EntrepriseRepository>();
         services.AddScoped<IOffreEmploiRepository, OffreEmploiRepository>();
         services.AddScoped<IProfilRepository, ProfilRepository>();
         services.AddScoped<ICandidatureRepository, CandidatureRepository>();
+        services.AddScoped<IOffreSuggereeRepository, OffreSuggereeRepository>();
+        services.AddScoped<IVeilleRepository, VeilleRepository>();
+        services.AddScoped<IEntrepriseSuivieRepository, EntrepriseSuivieRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         AjouterServiceIa(services, configuration);
+        AjouterOffresSuggerees(services, configuration);
+        AjouterAlertes(services, configuration);
 
         return services;
     }
@@ -70,5 +85,89 @@ public static class DependencyInjection
         {
             services.AddSingleton<IServiceIa, FakeServiceIa>();
         }
+    }
+
+    private static void AjouterAlertes(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<OptionsAlertes>(configuration.GetSection(OptionsAlertes.Section));
+
+        var sectionCourriel = configuration.GetSection(OptionsCourriel.Section);
+        services.Configure<OptionsCourriel>(sectionCourriel);
+        if (sectionCourriel.Get<OptionsCourriel>()?.EstConfiguree == true)
+        {
+            services.AddSingleton<ICanalAlerte, CanalCourriel>();
+        }
+
+        var sectionNtfy = configuration.GetSection(OptionsNtfy.Section);
+        services.Configure<OptionsNtfy>(sectionNtfy);
+        if (sectionNtfy.Get<OptionsNtfy>()?.EstConfiguree == true)
+        {
+            services.AddHttpClient<ICanalAlerte, CanalNtfy>(
+                CanalNtfy.NomCanal,
+                (fournisseurServices, client) =>
+                {
+                    var options = fournisseurServices.GetRequiredService<IOptions<OptionsNtfy>>().Value;
+                    var serveur = string.IsNullOrWhiteSpace(options.Serveur) ? OptionsNtfy.ServeurParDefaut : options.Serveur.Trim();
+                    client.BaseAddress = new Uri(serveur.EndsWith('/') ? serveur : serveur + "/", UriKind.Absolute);
+                    client.Timeout = TimeSpan.FromSeconds(15);
+                })
+                // Le sujet ntfy fait office de secret : aucun journal d'IHttpClientFactory.
+                .RemoveAllLoggers();
+        }
+
+        services.AddScoped<IServiceAlertes, ServiceAlertes>();
+    }
+
+    private static void AjouterOffresSuggerees(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<OptionsCollecte>(configuration.GetSection(OptionsCollecte.Section));
+
+        var sectionAdzuna = configuration.GetSection(OptionsAdzuna.Section);
+        services.Configure<OptionsAdzuna>(sectionAdzuna);
+
+        var adzunaConfiguree = !string.IsNullOrWhiteSpace(sectionAdzuna[nameof(OptionsAdzuna.AppId)])
+            && !string.IsNullOrWhiteSpace(sectionAdzuna[nameof(OptionsAdzuna.AppKey)]);
+
+        if (adzunaConfiguree)
+        {
+            // Clients nommés distincts : sans nom, les deux sources partageraient le client « IFournisseurOffres »
+            // et sa configuration (adresse de base).
+            services.AddHttpClient<IFournisseurOffres, AdzunaFournisseurOffres>(
+                AdzunaFournisseurOffres.NomSource,
+                (fournisseurServices, client) =>
+                {
+                    var options = fournisseurServices.GetRequiredService<IOptions<OptionsAdzuna>>().Value;
+                    client.BaseAddress = new Uri(options.UrlBase, UriKind.Absolute);
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                })
+                // Les clés sont dans la chaîne de requête : aucun journal d'IHttpClientFactory (qui écrit l'URL).
+                .RemoveAllLoggers();
+        }
+        else
+        {
+            services.AddSingleton<IFournisseurOffres, FournisseurOffresExemple>();
+        }
+
+        // Jooble : deuxième source (Maroc, Golfe…), active dès qu'une clé est configurée.
+        var sectionJooble = configuration.GetSection(OptionsJooble.Section);
+        services.Configure<OptionsJooble>(sectionJooble);
+        var joobleConfiguree = !string.IsNullOrWhiteSpace(sectionJooble[nameof(OptionsJooble.Cle)])
+            || sectionJooble.GetSection(nameof(OptionsJooble.Cles)).GetChildren().Any(c => !string.IsNullOrWhiteSpace(c.Value));
+
+        if (joobleConfiguree)
+        {
+            services.AddHttpClient<IFournisseurOffres, JoobleFournisseurOffres>(
+                JoobleFournisseurOffres.NomSource,
+                (fournisseurServices, client) =>
+                {
+                    var options = fournisseurServices.GetRequiredService<IOptions<OptionsJooble>>().Value;
+                    client.BaseAddress = new Uri(options.UrlBase, UriKind.Absolute);
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                })
+                // La clé fait partie de l'URL : aucun journal d'IHttpClientFactory (qui écrit l'URL).
+                .RemoveAllLoggers();
+        }
+
+        services.AddHostedService<CollecteQuotidienneService>();
     }
 }

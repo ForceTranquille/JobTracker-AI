@@ -1,0 +1,327 @@
+:host {
+  display: block;
+}
+
+// Zone défilante horizontale ; déborde dans la marge de la page pour aller jusqu'aux bords.
+.defilement {
+  position: relative;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--espace-8));
+  padding: 0 var(--espace-8) var(--espace-4);
+  scroll-padding-inline: var(--espace-8);
+}
+
+.plan {
+  --largeur-colonne: 264px;
+
+  display: grid;
+  column-gap: var(--espace-3);
+  row-gap: 0;
+  align-items: stretch;
+}
+
+// ---------------------------------------------------------------------------
+// En-têtes de colonnes
+// ---------------------------------------------------------------------------
+.entete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1-5);
+  min-width: 0;
+  padding: var(--espace-2) var(--espace-2) var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon-lg) var(--rayon-lg) 0 0;
+  background: var(--couleur-surface-discrete);
+}
+
+.entete__ligne {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-height: 28px;
+}
+
+.entete__titre {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--espace-2);
+  min-width: 0;
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-demi);
+  letter-spacing: normal;
+}
+
+.compteur {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 var(--espace-1-5);
+  border-radius: var(--rayon-sm);
+  color: var(--couleur-texte-secondaire);
+  font-size: var(--texte-xs);
+  font-weight: var(--graisse-moyenne);
+
+  &.depassee {
+    background: var(--avertissement-fond);
+    color: var(--avertissement-texte);
+  }
+}
+
+.alerte-limite {
+  margin-top: -2px;
+  font-size: var(--texte-xs);
+  font-weight: var(--graisse-moyenne);
+  color: var(--avertissement-texte);
+}
+
+.bouton-replier,
+.bouton-deplier {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  border-radius: var(--rayon-sm);
+  background: transparent;
+  color: var(--couleur-texte-secondaire);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--couleur-surface-active);
+    color: var(--couleur-texte);
+  }
+}
+
+.bouton-replier {
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  opacity: 0.75;
+
+  .entete:hover &,
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.ajout {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+  width: 100%;
+  height: 32px;
+  margin-left: calc(-1 * var(--espace-1));
+  padding: 0 var(--espace-2);
+  border: 1px dashed var(--couleur-bordure-forte);
+  border-radius: var(--rayon-md);
+  background: transparent;
+  color: var(--couleur-texte-secondaire);
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-moyenne);
+  width: calc(100% + var(--espace-1));
+
+  &:hover {
+    border-style: solid;
+    background: var(--couleur-surface);
+    color: var(--couleur-texte);
+  }
+}
+
+// Colonne repliée : bandeau étroit
+.entete--repliee {
+  align-items: center;
+  padding: var(--espace-2) 0;
+}
+
+.bouton-deplier {
+  gap: var(--espace-1);
+  width: 32px;
+  padding: var(--espace-1) 0;
+
+  .compteur {
+    padding: 0 3px;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cellules (une par colonne et par couloir)
+// ---------------------------------------------------------------------------
+.cellule {
+  min-width: 0;
+  background: var(--couleur-surface-discrete);
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+  min-height: 60vh;
+  margin: 0;
+  padding: var(--espace-1) var(--espace-2) var(--espace-2);
+  list-style: none;
+  border-radius: 0 0 var(--rayon-lg) var(--rayon-lg);
+  transition: background-color var(--duree) var(--courbe-standard);
+
+  &.cdk-drop-list-receiving {
+    background: color-mix(in srgb, var(--couleur-accent) 7%, var(--couleur-surface-discrete));
+  }
+
+  &.cdk-drop-list-dragging .element:not(.cdk-drag-placeholder) {
+    transition: transform var(--duree-lente) var(--courbe-sortie);
+  }
+}
+
+.cellule--repliee {
+  display: flex;
+  justify-content: center;
+  min-height: 60vh;
+  padding-top: var(--espace-2);
+  border-radius: 0 0 var(--rayon-lg) var(--rayon-lg);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--couleur-surface-survol);
+  }
+
+  &.cdk-drop-list-receiving {
+    background: color-mix(in srgb, var(--couleur-accent) 10%, var(--couleur-surface-discrete));
+  }
+}
+
+.bandeau {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  writing-mode: vertical-rl;
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-demi);
+  color: var(--couleur-texte);
+  white-space: nowrap;
+}
+
+.bandeau__point {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--point);
+}
+
+.bandeau__compteur {
+  font-size: var(--texte-xs);
+  font-weight: var(--graisse-moyenne);
+  color: var(--couleur-texte-secondaire);
+}
+
+.element {
+  display: block;
+}
+
+.emplacement {
+  min-height: 72px;
+  border: 1px dashed var(--couleur-accent-bordure);
+  border-radius: var(--rayon-md);
+  background: var(--couleur-accent-discret);
+}
+
+.vide {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  border: 1px dashed var(--couleur-bordure);
+  border-radius: var(--rayon-md);
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+}
+
+// ---------------------------------------------------------------------------
+// Couloirs
+// ---------------------------------------------------------------------------
+.couloir {
+  grid-column: 1 / -1;
+  margin: var(--espace-3) 0 var(--espace-2);
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-demi);
+  letter-spacing: normal;
+}
+
+.couloir__bouton {
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  height: 28px;
+  padding: 0 var(--espace-2) 0 var(--espace-1);
+  border: 0;
+  border-radius: var(--rayon-sm);
+  background: transparent;
+  color: var(--couleur-texte);
+  font-weight: inherit;
+
+  &:hover {
+    background: var(--couleur-surface-survol);
+  }
+}
+
+.couloir__compteur {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--rayon-plein);
+  background: var(--couleur-surface-active);
+  font-size: var(--texte-xs);
+  font-weight: var(--graisse-moyenne);
+  line-height: 20px;
+  color: var(--couleur-texte-secondaire);
+  text-align: center;
+}
+
+// Avec couloirs : chaque cellule est un bloc arrondi, les colonnes restent alignées.
+:host(.avec-couloirs) {
+  .entete {
+    border-radius: var(--rayon-lg);
+  }
+
+  .couloir {
+    border-top: 1px solid var(--couleur-bordure-discrete);
+    padding-top: var(--espace-3);
+  }
+
+  .liste,
+  .cellule--repliee {
+    min-height: 96px;
+    padding-top: var(--espace-2);
+    border-radius: var(--rayon-lg);
+  }
+
+  .vide {
+    min-height: 48px;
+    border-color: transparent;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .defilement {
+    margin: 0 calc(-1 * var(--espace-6));
+    padding: 0 var(--espace-6) var(--espace-4);
+    scroll-padding-inline: var(--espace-6);
+  }
+}
+
+// Petits écrans : colonnes de 85 % de la largeur, défilement horizontal aimanté.
+@media (max-width: 767.98px) {
+  .defilement {
+    margin: 0 calc(-1 * var(--espace-4));
+    padding: 0 var(--espace-4) var(--espace-4);
+    scroll-padding-inline: var(--espace-4);
+    scroll-snap-type: x mandatory;
+  }
+
+  .plan {
+    --largeur-colonne: min(80vw, 300px);
+  }
+
+  .entete {
+    scroll-snap-align: start;
+  }
+}

@@ -1,0 +1,338 @@
+// =============================================================================
+// Jetons de conception (design tokens) — JobTracker
+// -----------------------------------------------------------------------------
+// Source unique des couleurs, de la typographie, des espacements, des rayons,
+// des élévations et du mouvement. Les composants n'utilisent QUE ces variables.
+//
+// Thèmes : clair par défaut, sombre selon prefers-color-scheme, et forçage par
+// l'attribut [data-theme="light" | "dark"] posé sur <html> (bascule du menu).
+//
+// Les paires de couleurs texte/fond et interface/fond sont vérifiées par
+// scripts/verifier-contrastes.ts (WCAG 2.2 AA) : gardez le format
+// « --nom: #hex; » ou « --nom: var(--autre); » à l'intérieur des mixins.
+// =============================================================================
+
+@mixin jetons-clairs {
+  color-scheme: light;
+
+  // Échelle neutre (12 paliers, gris zinc légèrement froid)
+  --neutre-1: #fcfcfd;
+  --neutre-2: #f7f7f8;
+  --neutre-3: #f0f0f2;
+  --neutre-4: #e8e8eb;
+  --neutre-5: #e0e0e4;
+  --neutre-6: #d5d5da;
+  --neutre-7: #c4c4cb;
+  --neutre-8: #a3a3ac;
+  --neutre-9: #85858f;
+  --neutre-10: #63636d;
+  --neutre-11: #4b4b53;
+  --neutre-12: #18181b;
+  --blanc: #ffffff;
+
+  // Accent unique : indigo
+  --indigo-1: #f5f6ff;
+  --indigo-2: #eceefe;
+  --indigo-3: #e0e3fd;
+  --indigo-6: #a5abf5;
+  --indigo-9: #4f46e5;
+  --indigo-10: #4338ca;
+  --indigo-11: #3730a3;
+
+  // Surfaces
+  --couleur-fond: var(--neutre-2);
+  --couleur-surface: var(--blanc);
+  --couleur-surface-discrete: var(--neutre-3);
+  --couleur-surface-survol: var(--neutre-3);
+  --couleur-surface-active: var(--neutre-4);
+  --couleur-surface-creuse: var(--neutre-3);
+  --couleur-surface-superposee: var(--blanc);
+  --couleur-fond-modal: rgb(24 24 27 / 0.32);
+
+  // Bordures
+  --couleur-bordure-discrete: var(--neutre-4);
+  --couleur-bordure: var(--neutre-5);
+  --couleur-bordure-forte: var(--neutre-9);
+
+  // Texte
+  --couleur-texte: var(--neutre-12);
+  --couleur-texte-secondaire: var(--neutre-10);
+  --couleur-texte-attenue: var(--neutre-10);
+  --couleur-texte-inverse: var(--blanc);
+
+  // Accent
+  --couleur-accent: var(--indigo-9);
+  --couleur-accent-survol: var(--indigo-10);
+  --couleur-sur-accent: var(--blanc);
+  --couleur-accent-discret: var(--indigo-2);
+  --couleur-accent-discret-survol: var(--indigo-3);
+  --couleur-accent-texte: var(--indigo-10);
+  --couleur-accent-bordure: var(--indigo-6);
+  --couleur-focus: var(--indigo-9);
+
+  // Sémantique : fond discret + texte fort (+ couleur pleine pour les graphiques)
+  --succes-fond: #e9f7ef;
+  --succes-texte: #166534;
+  --succes-plein: #16a34a;
+  --avertissement-fond: #fdf3e1;
+  --avertissement-texte: #8a4b08;
+  --avertissement-plein: #d97706;
+  --danger-fond: #fdeced;
+  --danger-texte: #b4232c;
+  --danger-plein: #dc2626;
+  --danger-plein-survol: #b91c1c;
+  --sur-danger: var(--blanc);
+  --info-fond: #e8f1fd;
+  --info-texte: #1d4ed8;
+  --info-plein: #2563eb;
+
+  // Statuts de candidature (fond discret + texte fort + pastille)
+  --statut-brouillon-fond: var(--neutre-3);
+  --statut-brouillon-texte: var(--neutre-11);
+  --statut-brouillon-point: var(--neutre-9);
+  --statut-postulee-fond: #e8f1fd;
+  --statut-postulee-texte: #1d4ed8;
+  --statut-postulee-point: #3b82f6;
+  --statut-entrevue-fond: #f3edfd;
+  --statut-entrevue-texte: #6d28d9;
+  --statut-entrevue-point: #8b5cf6;
+  --statut-offre-fond: #fdf3e1;
+  --statut-offre-texte: #8a4b08;
+  --statut-offre-point: #d97706;
+  --statut-acceptee-fond: #e9f7ef;
+  --statut-acceptee-texte: #166534;
+  --statut-acceptee-point: #16a34a;
+  --statut-refusee-fond: #fdeced;
+  --statut-refusee-texte: #b4232c;
+  --statut-refusee-point: #dc2626;
+  --statut-abandonnee-fond: var(--neutre-3);
+  --statut-abandonnee-texte: var(--neutre-10);
+  --statut-abandonnee-point: var(--neutre-8);
+
+  // Avatars d'entreprise (8 teintes déterministes)
+  --avatar-1-fond: #e0e3fd;
+  --avatar-1-texte: #3730a3;
+  --avatar-2-fond: #dbeefe;
+  --avatar-2-texte: #1e4f8a;
+  --avatar-3-fond: #d7f2ea;
+  --avatar-3-texte: #115e4c;
+  --avatar-4-fond: #e3f2d3;
+  --avatar-4-texte: #3f5f12;
+  --avatar-5-fond: #fbecd0;
+  --avatar-5-texte: #7c4207;
+  --avatar-6-fond: #fbe1e1;
+  --avatar-6-texte: #9b1c27;
+  --avatar-7-fond: #f6e0f3;
+  --avatar-7-texte: #86207a;
+  --avatar-8-fond: #e8e8eb;
+  --avatar-8-texte: #3f3f46;
+
+  // Élévation : bordure + ombre très douce
+  --ombre-xs: 0 1px 2px rgb(24 24 27 / 0.04);
+  --ombre-sm: 0 1px 2px rgb(24 24 27 / 0.04), 0 1px 3px rgb(24 24 27 / 0.06);
+  --ombre-md: 0 2px 4px rgb(24 24 27 / 0.04), 0 6px 16px -4px rgb(24 24 27 / 0.1);
+  --ombre-superposition: 0 4px 8px rgb(24 24 27 / 0.04), 0 16px 40px -8px rgb(24 24 27 / 0.18);
+
+  --squelette-fond: var(--neutre-4);
+  --squelette-reflet: var(--neutre-3);
+}
+
+@mixin jetons-sombres {
+  color-scheme: dark;
+
+  --neutre-1: #111113;
+  --neutre-2: #161618;
+  --neutre-3: #1d1d20;
+  --neutre-4: #242428;
+  --neutre-5: #2c2c31;
+  --neutre-6: #36363c;
+  --neutre-7: #44444b;
+  --neutre-8: #5b5b64;
+  --neutre-9: #7c7c87;
+  --neutre-10: #a0a0aa;
+  --neutre-11: #c2c2ca;
+  --neutre-12: #ededf0;
+  --blanc: #ffffff;
+
+  --indigo-1: #17172b;
+  --indigo-2: #1e1e3d;
+  --indigo-3: #26264f;
+  --indigo-6: #4a4bb0;
+  --indigo-9: #5b5bd6;
+  --indigo-10: #4e4ec8;
+  --indigo-11: #a5abfc;
+
+  --couleur-fond: var(--neutre-1);
+  --couleur-surface: var(--neutre-2);
+  --couleur-surface-discrete: var(--neutre-3);
+  --couleur-surface-survol: var(--neutre-4);
+  --couleur-surface-active: var(--neutre-5);
+  --couleur-surface-creuse: var(--neutre-1);
+  --couleur-surface-superposee: var(--neutre-3);
+  --couleur-fond-modal: rgb(0 0 0 / 0.6);
+
+  --couleur-bordure-discrete: var(--neutre-4);
+  --couleur-bordure: var(--neutre-5);
+  --couleur-bordure-forte: var(--neutre-9);
+
+  --couleur-texte: var(--neutre-12);
+  --couleur-texte-secondaire: var(--neutre-10);
+  --couleur-texte-attenue: var(--neutre-10);
+  --couleur-texte-inverse: var(--neutre-1);
+
+  --couleur-accent: var(--indigo-9);
+  --couleur-accent-survol: var(--indigo-10);
+  --couleur-sur-accent: var(--blanc);
+  --couleur-accent-discret: var(--indigo-2);
+  --couleur-accent-discret-survol: var(--indigo-3);
+  --couleur-accent-texte: var(--indigo-11);
+  --couleur-accent-bordure: var(--indigo-6);
+  --couleur-focus: var(--indigo-11);
+
+  --succes-fond: #10261b;
+  --succes-texte: #6ee7a0;
+  --succes-plein: #22c55e;
+  --avertissement-fond: #2b1f0c;
+  --avertissement-texte: #fbbf5a;
+  --avertissement-plein: #f59e0b;
+  --danger-fond: #2f1416;
+  --danger-texte: #fda4a8;
+  --danger-plein: #c5303a;
+  --danger-plein-survol: #ad2832;
+  --sur-danger: var(--blanc);
+  --info-fond: #111f38;
+  --info-texte: #93c0fd;
+  --info-plein: #3b82f6;
+
+  --statut-brouillon-fond: var(--neutre-4);
+  --statut-brouillon-texte: var(--neutre-11);
+  --statut-brouillon-point: var(--neutre-9);
+  --statut-postulee-fond: #111f38;
+  --statut-postulee-texte: #93c0fd;
+  --statut-postulee-point: #3b82f6;
+  --statut-entrevue-fond: #221838;
+  --statut-entrevue-texte: #c4a8fd;
+  --statut-entrevue-point: #8b5cf6;
+  --statut-offre-fond: #2b1f0c;
+  --statut-offre-texte: #fbbf5a;
+  --statut-offre-point: #f59e0b;
+  --statut-acceptee-fond: #10261b;
+  --statut-acceptee-texte: #6ee7a0;
+  --statut-acceptee-point: #22c55e;
+  --statut-refusee-fond: #2f1416;
+  --statut-refusee-texte: #fda4a8;
+  --statut-refusee-point: #ef4444;
+  --statut-abandonnee-fond: var(--neutre-4);
+  --statut-abandonnee-texte: var(--neutre-10);
+  --statut-abandonnee-point: var(--neutre-8);
+
+  --avatar-1-fond: #26264f;
+  --avatar-1-texte: #c3c7fd;
+  --avatar-2-fond: #132a45;
+  --avatar-2-texte: #a3cdf9;
+  --avatar-3-fond: #0f2e27;
+  --avatar-3-texte: #8adcc5;
+  --avatar-4-fond: #1d2c10;
+  --avatar-4-texte: #b5db87;
+  --avatar-5-fond: #33220a;
+  --avatar-5-texte: #f6c97c;
+  --avatar-6-fond: #3a1519;
+  --avatar-6-texte: #f8a9ae;
+  --avatar-7-fond: #35142f;
+  --avatar-7-texte: #eda6e2;
+  --avatar-8-fond: #2c2c31;
+  --avatar-8-texte: #c2c2ca;
+
+  --ombre-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --ombre-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px rgb(0 0 0 / 0.2);
+  --ombre-md: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 20px -4px rgb(0 0 0 / 0.4);
+  --ombre-superposition: 0 4px 8px rgb(0 0 0 / 0.3), 0 20px 48px -8px rgb(0 0 0 / 0.6);
+
+  --squelette-fond: var(--neutre-4);
+  --squelette-reflet: var(--neutre-5);
+}
+
+:root {
+  @include jetons-clairs;
+
+  // Typographie
+  --police: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --police-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+  --texte-xs: 0.75rem; //   12 px
+  --texte-sm: 0.8125rem; // 13 px
+  --texte-base: 0.875rem; // 14 px — interface
+  --texte-md: 1rem; //        16 px — lecture
+  --texte-lg: 1.25rem; //     20 px
+  --texte-xl: 1.5rem; //      24 px
+  --texte-2xl: 1.875rem; //   30 px
+  --interligne-serre: 1.25;
+  --interligne: 1.5;
+  --interligne-lecture: 1.65;
+  --graisse-normale: 400;
+  --graisse-moyenne: 500;
+  --graisse-demi: 600;
+  --graisse-forte: 650;
+  --approche-titre: -0.011em;
+  --approche-grand-titre: -0.021em;
+
+  // Espacements (base 4 px)
+  --espace-0-5: 2px;
+  --espace-1: 4px;
+  --espace-1-5: 6px;
+  --espace-2: 8px;
+  --espace-2-5: 10px;
+  --espace-3: 12px;
+  --espace-4: 16px;
+  --espace-5: 20px;
+  --espace-6: 24px;
+  --espace-8: 32px;
+  --espace-10: 40px;
+  --espace-12: 48px;
+  --espace-16: 64px;
+
+  // Rayons
+  --rayon-sm: 6px;
+  --rayon-md: 8px;
+  --rayon-lg: 12px;
+  --rayon-plein: 999px;
+
+  // Focus : contour de 2 px couleur accent + décalage de 2 px
+  --focus-epaisseur: 2px;
+  --focus-decalage: 2px;
+  --focus-anneau: var(--focus-epaisseur) solid var(--couleur-focus);
+
+  // Mouvement (neutralisé par prefers-reduced-motion)
+  --duree-rapide: 120ms;
+  --duree: 180ms;
+  --duree-lente: 260ms;
+  --courbe-sortie: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --courbe-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  // Mise en page
+  --largeur-contenu: 1200px;
+  --largeur-barre-laterale: 240px;
+  --largeur-barre-laterale-repliee: 60px;
+  --hauteur-barre-haute: 56px;
+  --cible-min: 24px;
+  --cible-confort: 32px;
+  --z-barre: 20;
+  --z-tiroir: 40;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include jetons-sombres;
+  }
+}
+
+:root[data-theme='dark'] {
+  @include jetons-sombres;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duree-rapide: 0ms;
+    --duree: 0ms;
+    --duree-lente: 0ms;
+  }
+}

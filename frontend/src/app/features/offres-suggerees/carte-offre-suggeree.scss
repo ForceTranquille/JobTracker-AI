@@ -1,0 +1,227 @@
+:host {
+  display: block;
+}
+
+.carte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  padding: var(--espace-4);
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface);
+  box-shadow: var(--ombre-xs);
+  transition: border-color var(--duree-rapide) var(--courbe-standard);
+
+  &:hover {
+    border-color: var(--couleur-bordure);
+  }
+}
+
+.entete {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+}
+
+.score {
+  flex: none;
+  margin-top: 2px;
+}
+
+.entete__textes {
+  flex: 1;
+  min-width: 0;
+}
+
+.titre {
+  font-size: var(--texte-md);
+  font-weight: var(--graisse-demi);
+  line-height: var(--interligne-serre);
+}
+
+.titre__lien {
+  color: var(--couleur-texte);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: var(--couleur-accent-texte);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.titre__icone {
+  margin-left: var(--espace-1);
+  vertical-align: -1px;
+  color: var(--couleur-texte-secondaire);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-1) var(--espace-3);
+  margin-top: var(--espace-1);
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+}
+
+.meta__entreprise {
+  color: var(--couleur-texte);
+  font-weight: var(--graisse-moyenne);
+}
+
+.meta__element {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-exemple {
+  flex: none;
+}
+
+.competences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-6);
+  margin: 0;
+}
+
+.competences__groupe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-1-5);
+  min-width: 0;
+
+  dt {
+    font-size: var(--texte-xs);
+    color: var(--couleur-texte-secondaire);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+  }
+}
+
+.etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.etiquette {
+  padding: 0 var(--espace-1-5);
+  border-radius: var(--rayon-sm);
+  background: var(--couleur-surface-discrete);
+  color: var(--couleur-texte-secondaire);
+  font-size: var(--texte-xs);
+  font-weight: var(--graisse-moyenne);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.etiquette--fort {
+  background: var(--succes-fond);
+  color: var(--succes-texte);
+}
+
+.etiquette--reste {
+  font-variant-numeric: tabular-nums;
+}
+
+.extrait {
+  max-width: 80ch;
+  color: var(--couleur-texte-secondaire);
+  font-size: var(--texte-sm);
+  line-height: var(--interligne-lecture);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.extrait--replie {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.voir-plus {
+  align-self: flex-start;
+  min-height: 24px;
+  margin-top: calc(-1 * var(--espace-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--couleur-accent-texte);
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-moyenne);
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2) var(--espace-4);
+  padding-top: var(--espace-3);
+  border-top: 1px solid var(--couleur-bordure-discrete);
+}
+
+.source {
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+
+  a {
+    color: var(--couleur-accent-texte);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .entete {
+    flex-wrap: wrap;
+  }
+
+  .badge-exemple {
+    order: -1;
+  }
+
+  .actions {
+    width: 100%;
+    margin-left: 0;
+
+    > * {
+      flex: 1 1 auto;
+    }
+  }
+}
+
+.reperes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1-5);
+  margin: var(--espace-3) 0 0;
+  padding: 0;
+  list-style: none;
+}

@@ -1,0 +1,172 @@
+<app-entete-page
+  titre="Veilles"
+  description="Ce que JobTracker cherche chaque matin : vos mots-clés, dans le pays et les villes de votre choix, plus les entreprises que vous suivez."
+>
+  <button actions appBouton variante="primaire" icone="ajouter" type="button" (click)="ouvrirCreation()">
+    Nouvelle veille
+  </button>
+</app-entete-page>
+
+@switch (etat()) {
+  @case ('chargement') {
+    <app-squelette [lignes]="6" libelle="Chargement des veilles…" />
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger les veilles"
+      message="Vérifiez que l’API est démarrée, puis réessayez."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (edition() !== null) {
+      <form class="formulaire" [formGroup]="formulaire" (ngSubmit)="enregistrer()" novalidate aria-labelledby="titre-formulaire">
+        <h2 id="titre-formulaire" class="formulaire__titre">
+          {{ edition() === 'nouvelle' ? 'Nouvelle veille' : 'Modifier la veille' }}
+        </h2>
+        <div class="grille">
+          <div class="champ">
+            <label class="champ__libelle" for="veille-nom">Nom</label>
+            <input id="veille-nom" class="saisie" type="text" formControlName="nom" placeholder="C# back-end"
+              aria-required="true" [attr.aria-invalid]="erreur('nom') ? 'true' : null"
+              [attr.aria-describedby]="erreur('nom') ? 'veille-nom-erreur' : null" />
+            @if (erreur('nom'); as m) {
+              <p class="champ__erreur" id="veille-nom-erreur"><app-icone nom="alerte" />{{ m }}</p>
+            }
+          </div>
+          <div class="champ">
+            <label class="champ__libelle" for="veille-mots">Mots-clés</label>
+            <input id="veille-mots" class="saisie" type="text" formControlName="motsCles"
+              placeholder="développeur C# .NET back-end" aria-required="true"
+              [attr.aria-invalid]="erreur('motsCles') ? 'true' : null"
+              [attr.aria-describedby]="erreur('motsCles') ? 'veille-mots-erreur' : 'veille-mots-aide'" />
+            @if (erreur('motsCles'); as m) {
+              <p class="champ__erreur" id="veille-mots-erreur"><app-icone nom="alerte" />{{ m }}</p>
+            } @else {
+              <p class="champ__aide" id="veille-mots-aide">Ex. « Angular front-end », « full stack .NET », « Java Spring ».</p>
+            }
+          </div>
+          <div class="champ">
+            <label class="champ__libelle" for="veille-pays">Pays</label>
+            <select id="veille-pays" class="saisie" formControlName="pays" aria-describedby="veille-pays-aide">
+              @for (groupe of groupesPays(); track groupe.libelle) {
+                <optgroup [label]="groupe.libelle">
+                  @for (p of groupe.pays; track p.code) {
+                    <option [value]="p.code">{{ p.libelle }}{{ p.sources.length === 0 ? ' (aucune source)' : '' }}</option>
+                  }
+                </optgroup>
+              }
+            </select>
+            <p class="champ__aide" id="veille-pays-aide">
+              @if (sourcesDuPays().length > 0) {
+                Cherché sur {{ sourcesDuPays().join(' et ') }}.
+              } @else {
+                Aucune source ne couvre ce pays : ajoutez une clé Jooble pour ce pays (voir le README).
+              }
+            </p>
+          </div>
+          <div class="champ">
+            <label class="champ__libelle" for="veille-villes">Villes (facultatif)</label>
+            <input id="veille-villes" class="saisie" type="text" formControlName="villes"
+              placeholder="Montréal, Laval, Terrebonne" aria-describedby="veille-villes-aide" />
+            <p class="champ__aide" id="veille-villes-aide">Séparées par des virgules. Vide : tout le pays.</p>
+          </div>
+        </div>
+        <label class="case">
+          <input type="checkbox" formControlName="active" />
+          <span>Active (exécutée à chaque collecte)</span>
+        </label>
+        <div class="formulaire__actions">
+          <button appBouton variante="fantome" type="button" (click)="fermer()">Annuler</button>
+          <button appBouton variante="primaire" type="submit" [chargement]="enregistrement()" [disabled]="enregistrement()">
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    }
+
+    <section class="section" aria-labelledby="titre-veilles">
+      <h2 class="section__titre" id="titre-veilles">Mes veilles</h2>
+      @if (veilles().length > 0) {
+        <ul class="liste">
+          @for (v of veilles(); track v.id) {
+            <li class="veille" [class.veille--pause]="!v.active">
+              <div class="veille__textes">
+                <p class="veille__nom">
+                  {{ v.nom }}
+                  @if (!v.active) {
+                    <app-badge>En pause</app-badge>
+                  }
+                  @if (sources(v.pays).length === 0) {
+                    <app-badge ton="avertissement">Aucune source</app-badge>
+                  }
+                </p>
+                <p class="veille__details">
+                  « {{ v.motsCles }} » · {{ libellePays(v.pays) }}
+                  @if (v.lieux.length > 0) {
+                    · {{ v.lieux.join(', ') }}
+                  } @else {
+                    · tout le pays
+                  }
+                </p>
+              </div>
+              <div class="veille__actions">
+                <button appBouton variante="fantome" taille="sm" type="button" [attr.aria-pressed]="v.active" (click)="basculer(v)">
+                  {{ v.active ? 'Mettre en pause' : 'Activer' }}<span class="visuellement-masque"> « {{ v.nom }} »</span>
+                </button>
+                <button appBouton variante="fantome" taille="sm" icone="modifier" type="button" (click)="ouvrirModification(v)">
+                  Modifier<span class="visuellement-masque"> « {{ v.nom }} »</span>
+                </button>
+                <button appBouton variante="fantome" taille="sm" icone="supprimer" type="button" (click)="supprimer(v)">
+                  Supprimer<span class="visuellement-masque"> « {{ v.nom }} »</span>
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-etat-vide
+          icone="veilles"
+          titre="Aucune veille pour l’instant"
+          message="Sans veille, JobTracker cherche les offres .NET, C# et Angular dans neuf villes du Québec. Partez d’un modèle :"
+          [compact]="true"
+        >
+          <div class="modeles">
+            @for (m of modeles; track m.nom) {
+              <button appBouton taille="sm" icone="ajouter" type="button" (click)="ouvrirCreation(m)">{{ m.nom }}</button>
+            }
+          </div>
+        </app-etat-vide>
+      }
+    </section>
+
+    <section class="section" aria-labelledby="titre-entreprises">
+      <h2 class="section__titre" id="titre-entreprises">Entreprises suivies</h2>
+      <p class="section__intro">
+        Leurs offres sont cherchées à chaque collecte et marquées « Entreprise suivie » dans
+        <a routerLink="/offres-suggerees">Offres suggérées</a>.
+      </p>
+      <form class="ajout" (ngSubmit)="suivre()" novalidate>
+        <label class="visuellement-masque" for="entreprise-nom">Nom de l’entreprise</label>
+        <input id="entreprise-nom" class="saisie" type="text" [formControl]="nouvelleEntreprise"
+          placeholder="Desjardins, CGI, Hydro-Québec…" autocomplete="organization" />
+        <button appBouton icone="suivre" type="submit">Suivre</button>
+      </form>
+      @if (entreprises().length > 0) {
+        <ul class="etiquettes">
+          @for (e of entreprises(); track e.id) {
+            <li class="etiquette">
+              {{ e.nom }}
+              <button type="button" class="etiquette__retirer" (click)="nePlusSuivre(e)">
+                <app-icone nom="fermer" [taille]="14" /><span class="visuellement-masque">Ne plus suivre {{ e.nom }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+}

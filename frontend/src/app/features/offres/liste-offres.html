@@ -1,45 +1,123 @@
-<header class="entete">
-  <h1>Offres d'emploi</h1>
-  <a mat-flat-button routerLink="/offres/nouvelle"><mat-icon>add</mat-icon> Nouvelle offre</a>
-</header>
+<app-entete-page
+  titre="Offres"
+  description="Toutes les offres enregistrées, avec ou sans candidature."
+>
+  <a actions appBouton routerLink="/offres/nouvelle" icone="ajouter">Nouvelle offre seule</a>
+</app-entete-page>
 
-@if (chargement()) {
-  <mat-progress-bar mode="indeterminate" />
-} @else if (lignes().length === 0) {
-  <p class="vide">Aucune offre pour le moment. Ajoutez-en une pour commencer.</p>
-} @else {
-  <div class="table-defilante">
-    <table mat-table [dataSource]="lignes()">
-      <ng-container matColumnDef="titre">
-        <th mat-header-cell *matHeaderCellDef>Titre</th>
-        <td mat-cell *matCellDef="let l"><a [routerLink]="['/offres', l.id]">{{ l.titre }}</a></td>
-      </ng-container>
-      <ng-container matColumnDef="entreprise">
-        <th mat-header-cell *matHeaderCellDef>Entreprise</th>
-        <td mat-cell *matCellDef="let l">{{ l.entreprise }}</td>
-      </ng-container>
-      <ng-container matColumnDef="localisation">
-        <th mat-header-cell *matHeaderCellDef>Localisation</th>
-        <td mat-cell *matCellDef="let l">{{ l.localisation }}</td>
-      </ng-container>
-      <ng-container matColumnDef="typeEmploi">
-        <th mat-header-cell *matHeaderCellDef>Type</th>
-        <td mat-cell *matCellDef="let l">{{ l.typeEmploi | libelle: 'typeEmploi' }}</td>
-      </ng-container>
-      <ng-container matColumnDef="modeTravail">
-        <th mat-header-cell *matHeaderCellDef>Mode</th>
-        <td mat-cell *matCellDef="let l">{{ l.modeTravail | libelle: 'modeTravail' }}</td>
-      </ng-container>
-      <ng-container matColumnDef="competences">
-        <th mat-header-cell *matHeaderCellDef>Compétences</th>
-        <td mat-cell *matCellDef="let l">{{ l.nombreCompetences }}</td>
-      </ng-container>
-      <ng-container matColumnDef="creeeLe">
-        <th mat-header-cell *matHeaderCellDef>Ajoutée le</th>
-        <td mat-cell *matCellDef="let l">{{ l.creeeLe | date: 'mediumDate' }}</td>
-      </ng-container>
-      <tr mat-header-row *matHeaderRowDef="colonnes"></tr>
-      <tr mat-row *matRowDef="let ligne; columns: colonnes"></tr>
-    </table>
-  </div>
+@switch (etat()) {
+  @case ('chargement') {
+    <div class="cadre cadre--squelette">
+      <app-squelette [lignes]="6" [hauteur]="16" libelle="Chargement des offres…" />
+    </div>
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger les offres"
+      message="Vérifiez que l’API est démarrée, puis réessayez."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (total() === 0) {
+      <app-etat-vide
+        icone="offres"
+        titre="Aucune offre enregistrée"
+        message="Une offre est créée automatiquement avec chaque nouvelle candidature. Vous pouvez aussi en ajouter une seule."
+      >
+        <a appBouton variante="primaire" routerLink="/offres/nouvelle" icone="ajouter"
+          >Ajouter une offre</a
+        >
+      </app-etat-vide>
+    } @else {
+      <div class="barre" role="search" aria-label="Rechercher une offre">
+        <div class="saisie-recherche recherche">
+          <app-icone nom="recherche" />
+          <label class="visuellement-masque" for="offres-recherche"
+            >Rechercher par poste, entreprise ou lieu</label
+          >
+          <input
+            id="offres-recherche"
+            class="saisie"
+            type="search"
+            placeholder="Poste, entreprise ou lieu"
+            [value]="recherche()"
+            (input)="saisir($event)"
+          />
+        </div>
+        <p class="resume" aria-live="polite">{{ resume() }}</p>
+      </div>
+
+      <div class="cadre">
+        <table class="tableau-donnees">
+          <caption class="visuellement-masque">
+            Offres d’emploi, triées par
+            {{
+              libelleTri()
+            }}
+          </caption>
+          <thead>
+            <tr>
+              @for (c of colonnes; track c.cle) {
+                <th scope="col" [class]="c.classe ?? ''" [attr.aria-sort]="ariaSort(c.cle)">
+                  <button type="button" class="tri" (click)="trier(c.cle)">
+                    {{ c.libelle }}
+                    <app-icone
+                      [nom]="
+                        ariaSort(c.cle) === 'ascending'
+                          ? 'flecheHaut'
+                          : ariaSort(c.cle) === 'descending'
+                            ? 'flecheBas'
+                            : 'trier'
+                      "
+                      [class.inactif]="!ariaSort(c.cle)"
+                      [taille]="14"
+                    />
+                  </button>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of visibles(); track l.id) {
+              <tr>
+                <td>
+                  <div class="cellule-titre">
+                    <a [routerLink]="['/offres', l.id]" class="lien-ligne">{{ l.titre }}</a>
+                    <span class="sous-texte">
+                      {{ l.modeTravail | libelle: 'modeTravail' }}
+                      @if (l.localisation) {
+                        <span>, {{ l.localisation }}</span>
+                      }
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <span class="entreprise"
+                    ><app-avatar [nom]="l.entreprise" [taille]="20" />{{ l.entreprise }}</span
+                  >
+                </td>
+                <td class="num masquable">{{ l.nombreCompetences }}</td>
+                <td class="num date">{{ l.quand }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">
+                  <app-etat-vide
+                    [compact]="true"
+                    icone="rechercheVide"
+                    titre="Aucune offre ne correspond"
+                    message="Essayez un autre mot, ou effacez la recherche."
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
 }

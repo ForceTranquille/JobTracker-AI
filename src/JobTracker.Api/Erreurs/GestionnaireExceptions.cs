@@ -1,4 +1,5 @@
 using JobTracker.Application.Abstractions.Ia;
+using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Application.Common.Exceptions;
 using JobTracker.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
@@ -13,6 +14,7 @@ namespace JobTracker.Api.Erreurs;
 /// <item><see cref="NotFoundException"/> → 404 ;</item>
 /// <item><see cref="DomainException"/> → 422 (règle métier violée) ;</item>
 /// <item><see cref="ServiceIaIndisponibleException"/> → 503, avec le message (sans secret) en détail ;</item>
+/// <item><see cref="FournisseurOffresIndisponibleException"/> → 503 (source des offres suggérées), idem ;</item>
 /// <item>toute autre exception → 500, sans détail technique hors de l'environnement de développement.</item>
 /// </list>
 /// </summary>
@@ -50,6 +52,12 @@ public sealed class GestionnaireExceptions(
                 Status = StatusCodes.Status503ServiceUnavailable,
                 Title = "Service d'IA indisponible",
                 Detail = ia.Message,
+            },
+            FournisseurOffresIndisponibleException fournisseur => new ProblemDetails
+            {
+                Status = StatusCodes.Status503ServiceUnavailable,
+                Title = "Source d'offres indisponible",
+                Detail = fournisseur.Message,
             },
             _ => CreerErreurInterne(exception),
         };

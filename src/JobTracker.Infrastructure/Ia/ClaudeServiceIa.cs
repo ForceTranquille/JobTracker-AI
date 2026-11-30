@@ -1,8 +1,10 @@
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using JobTracker.Application.Abstractions.Ia;
+using JobTracker.Application.Common.Texte;
 using Microsoft.Extensions.Options;
 
 namespace JobTracker.Infrastructure.Ia;
@@ -34,7 +36,21 @@ public sealed class ClaudeServiceIa : IServiceIa
         + "« anneesMinimum » vaut null si le texte ne précise pas de durée. "
         + "Si aucune compétence n'est trouvée, réponds [].";
 
+    /// <summary>Nombre maximal de caractères lus dans le corps d'une réponse d'erreur.</summary>
+    private const int TailleMaxCorpsErreur = 16_384;
+
+    /// <summary>Longueur maximale du message d'erreur du fournisseur repris dans le message affiché.</summary>
+    internal const int LongueurMaxMessageFournisseur = 300;
+
+    /// <summary>Longueur maximale du type d'erreur du fournisseur (ex. <c>invalid_request_error</c>).</summary>
+    private const int LongueurMaxTypeFournisseur = 60;
+
     private static readonly JsonSerializerOptions _optionsLecture = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>Caractères de contrôle (retours à la ligne compris) retirés du message du fournisseur.</summary>
+    private static readonly Regex _caracteresControle = new(
+        @"\p{Cc}+",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Balises <c>offre</c> (ouvrantes ou fermantes) retirées du texte pour qu'il ne puisse pas fermer son bloc.</summary>
     private static readonly Regex _balisesOffre = new(
@@ -140,9 +156,8 @@ public sealed class ClaudeServiceIa : IServiceIa
 
         if (!reponse.IsSuccessStatusCode)
         {
-            var code = (int)reponse.StatusCode;
-            throw new ServiceIaIndisponibleException(
-                $"L'API Claude a répondu par une erreur (code HTTP {code}){PrecisionCodeHttp(code)}.");
+            var corpsErreur = await LireCorpsErreurAsync(reponse, cancellationToken);
+            throw new ServiceIaIndisponibleException(DecrireErreurApi((int)reponse.StatusCode, corpsErreur));
         }
 
         ReponseMessages? contenu;
@@ -196,6 +211,119 @@ public sealed class ClaudeServiceIa : IServiceIa
             // Délai du HttpClient dépassé (TaskCanceledException), et non une annulation de l'appelant.
             throw new ServiceIaIndisponibleException("L'API Claude n'a pas répondu dans le délai imparti.", ex);
         }
+    }
+
+    /// <summary>
+    /// Lit le corps d'une réponse d'erreur (au plus <see cref="TailleMaxCorpsErreur"/> caractères conservés).
+    /// Retourne <c>null</c> si la lecture échoue : le message d'erreur se limite alors au code HTTP.
+    /// </summary>
+    private static async Task<string?> LireCorpsErreurAsync(
+        HttpResponseMessage reponse,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var corps = await reponse.Content.ReadAsStringAsync(cancellationToken);
+            return Troncature.Tronquer(corps, TailleMaxCorpsErreur);
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Construit le message (en français, sans secret) d'une réponse d'erreur de l'API Anthropic, par exemple :
+    /// « L'API Claude a refusé la requête (HTTP 400, invalid_request_error). Message de Claude : Your credit
+    /// balance is too low… ».
+    /// </summary>
+    /// <remarks>
+    /// Le corps attendu est <c>{"type":"error","error":{"type":"…","message":"…"}}</c>. Seuls le type et le
+    /// message du fournisseur sont repris (message tronqué à <see cref="LongueurMaxMessageFournisseur"/>
+    /// caractères, caractères de contrôle remplacés) ; un corps non JSON (page HTML d'un proxy, par exemple)
+    /// est ignoré. La clé d'API et les en-têtes de la requête ne figurent jamais dans le message.
+    /// </remarks>
+    /// <param name="code">Code HTTP de la réponse.</param>
+    /// <param name="corps">Corps de la réponse (peut être <c>null</c> ou illisible).</param>
+    internal static string DecrireErreurApi(int code, string? corps)
+    {
+        var (type, message) = LireErreurApi(corps);
+
+        var verbe = code is >= 400 and < 500 ? "a refusé la requête" : "a répondu par une erreur";
+        var precision = PrecisionCodeHttp(code);
+        var description = new StringBuilder($"L'API Claude {verbe} (HTTP {code}");
+        if (type is not null)
+        {
+            description.Append(", ").Append(type);
+        }
+
+        description.Append(')');
+        if (precision.Length > 0)
+        {
+            description.Append(precision);
+        }
+
+        description.Append('.');
+        if (message is not null)
+        {
+            description.Append(" Message de Claude : ").Append(message);
+        }
+
+        return description.ToString();
+    }
+
+    /// <summary>
+    /// Extrait <c>error.type</c> et <c>error.message</c> d'un corps d'erreur Anthropic, nettoyés et tronqués.
+    /// Retourne des valeurs <c>null</c> si le corps est absent, n'est pas du JSON ou n'a pas ce format.
+    /// </summary>
+    internal static (string? Type, string? Message) LireErreurApi(string? corps)
+    {
+        if (string.IsNullOrWhiteSpace(corps))
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(corps);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("error", out var erreur)
+                || erreur.ValueKind != JsonValueKind.Object)
+            {
+                return (null, null);
+            }
+
+            var type = LireTexte(erreur, "type", LongueurMaxTypeFournisseur);
+            var message = LireTexte(erreur, "message", LongueurMaxMessageFournisseur);
+            return (type, message);
+        }
+        catch (JsonException)
+        {
+            return (null, null);
+        }
+    }
+
+    /// <summary>Lit une propriété texte, remplace les caractères de contrôle et tronque (ajoute « … »).</summary>
+    private static string? LireTexte(JsonElement element, string propriete, int longueurMax)
+    {
+        if (!element.TryGetProperty(propriete, out var valeur) || valeur.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var texte = _caracteresControle.Replace(valeur.GetString() ?? string.Empty, " ").Trim();
+        if (texte.Length == 0)
+        {
+            return null;
+        }
+
+        return texte.Length > longueurMax
+            ? Troncature.Tronquer(texte, longueurMax).TrimEnd() + "…"
+            : texte;
     }
 
     /// <summary>Précision lisible pour les codes HTTP d'erreur les plus courants de l'API Anthropic.</summary>

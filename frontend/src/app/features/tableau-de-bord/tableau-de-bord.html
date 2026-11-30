@@ -1,0 +1,299 @@
+<app-entete-page [titre]="salutation()" description="Où en sont vos candidatures aujourd’hui." />
+
+@switch (etat()) {
+  @case ('chargement') {
+    <div class="indicateurs" aria-hidden="true">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="indicateur"><span class="squelette-chiffre"></span></div>
+      }
+    </div>
+    <app-squelette [lignes]="6" libelle="Chargement du tableau de bord…" />
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger le tableau de bord"
+      message="Vérifiez que l’API est démarrée, puis réessayez."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (total() === 0) {
+      <section class="accueil" aria-labelledby="titre-accueil">
+        <h2 id="titre-accueil">Bien démarrer</h2>
+        <p class="accueil__texte">
+          Deux étapes, et JobTracker calcule pour chaque offre votre score de correspondance.
+        </p>
+        <ol class="etapes">
+          <li class="etape" [class.faite]="!!profil()">
+            <span class="etape__numero" aria-hidden="true">
+              @if (profil()) {
+                <app-icone nom="coche" />
+              } @else {
+                1
+              }
+            </span>
+            <div class="etape__corps">
+              <h3>Compléter votre profil</h3>
+              <p>Vos compétences et années d’expérience servent au calcul du score.</p>
+              @if (profil()) {
+                <p class="etape__statut">
+                  <span class="visuellement-masque">Étape terminée. </span>Profil enregistré.
+                </p>
+              } @else {
+                <a appBouton routerLink="/profil" icone="profil">Compléter le profil</a>
+              }
+            </div>
+          </li>
+          <li class="etape">
+            <span class="etape__numero" aria-hidden="true">2</span>
+            <div class="etape__corps">
+              <h3>Ajouter une première candidature</h3>
+              <p>Collez le texte de l’offre : l’IA en extrait les compétences demandées.</p>
+              <button
+                appBouton
+                variante="primaire"
+                icone="ajouter"
+                type="button"
+                (click)="nouvelleCandidature.ouvrir()"
+              >
+                Nouvelle candidature
+              </button>
+            </div>
+          </li>
+        </ol>
+      </section>
+    } @else {
+      @let ind = indicateurs();
+      <section aria-labelledby="titre-indicateurs">
+        <h2 id="titre-indicateurs" class="visuellement-masque">Indicateurs</h2>
+        <dl class="indicateurs">
+          <div class="indicateur">
+            <dt>Candidatures actives</dt>
+            <dd>
+              <span class="valeur chiffres">{{ ind.actives }}</span
+              ><span class="indicateur__aide"
+                >dont {{ ind.brouillons }}
+                {{ ind.brouillons > 1 ? 'brouillons' : 'brouillon' }}</span
+              >
+            </dd>
+          </div>
+          <div class="indicateur">
+            <dt>Entrevues</dt>
+            <dd>
+              <span class="valeur chiffres">{{ ind.entrevues }}</span
+              ><span class="indicateur__aide">en cours</span>
+            </dd>
+          </div>
+          <div class="indicateur" [class.indicateur--alerte]="relancesDues().length > 0">
+            <dt>Relances dues</dt>
+            <dd>
+              <span class="valeur chiffres">{{ relancesDues().length }}</span
+              ><span class="indicateur__aide">{{
+                relancesDues().length > 0 ? 'à faire aujourd’hui' : 'rien à faire'
+              }}</span>
+            </dd>
+          </div>
+          <div class="indicateur">
+            <dt>Score moyen</dt>
+            <dd>
+              <span class="valeur chiffres">
+                @if (ind.scoreMoyen !== null) {
+                  {{ ind.scoreMoyen }}<span class="unite">/100</span>
+                } @else {
+                  –
+                }</span
+              ><span class="indicateur__aide"
+                >sur {{ ind.nombreScores }} {{ ind.nombreScores > 1 ? 'scores' : 'score' }}</span
+              >
+            </dd>
+          </div>
+          <div class="indicateur">
+            <dt>Taux de réponse</dt>
+            <dd>
+              <span class="valeur chiffres">
+                @if (ind.tauxReponse !== null) {
+                  {{ ind.tauxReponse }}<span class="unite"> %</span>
+                } @else {
+                  –
+                }</span
+              ><span class="indicateur__aide"
+                >sur {{ ind.envoyees }} {{ ind.envoyees > 1 ? 'envoyées' : 'envoyée' }}</span
+              >
+            </dd>
+          </div>
+        </dl>
+
+        <div class="repartition">
+          <div class="repartition__barre" aria-hidden="true">
+            @for (r of repartition(); track r.statut) {
+              <span
+                [class]="'segment statut--' + r.statut.toLowerCase()"
+                [style.flex-grow]="r.part"
+              ></span>
+            }
+          </div>
+          <ul class="repartition__legende" aria-label="Répartition par statut">
+            @for (r of repartition(); track r.statut) {
+              <li [class]="'statut--' + r.statut.toLowerCase()">
+                <span class="point" aria-hidden="true"></span>{{ libellesStatut[r.statut] }}
+                <span class="chiffres nombre">{{ r.nombre }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      </section>
+
+      <div class="grille">
+        <app-carte
+          class="dernieres"
+          titre="Dernières candidatures"
+          idTitre="titre-dernieres"
+          [sansMarge]="true"
+        >
+          <a
+            actions
+            appBouton
+            variante="fantome"
+            taille="sm"
+            routerLink="/candidatures"
+            iconeFin="flecheDroite"
+            >Tout voir</a
+          >
+          <ul class="lignes">
+            @for (l of dernieres(); track l.candidature.id) {
+              <li>
+                <a class="ligne" [routerLink]="['/candidatures', l.candidature.id]">
+                  <app-avatar [nom]="l.entreprise" [taille]="28" />
+                  <span class="ligne__textes">
+                    <span class="ligne__titre">{{ l.titre }}</span>
+                    <span class="ligne__sous-titre">{{ l.entreprise }}</span>
+                  </span>
+                  <span class="ligne__meta">
+                    @if (l.candidature.score; as s) {
+                      <app-pastille-score [valeur]="s.valeur" />
+                    }
+                    <app-pastille-statut [statut]="l.candidature.statut" />
+                    <span class="ligne__date">{{ l.quand }}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        </app-carte>
+
+        <div class="colonne-droite">
+          <app-carte
+            titre="Offres suggérées"
+            description="Collectées chaque matin selon votre profil"
+            idTitre="titre-suggestions"
+          >
+            <a
+              actions
+              appBouton
+              variante="fantome"
+              taille="sm"
+              routerLink="/offres-suggerees"
+              iconeFin="flecheDroite"
+              >Voir les offres</a
+            >
+            @if (suggestions(); as r) {
+              @if (r.nombreNouvelles > 0) {
+                <div class="suggestions">
+                  <p>
+                    <span class="valeur chiffres">{{ r.nombreNouvelles }}</span>
+                    {{ r.nombreNouvelles > 1 ? 'nouvelles offres à examiner' : 'nouvelle offre à examiner' }}
+                  </p>
+                  @if (r.meilleurScore !== null) {
+                    <p>
+                      Meilleure correspondance
+                      <app-pastille-score [valeur]="r.meilleurScore" />
+                    </p>
+                  }
+                </div>
+              } @else {
+                <p class="neutre">
+                  Aucune nouvelle offre pour l’instant. La prochaine collecte a lieu demain matin.
+                </p>
+              }
+            } @else {
+              <p class="neutre">Les offres récentes qui correspondent à votre profil, chaque matin.</p>
+            }
+          </app-carte>
+
+          <app-carte
+            titre="Relances dues"
+            idTitre="titre-relances"
+            [sansMarge]="relancesDues().length > 0"
+          >
+            @if (relancesDues().length > 0) {
+              <ul class="lignes">
+                @for (l of relancesDues(); track l.candidature.id) {
+                  <li>
+                    <a
+                      class="ligne ligne--compacte"
+                      [routerLink]="['/candidatures', l.candidature.id]"
+                    >
+                      <app-icone nom="relance" class="icone-relance" />
+                      <span class="ligne__textes">
+                        <span class="ligne__titre">{{ l.titre }}</span>
+                        <span class="ligne__sous-titre">
+                          {{ l.entreprise }} – prévue le
+                          {{ l.candidature.dateRelance | date: 'd MMM' }}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-etat-vide
+                [compact]="true"
+                icone="reussi"
+                titre="Aucune relance à faire"
+                message="Planifiez une relance depuis une candidature postulée."
+              />
+            }
+          </app-carte>
+
+          <app-carte
+            titre="Compétences à travailler"
+            description="Les plus demandées parmi vos manques"
+            idTitre="titre-competences"
+          >
+            <a
+              actions
+              appBouton
+              variante="fantome"
+              taille="sm"
+              routerLink="/competences"
+              iconeFin="flecheDroite"
+              >Tout voir</a
+            >
+            @if (competences() === null) {
+              <app-squelette [lignes]="5" libelle="Chargement des compétences…" />
+            } @else if (top5().length === 0) {
+              <p class="neutre">
+                Calculez les scores de vos candidatures pour voir vos manques les plus fréquents.
+              </p>
+            } @else {
+              <ol class="competences">
+                @for (c of top5(); track c.nom) {
+                  <li>
+                    <span class="competence__nom">{{ c.nom }}</span>
+                    <span class="competence__nombre chiffres">{{ c.texte }}</span>
+                    <span class="competence__barre" aria-hidden="true"
+                      ><span [style.width.%]="c.part"></span
+                    ></span>
+                  </li>
+                }
+              </ol>
+            }
+          </app-carte>
+        </div>
+      </div>
+    }
+  }
+}

@@ -1,0 +1,222 @@
+:host {
+  display: block;
+}
+
+.carte {
+  // Barre de plage de score (redondante : le score est écrit dans la carte).
+  --barre: var(--couleur-bordure-forte);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+  padding: var(--espace-2-5) var(--espace-3) var(--espace-2-5) calc(var(--espace-3) + 2px);
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-md);
+  background: var(--couleur-surface);
+  box-shadow:
+    inset 3px 0 0 var(--barre),
+    var(--ombre-xs);
+  cursor: grab;
+  transition:
+    border-color var(--duree-rapide) var(--courbe-standard),
+    box-shadow var(--duree-rapide) var(--courbe-standard);
+
+  &:hover {
+    border-color: var(--couleur-bordure);
+    box-shadow:
+      inset 3px 0 0 var(--barre),
+      var(--ombre-sm);
+  }
+
+  // Le lien étendu couvre la carte : l'anneau de focus est donc dessiné sur la carte.
+  &:has(.lien:focus-visible) {
+    outline: var(--focus-anneau);
+    outline-offset: var(--focus-decalage);
+  }
+}
+
+.plage-eleve {
+  --barre: var(--succes-plein);
+}
+
+.plage-moyen {
+  --barre: var(--avertissement-plein);
+}
+
+.plage-faible {
+  --barre: var(--danger-plein);
+}
+
+// Ligne méta : numéro à gauche, dernière activité à droite (le bouton de menu est en haut à droite).
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-height: 16px;
+  margin-bottom: calc(-1 * var(--espace-1-5));
+  padding-right: 26px;
+}
+
+.numero {
+  font-family: var(--police-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  color: var(--couleur-texte-secondaire);
+}
+
+.titre {
+  display: -webkit-box;
+  padding-right: 20px;
+  overflow: hidden;
+  font-size: var(--texte-base);
+  font-weight: var(--graisse-moyenne);
+  line-height: 20px;
+  letter-spacing: normal;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.lien {
+  color: var(--couleur-texte);
+  text-decoration: none;
+  -webkit-user-drag: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.entreprise {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+  min-width: 0;
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bouton-menu {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--rayon-sm);
+  background: transparent;
+  color: var(--couleur-texte-secondaire);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--couleur-surface-survol);
+    color: var(--couleur-texte);
+  }
+}
+
+// Champs : libellé à gauche, valeur à droite, comme les champs de carte d'Azure Boards.
+.champs {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--espace-3);
+  margin: 0;
+  font-size: var(--texte-xs);
+  line-height: 18px;
+}
+
+.champ-carte {
+  display: contents;
+
+  dt {
+    color: var(--couleur-texte-secondaire);
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: var(--espace-1);
+    min-width: 0;
+    margin: 0;
+    color: var(--couleur-texte);
+    white-space: nowrap;
+  }
+}
+
+.score {
+  font-weight: var(--graisse-demi);
+}
+
+.neutre {
+  color: var(--couleur-texte-secondaire);
+}
+
+.due {
+  color: var(--avertissement-texte);
+  font-weight: var(--graisse-moyenne);
+}
+
+.etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.etiquette {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 var(--espace-1-5);
+  border-radius: var(--rayon-sm);
+  background: var(--couleur-surface-discrete);
+  color: var(--couleur-texte-secondaire);
+  font-size: 11px;
+  font-weight: var(--graisse-moyenne);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.etiquette--reste {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  flex: none;
+  margin-left: auto;
+  line-height: 16px;
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.point {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--point);
+}

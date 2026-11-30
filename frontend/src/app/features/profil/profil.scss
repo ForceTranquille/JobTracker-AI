@@ -1,48 +1,186 @@
-.grille {
+.premiere-fois {
+  max-width: 960px;
+  margin-bottom: var(--espace-6);
+}
+
+.formulaire {
+  max-width: 960px;
+}
+
+.section {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 1rem;
-  padding-top: 1rem;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--espace-8);
+  padding: var(--espace-8) 0;
+  border-top: 1px solid var(--couleur-bordure-discrete);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
-.pleine {
-  grid-column: 1 / -1;
+.section__entete {
+  h2 {
+    font-size: var(--texte-md);
+  }
+
+  p {
+    margin-top: var(--espace-1);
+    color: var(--couleur-texte-secondaire);
+  }
 }
 
-.competences {
-  margin-top: 1rem;
-}
-
-.ligne {
+.section__champs {
   display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--espace-5);
+  min-width: 0;
+}
 
-  .nom {
-    flex: 1;
-  }
+.etroit {
+  max-width: 160px;
+}
 
-  .annees {
-    width: 110px;
-  }
+.neutre {
+  color: var(--couleur-texte-secondaire);
+}
 
-  button {
-    margin-top: 0.5rem;
+// Puces de compétences modifiables
+.puce-editable {
+  padding: 0;
+  overflow: hidden;
+
+  &.en-edition {
+    border-color: var(--couleur-accent);
+    box-shadow: 0 0 0 1px var(--couleur-accent);
   }
 }
 
-.actions {
+.puce-editable__corps,
+.puce-editable__retirer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+  min-height: 28px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+
+  &:hover {
+    background: var(--couleur-surface-survol);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.puce-editable__corps {
+  padding: 0 var(--espace-1-5) 0 var(--espace-2);
+}
+
+.puce-editable__retirer {
+  justify-content: center;
+  width: 28px;
+  border-left: 1px solid var(--couleur-bordure-discrete);
+  color: var(--couleur-texte-secondaire);
+
+  &:hover {
+    color: var(--danger-texte);
+  }
+}
+
+.editeur {
   display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+  padding: var(--espace-4);
+  border: 1px dashed var(--couleur-bordure);
+  border-radius: var(--rayon-md);
+
+  legend {
+    float: left;
+    width: 100%;
+    margin-bottom: var(--espace-2);
+    padding: 0;
+  }
+}
+
+.editeur__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.editeur__nom {
+  flex: 1 1 200px;
+}
+
+.editeur__annees {
+  width: 80px;
+}
+
+.editeur__unite {
+  margin-left: calc(-1 * var(--espace-1));
+  color: var(--couleur-texte-secondaire);
+}
+
+// Barre d'enregistrement collante
+.barre-enregistrement {
+  position: sticky;
+  bottom: var(--espace-4);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  margin-top: 1rem;
+  gap: var(--espace-2);
+  margin-top: var(--espace-4);
+  padding: var(--espace-2) var(--espace-2) var(--espace-2) var(--espace-4);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface-superposee);
+  box-shadow: var(--ombre-superposition);
+  animation: apparition var(--duree-lente) var(--courbe-sortie);
 }
 
-.info {
-  color: var(--mat-sys-on-surface-variant);
+.barre-enregistrement__texte {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  margin-right: auto;
+  font-weight: var(--graisse-moyenne);
+
+  .point {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--avertissement-plein);
+  }
 }
 
-@media (max-width: 799px) {
-  .grille {
+@keyframes apparition {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .section {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--espace-4);
+    padding: var(--espace-6) 0;
+  }
+
+  .barre-enregistrement {
+    bottom: var(--espace-2);
+
+    .barre-enregistrement__texte {
+      flex-basis: 100%;
+    }
   }
 }

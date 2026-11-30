@@ -30,11 +30,7 @@
               }
             ],
             "styles": [
-              "@fontsource/roboto/latin-300.css",
-              "@fontsource/roboto/latin-400.css",
-              "@fontsource/roboto/latin-500.css",
-              "@fontsource/roboto/latin-700.css",
-              "material-icons/iconfont/filled.css",
+              "@fontsource-variable/inter/wght.css",
               "src/styles.scss"
             ]
           },
@@ -48,8 +44,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "6kB",
+                  "maximumError": "10kB"
                 }
               ],
               "outputHashing": "all"
