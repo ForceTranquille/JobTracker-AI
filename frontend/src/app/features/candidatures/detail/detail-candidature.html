@@ -188,7 +188,10 @@
               [lettre]="lettre()"
               [enCours]="actionEnCours() === 'lettre'"
               (generer)="genererLettre($event)"
+              [poste]="offre()?.titre ?? null"
+              [entreprise]="entreprise()?.nom ?? null"
               (echecCopie)="copieImpossible()"
+              (echecExport)="exportImpossible($event)"
             />
           </div>
 
