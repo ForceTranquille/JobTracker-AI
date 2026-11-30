@@ -13,6 +13,7 @@ public class ListerOffresSuggereesQueryHandlerTests
     private static readonly DateTime CollecteeLe = new(2026, 11, 29, 12, 30, 0, DateTimeKind.Utc);
 
     private readonly FakeOffreSuggereeRepository _suggestions = new();
+    private readonly FakeEntrepriseSuivieRepository _entreprisesSuivies = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
 
     private OffreSuggeree Ajouter(string id, int? score, DateOnly? publication)
@@ -37,7 +38,7 @@ public class ListerOffresSuggereesQueryHandlerTests
         Ajouter("eleve", 85, new DateOnly(2026, 11, 1));
         Ajouter("moyen-recent", 60, new DateOnly(2026, 11, 28));
 
-        var liste = await new ListerOffresSuggereesQueryHandler(_suggestions)
+        var liste = await new ListerOffresSuggereesQueryHandler(_suggestions, _entreprisesSuivies)
             .Handle(new ListerOffresSuggereesQuery(), CancellationToken.None);
 
         Assert.Equal(
@@ -53,7 +54,7 @@ public class ListerOffresSuggereesQueryHandlerTests
         Ajouter("sans-score", null, null);
         Ajouter("ignoree", 90, null).Ignorer();
 
-        var handler = new ListerOffresSuggereesQueryHandler(_suggestions);
+        var handler = new ListerOffresSuggereesQueryHandler(_suggestions, _entreprisesSuivies);
         var nouvelles = await handler.Handle(new ListerOffresSuggereesQuery(ScoreMin: 50), CancellationToken.None);
         var ignorees = await handler.Handle(
             new ListerOffresSuggereesQuery(StatutSuggestion.Ignoree),
@@ -89,5 +90,17 @@ public class ListerOffresSuggereesQueryHandlerTests
         Assert.False(validateur.Validate(new ListerOffresSuggereesQuery(ScoreMin: -1)).IsValid);
         Assert.True(validateur.Validate(new ListerOffresSuggereesQuery(ScoreMin: 75)).IsValid);
         Assert.True(validateur.Validate(new ListerOffresSuggereesQuery(Statut: null)).IsValid);
+    }
+
+    [Fact]
+    public async Task Handle_signale_les_offres_des_entreprises_suivies()
+    {
+        _entreprisesSuivies.Entreprises.Add(EntrepriseSuivie.Creer("Contoso inc."));
+        Ajouter("suivie", 70, null);
+
+        var offre = Assert.Single(await new ListerOffresSuggereesQueryHandler(_suggestions, _entreprisesSuivies)
+            .Handle(new ListerOffresSuggereesQuery(), CancellationToken.None));
+
+        Assert.True(offre.EntrepriseSuivie);
     }
 }

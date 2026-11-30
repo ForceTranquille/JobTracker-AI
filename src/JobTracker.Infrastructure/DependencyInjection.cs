@@ -23,8 +23,9 @@ public static class DependencyInjection
 
     /// <summary>
     /// Enregistre EF Core (SQL Server), les dépôts, l'unité de travail, le service d'IA
-    /// (factice ou Claude selon <c>Ia:Fournisseur</c>), la source des offres suggérées (Adzuna si ses clés sont
-    /// configurées, sinon les offres d'exemple) et la collecte quotidienne.
+    /// (factice ou Claude selon <c>Ia:Fournisseur</c>), les sources des offres suggérées (Adzuna si ses clés sont
+    /// configurées, sinon les offres d'exemple ; Jooble en plus si au moins une clé Jooble est configurée) et la
+    /// collecte quotidienne.
     /// </summary>
     /// <exception cref="InvalidOperationException">Si la chaîne de connexion est absente ou vide.</exception>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -51,6 +52,8 @@ public static class DependencyInjection
         services.AddScoped<IProfilRepository, ProfilRepository>();
         services.AddScoped<ICandidatureRepository, CandidatureRepository>();
         services.AddScoped<IOffreSuggereeRepository, OffreSuggereeRepository>();
+        services.AddScoped<IVeilleRepository, VeilleRepository>();
+        services.AddScoped<IEntrepriseSuivieRepository, EntrepriseSuivieRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         AjouterServiceIa(services, configuration);
@@ -93,7 +96,11 @@ public static class DependencyInjection
 
         if (adzunaConfiguree)
         {
-            services.AddHttpClient<IFournisseurOffres, AdzunaFournisseurOffres>((fournisseurServices, client) =>
+            // Clients nommés distincts : sans nom, les deux sources partageraient le client « IFournisseurOffres »
+            // et sa configuration (adresse de base).
+            services.AddHttpClient<IFournisseurOffres, AdzunaFournisseurOffres>(
+                AdzunaFournisseurOffres.NomSource,
+                (fournisseurServices, client) =>
                 {
                     var options = fournisseurServices.GetRequiredService<IOptions<OptionsAdzuna>>().Value;
                     client.BaseAddress = new Uri(options.UrlBase, UriKind.Absolute);
@@ -105,6 +112,26 @@ public static class DependencyInjection
         else
         {
             services.AddSingleton<IFournisseurOffres, FournisseurOffresExemple>();
+        }
+
+        // Jooble : deuxième source (Maroc, Golfe…), active dès qu'une clé est configurée.
+        var sectionJooble = configuration.GetSection(OptionsJooble.Section);
+        services.Configure<OptionsJooble>(sectionJooble);
+        var joobleConfiguree = !string.IsNullOrWhiteSpace(sectionJooble[nameof(OptionsJooble.Cle)])
+            || sectionJooble.GetSection(nameof(OptionsJooble.Cles)).GetChildren().Any(c => !string.IsNullOrWhiteSpace(c.Value));
+
+        if (joobleConfiguree)
+        {
+            services.AddHttpClient<IFournisseurOffres, JoobleFournisseurOffres>(
+                JoobleFournisseurOffres.NomSource,
+                (fournisseurServices, client) =>
+                {
+                    var options = fournisseurServices.GetRequiredService<IOptions<OptionsJooble>>().Value;
+                    client.BaseAddress = new Uri(options.UrlBase, UriKind.Absolute);
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                })
+                // La clé fait partie de l'URL : aucun journal d'IHttpClientFactory (qui écrit l'URL).
+                .RemoveAllLoggers();
         }
 
         services.AddHostedService<CollecteQuotidienneService>();

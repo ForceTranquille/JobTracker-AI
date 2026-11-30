@@ -10,6 +10,7 @@ import {
   DateIso,
   GenererLettreMotivationRequete,
   IdentifiantRessource,
+  CvAdapteReponse,
   LettreMotivationReponse,
   ModifierNotesRequete,
   PlanifierRelanceRequete,
@@ -79,5 +80,12 @@ export class ServiceCandidatures {
     return this.http
       .post<LettreMotivationReponse>(`${this.url}/${id}/lettre-motivation`, corps)
       .pipe(map((reponse) => reponse.lettre));
+  }
+
+  /** CV adapté à l'offre ; 400 sans profil, 503 si le service d'IA est indisponible. */
+  genererCv(id: string): Observable<string> {
+    return this.http
+      .post<CvAdapteReponse>(`${this.url}/${id}/cv-adapte`, null)
+      .pipe(map((reponse) => reponse.cv));
   }
 }

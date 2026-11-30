@@ -34,11 +34,12 @@ import { PastilleStatut } from '../../../shared/ui/pastille-statut';
 import { ServiceConfirmation } from '../../../shared/ui/service-confirmation';
 import { Squelette } from '../../../shared/ui/squelette';
 import { Historique } from './historique';
+import { OngletCv } from './onglet-cv';
 import { OngletLettre } from './onglet-lettre';
 import { PanneauScore } from './panneau-score';
 import { SectionRelance } from './section-relance';
 
-type Action = 'score' | 'lettre' | 'relance' | 'notes' | 'statut';
+type Action = 'score' | 'lettre' | 'cv' | 'relance' | 'notes' | 'statut';
 type Etat = 'chargement' | 'pret' | 'erreur';
 
 /** Données publiées une fois la candidature chargée (en-tête du panneau latéral). */
@@ -70,7 +71,7 @@ export interface CandidatureChargee {
     PastilleStatut,
     Squelette,
     Historique,
-    OngletLettre,
+    OngletCv, OngletLettre,
     PanneauScore,
     SectionRelance,
   ],
@@ -100,6 +101,7 @@ export class DetailCandidature {
   protected readonly offre = signal<OffreEmploi | null>(null);
   protected readonly entreprise = signal<Entreprise | null>(null);
   protected readonly lettre = signal<string | null>(null);
+  protected readonly cv = signal<string | null>(null);
   protected readonly actionEnCours = signal<Action | null>(null);
   protected readonly ongletActif = signal('apercu');
 
@@ -124,6 +126,7 @@ export class DetailCandidature {
   protected readonly onglets = computed<Onglet[]>(() => [
     { id: 'apercu', libelle: 'Aperçu' },
     { id: 'lettre', libelle: 'Lettre' },
+    { id: 'cv', libelle: 'CV adapté' },
     {
       id: 'historique',
       libelle: 'Historique',
@@ -142,6 +145,7 @@ export class DetailCandidature {
     this.etat.set('chargement');
     this.candidature.set(null);
     this.lettre.set(null);
+    this.cv.set(null);
     this.serviceCandidatures
       .obtenir(id)
       .pipe(
@@ -241,6 +245,17 @@ export class DetailCandidature {
     });
   }
 
+  protected genererCv(): void {
+    this.executer('cv', this.serviceCandidatures.genererCv(this.id()), (cv) => {
+      this.cv.set(cv);
+      this.notifications.succes('CV adapté rédigé.');
+    });
+  }
+
+  protected exportImpossible(message: string): void {
+    this.notifications.erreur(message);
+  }
+
   protected copieImpossible(): void {
     this.notifications.erreur(
       'Copie impossible : sélectionnez le texte et copiez-le manuellement.',
@@ -297,6 +312,9 @@ export class DetailCandidature {
     this.notes.markAsPristine();
     if (candidature.lettreMotivation) {
       this.lettre.set(candidature.lettreMotivation);
+    }
+    if (candidature.cvAdapte) {
+      this.cv.set(candidature.cvAdapte);
     }
   }
 }

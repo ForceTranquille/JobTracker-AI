@@ -59,6 +59,9 @@ public sealed class Candidature : BaseEntity
     /// <summary>Lettre de motivation associée, si elle a été rédigée.</summary>
     public string? LettreMotivation { get; private set; }
 
+    /// <summary>CV adapté à l'offre (texte structuré : titres « ## », puces « - »), s'il a été généré.</summary>
+    public string? CvAdapte { get; private set; }
+
     /// <summary>Date de relance planifiée, s'il y en a une.</summary>
     public DateOnly? DateRelance { get; private set; }
 
@@ -201,6 +204,16 @@ public sealed class Candidature : BaseEntity
     public void DefinirLettreMotivation(string lettreMotivation)
     {
         LettreMotivation = Guard.AgainstNullOrWhiteSpace(lettreMotivation, nameof(LettreMotivation));
+        MarquerModifie();
+    }
+
+    /// <summary>
+    /// Enregistre (ou remplace) le CV adapté à l'offre de la candidature.
+    /// </summary>
+    /// <exception cref="DomainException">Si le CV est vide.</exception>
+    public void DefinirCvAdapte(string cvAdapte)
+    {
+        CvAdapte = Guard.AgainstNullOrWhiteSpace(cvAdapte, nameof(CvAdapte));
         MarquerModifie();
     }
 

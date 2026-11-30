@@ -29,6 +29,23 @@
     }
   </div>
 
+  @if (o.modeTravail || paysEtranger() || o.nomVeille || o.entrepriseSuivie) {
+    <ul class="reperes" aria-label="Repères">
+      @if (o.entrepriseSuivie) {
+        <li><app-badge ton="avertissement"><app-icone nom="suivre" [taille]="14" />Entreprise suivie</app-badge></li>
+      }
+      @if (o.modeTravail; as mode) {
+        <li><app-badge ton="accent">{{ libellesMode[mode] }}</app-badge></li>
+      }
+      @if (paysEtranger(); as pays) {
+        <li><app-badge>{{ pays }}</app-badge></li>
+      }
+      @if (o.nomVeille && o.nomVeille !== 'Entreprise suivie') {
+        <li><app-badge>Veille : {{ o.nomVeille }}</app-badge></li>
+      }
+    </ul>
+  }
+
   @if (manques().visibles.length > 0 || pointsForts().length > 0) {
     <dl class="competences">
       @if (pointsForts().length > 0) {
@@ -86,6 +103,11 @@
         <a href="https://www.adzuna.ca" target="_blank" rel="noopener noreferrer"
           >Adzuna<span class="visuellement-masque"> (ouvre un nouvel onglet)</span></a
         >
+      } @else if (o.source === 'Jooble') {
+        Source :
+        <a href="https://jooble.org" target="_blank" rel="noopener noreferrer"
+          >Jooble<span class="visuellement-masque"> (ouvre un nouvel onglet)</span></a
+        >
       } @else {
         Source : {{ o.source }}
       }
@@ -93,6 +115,12 @@
     <div class="actions">
       @switch (o.statut) {
         @case ('Nouvelle') {
+          @if (!o.entrepriseSuivie) {
+            <button appBouton variante="fantome" taille="sm" icone="suivre" type="button" [disabled]="occupee()"
+              (click)="suivre.emit(o)">
+              Suivre l’entreprise<span class="visuellement-masque"> {{ o.nomEntreprise }}</span>
+            </button>
+          }
           <button appBouton variante="fantome" taille="sm" icone="masquer" type="button" [disabled]="occupee()"
             (click)="ignorer.emit(o)">
             Ignorer<span class="visuellement-masque"> « {{ o.titre }} »</span>

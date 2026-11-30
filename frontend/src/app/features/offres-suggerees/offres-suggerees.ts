@@ -1,5 +1,5 @@
 import { CollecteResultat, OffreSuggeree, Salaire } from '../../core/models/api.models';
-import { StatutSuggestion } from '../../core/models/enums';
+import { ModeTravail, StatutSuggestion } from '../../core/models/enums';
 import { pluriel } from '../../shared/texte';
 import { Etiquettes, extraireEtiquettes, nettoyerManque } from '../candidatures/kanban/organisation-tableau';
 
@@ -33,9 +33,116 @@ export function filtrerParScore(offres: readonly OffreSuggeree[], scoreMin: numb
   return scoreMin == null ? [...offres] : offres.filter((o) => (o.score?.valeur ?? -1) >= scoreMin);
 }
 
-/** Liste affichée : filtrée puis triée. */
-export function offresVisibles(offres: readonly OffreSuggeree[], scoreMin: number | null): OffreSuggeree[] {
-  return trierOffres(filtrerParScore(offres, scoreMin));
+/** Valeur du filtre « Mode de travail » pour les offres qui ne le précisent pas. */
+export const MODE_NON_PRECISE = 'NonPrecise';
+export type FiltreMode = ModeTravail | typeof MODE_NON_PRECISE;
+
+/** Compétences toujours proposées dans le filtre, même si aucune offre chargée ne les mentionne encore. */
+export const COMPETENCES_COURANTES = ['C#', '.NET', 'Angular', 'Java', 'Python', 'TypeScript', 'React', 'SQL'] as const;
+
+/** Filtres de la page (tous facultatifs ; null = pas de filtre). */
+export interface FiltresOffres {
+  scoreMin: number | null;
+  competence: string | null;
+  mode: FiltreMode | null;
+  pays: string | null;
+  veille: string | null;
+  /** Seulement les offres des entreprises suivies. */
+  suiviesSeulement: boolean;
+}
+
+export const FILTRES_VIDES: FiltresOffres = {
+  scoreMin: null,
+  competence: null,
+  mode: null,
+  pays: null,
+  veille: null,
+  suiviesSeulement: false,
+};
+
+/** Nombre de filtres actifs (pour « Effacer les filtres »). */
+export function nombreFiltresActifs(f: FiltresOffres): number {
+  return [f.scoreMin, f.competence, f.mode, f.pays, f.veille].filter((v) => v != null).length + (f.suiviesSeulement ? 1 : 0);
+}
+
+const SEPARATEURS = '[^a-z0-9+#]';
+
+function normaliser(texte: string): string {
+  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-CA').trim();
+}
+
+/**
+ * Vrai si l'offre demande la compétence : dans ses compétences extraites (casse et accents ignorés), sinon
+ * comme mot entier dans le titre ou l'extrait (« C# » ne correspond pas à « C++ », « Java » pas à « JavaScript »).
+ */
+export function offreDemande(offre: OffreSuggeree, competence: string): boolean {
+  const cle = normaliser(competence);
+  if (!cle) {
+    return true;
+  }
+  if (offre.competences.some((c) => normaliser(c.nom) === cle)) {
+    return true;
+  }
+  const echappee = cle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|${SEPARATEURS})${echappee}(?=${SEPARATEURS}|$)`).test(normaliser(`${offre.titre}\n${offre.extrait}`));
+}
+
+/** Applique tous les filtres (sans trier). */
+export function filtrerOffres(offres: readonly OffreSuggeree[], f: FiltresOffres): OffreSuggeree[] {
+  return filtrerParScore(offres, f.scoreMin).filter(
+    (o) =>
+      (f.competence == null || offreDemande(o, f.competence)) &&
+      (f.mode == null || (f.mode === MODE_NON_PRECISE ? !o.modeTravail : o.modeTravail === f.mode)) &&
+      (f.pays == null || (o.pays ?? 'ca') === f.pays) &&
+      (f.veille == null || (o.nomVeille ?? '') === f.veille) &&
+      (!f.suiviesSeulement || o.entrepriseSuivie === true),
+  );
+}
+
+/** Liste affichée : filtrée puis triée (un nombre = score minimal seul). */
+export function offresVisibles(offres: readonly OffreSuggeree[], filtres: FiltresOffres | number | null): OffreSuggeree[] {
+  const f = typeof filtres === 'object' && filtres !== null ? filtres : { ...FILTRES_VIDES, scoreMin: filtres };
+  return trierOffres(filtrerOffres(offres, f));
+}
+
+/**
+ * Compétences proposées dans le filtre : celles des offres chargées, de la plus fréquente à la moins fréquente,
+ * puis les compétences courantes absentes ; sans doublon (casse et accents ignorés).
+ */
+export function competencesDisponibles(offres: readonly OffreSuggeree[]): string[] {
+  const compte = new Map<string, { nom: string; n: number }>();
+  for (const offre of offres) {
+    for (const c of offre.competences) {
+      const cle = normaliser(c.nom);
+      const courant = compte.get(cle);
+      compte.set(cle, { nom: courant?.nom ?? c.nom, n: (courant?.n ?? 0) + 1 });
+    }
+  }
+  const tri = [...compte.values()].sort((a, b) => b.n - a.n || a.nom.localeCompare(b.nom, 'fr-CA')).map((c) => c.nom);
+  for (const courante of COMPETENCES_COURANTES) {
+    if (!compte.has(normaliser(courante))) {
+      tri.push(courante);
+    }
+  }
+  return tri;
+}
+
+/** Même employeur (casse, accents, ponctuation et forme juridique ignorés), comme côté API. */
+export function memeEmployeur(a: string, b: string): boolean {
+  const cle = (nom: string) =>
+    normaliser(nom)
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\b(inc|ltee|ltd|llc|corp|corporation|limitee|limited|sa|sas|sarl|gmbh|co|cie)\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const x = cle(a);
+  const y = cle(b);
+  return !!x && !!y && (x === y || ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `));
+}
+
+/** Valeurs distinctes non vides d'un champ, triées. */
+export function valeursDistinctes(valeurs: readonly (string | null | undefined)[]): string[] {
+  return [...new Set(valeurs.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b, 'fr-CA'));
 }
 
 /** Jusqu'à 3 compétences manquantes, nettoyées (« Kafka (obligatoire) » → « Kafka »), puis « +N ». */

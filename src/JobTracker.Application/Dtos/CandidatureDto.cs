@@ -21,7 +21,8 @@ public sealed record CandidatureDto(
     bool RelanceEstDue,
     IReadOnlyList<EvenementCandidatureDto> Historique,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc)
+    DateTime? UpdatedAtUtc,
+    string? CvAdapte = null)
 {
     /// <summary>
     /// Construit le DTO à partir de l'agrégat.
@@ -47,6 +48,7 @@ public sealed record CandidatureDto(
                 .Select(EvenementCandidatureDto.FromEntity)
                 .ToList(),
             candidature.CreatedAtUtc,
-            candidature.UpdatedAtUtc);
+            candidature.UpdatedAtUtc,
+            candidature.CvAdapte);
     }
 }

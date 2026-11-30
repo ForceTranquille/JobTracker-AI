@@ -178,6 +178,23 @@
           <div
             class="panneau"
             role="tabpanel"
+            id="panneau-cv"
+            aria-labelledby="onglet-cv"
+            tabindex="0"
+            [hidden]="ongletActif() !== 'cv'"
+          >
+            <app-onglet-cv
+              [cv]="cv()"
+              [poste]="offre()?.titre ?? null"
+              [enCours]="actionEnCours() === 'cv'"
+              (generer)="genererCv()"
+              (echecExport)="exportImpossible($event)"
+            />
+          </div>
+
+          <div
+            class="panneau"
+            role="tabpanel"
             id="panneau-historique"
             aria-labelledby="onglet-historique"
             tabindex="0"

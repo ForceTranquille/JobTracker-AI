@@ -38,6 +38,9 @@ internal sealed class OffreSuggereeConfiguration : IEntityTypeConfiguration<Offr
         builder.Property(o => o.Statut).HasConversion<string>().HasMaxLength(LongueurMaxEnum);
         builder.Property(o => o.CandidatureId);
         builder.Property(o => o.CollecteeLeUtc).IsRequired();
+        builder.Property(o => o.Pays).HasMaxLength(OffreSuggeree.LongueurMaxPays);
+        builder.Property(o => o.NomVeille).HasMaxLength(OffreSuggeree.LongueurMaxNomVeille);
+        builder.Property(o => o.ModeTravail).HasConversion<string>().HasMaxLength(LongueurMaxEnum);
         builder.Property(o => o.CreatedAtUtc).IsRequired();
         builder.Property(o => o.UpdatedAtUtc);
 

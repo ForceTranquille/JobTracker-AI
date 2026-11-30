@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { OffreSuggeree } from '../../core/models/api.models';
 import { SOURCE_ADZUNA, SOURCE_EXEMPLE } from '../../core/services/offres-suggerees.service';
 import { dateRelative, depuisDateIso } from '../../shared/dates';
+import { LIBELLES_MODE_TRAVAIL } from '../../shared/libelles';
+import { libellePays } from '../veilles/pays';
 import { idUnique } from '../../shared/texte';
 import { Badge } from '../../shared/ui/badge';
 import { Bouton } from '../../shared/ui/bouton';
@@ -32,6 +34,15 @@ export class CarteOffreSuggeree {
   readonly ajouter = output<OffreSuggeree>();
   readonly ignorer = output<OffreSuggeree>();
   readonly restaurer = output<OffreSuggeree>();
+  /** Suivre l'employeur de l'offre. */
+  readonly suivre = output<OffreSuggeree>();
+
+  protected readonly libellesMode = LIBELLES_MODE_TRAVAIL;
+  /** Pays affiché seulement hors du Canada (« Maroc », « Émirats arabes unis »…). */
+  protected readonly paysEtranger = computed(() => {
+    const pays = this.offre().pays;
+    return pays && pays !== 'ca' ? libellePays(pays) : null;
+  });
 
   protected readonly sourceAdzuna = SOURCE_ADZUNA;
   protected readonly sourceExemple = SOURCE_EXEMPLE;

@@ -216,3 +216,12 @@
     }
   }
 }
+
+.reperes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1-5);
+  margin: var(--espace-3) 0 0;
+  padding: 0;
+  list-style: none;
+}

@@ -56,6 +56,10 @@ services:
       # Offres suggérées (facultatif) : sans ces clés, les offres d'exemple sont utilisées.
       Offres__Adzuna__AppId: ${ADZUNA_APP_ID:-}
       Offres__Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
+      # Deuxième source (Maroc, Golfe…), facultative.
+      Offres__Jooble__Cle: ${JOOBLE_CLE:-}
+      Offres__Jooble__Cles__ma: ${JOOBLE_CLE_MA:-}
+      Offres__Jooble__Cles__ae: ${JOOBLE_CLE_AE:-}
     restart: unless-stopped
 
 volumes:
