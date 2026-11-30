@@ -50,6 +50,23 @@
             }
           </div>
 
+          @if (lienAnnonce(); as url) {
+            <div class="postuler">
+              @if (peutPostuler()) {
+                <a appBouton variante="primaire" iconeFin="lienExterne" [href]="url" target="_blank"
+                  rel="noopener noreferrer" [chargement]="actionEnCours() === 'statut'" (click)="annonceOuverte()">
+                  Postuler sur le site<span class="visuellement-masque"> (nouvel onglet)</span>
+                </a>
+                <span class="postuler__aide">L’annonce s’ouvre dans un nouvel onglet ; revenez ici pour confirmer l’envoi.</span>
+              } @else {
+                <a appBouton variante="secondaire" taille="sm" iconeFin="lienExterne" [href]="url" target="_blank"
+                  rel="noopener noreferrer">
+                  Voir l’annonce<span class="visuellement-masque"> (nouvel onglet)</span>
+                </a>
+              }
+            </div>
+          }
+
           @if (destinations().length > 0) {
             <div class="changement-statut" role="group" aria-labelledby="libelle-statut">
               <div class="champ">

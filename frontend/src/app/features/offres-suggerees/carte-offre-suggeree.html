@@ -113,6 +113,10 @@
       }
     </p>
     <div class="actions">
+      <a appBouton variante="secondaire" taille="sm" iconeFin="lienExterne" [href]="o.url" target="_blank"
+        rel="noopener noreferrer">
+        Voir l’annonce<span class="visuellement-masque"> « {{ o.titre }} » (nouvel onglet)</span>
+      </a>
       @switch (o.statut) {
         @case ('Nouvelle') {
           @if (!o.entrepriseSuivie) {
