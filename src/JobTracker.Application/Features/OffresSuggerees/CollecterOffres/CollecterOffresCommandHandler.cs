@@ -1,3 +1,4 @@
+using JobTracker.Application.Abstractions.Alertes;
 using JobTracker.Application.Abstractions.Ia;
 using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Application.Abstractions.Persistence;
@@ -35,6 +36,9 @@ namespace JobTracker.Application.Features.OffresSuggerees.CollecterOffres;
 /// (titre + extrait). Si l'IA est indisponible, l'offre est enregistrée sans compétences ni score, et les
 /// analyses suivantes ne sont pas tentées.</item>
 /// <item>Le mode de travail (hybride, télétravail, présentiel) est déduit du texte de chaque offre.</item>
+/// <item>Alertes : les nouvelles offres dont le score atteint <see cref="OptionsAlertes.SeuilScore"/> (80 par
+/// défaut) sont envoyées en une seule alerte (<see cref="IServiceAlertes"/> : courriel, ntfy). Un canal en panne
+/// est signalé dans <see cref="CollecteResultatDto.Erreurs"/> sans annuler la collecte.</item>
 /// <item>Une seule collecte s'exécute à la fois (collecte quotidienne et « Actualiser » simultanés) : la seconde
 /// attend la fin de la première, puis ne trouve que des doublons.</item>
 /// </list>
@@ -46,8 +50,10 @@ public sealed class CollecterOffresCommandHandler(
     IEntrepriseSuivieRepository entrepriseSuivieRepository,
     IProfilRepository profilRepository,
     IServiceIa serviceIa,
+    IServiceAlertes serviceAlertes,
     IUnitOfWork unitOfWork,
     IOptions<OptionsCollecte> options,
+    IOptions<OptionsAlertes> optionsAlertes,
     TimeProvider timeProvider,
     ILogger<CollecterOffresCommandHandler> logger) : IRequestHandler<CollecterOffresCommand, CollecteResultatDto>
 {
@@ -153,6 +159,7 @@ public sealed class CollecterOffresCommandHandler(
         var iaDisponible = true;
         var enregistrees = 0;
         var analysees = 0;
+        var offresEnregistrees = new List<OffreSuggeree>();
 
         foreach (var trouvaille in nouvelles)
         {
@@ -192,6 +199,7 @@ public sealed class CollecterOffresCommandHandler(
             }
 
             await offreSuggereeRepository.AjouterAsync(offre, cancellationToken);
+            offresEnregistrees.Add(offre);
             enregistrees++;
         }
 
@@ -199,6 +207,9 @@ public sealed class CollecterOffresCommandHandler(
         {
             await unitOfWork.SauvegarderAsync(cancellationToken);
         }
+
+        // 4. Alerte des meilleures nouvelles offres, une fois qu'elles sont bien enregistrées.
+        await AlerterAsync(offresEnregistrees, erreurs, cancellationToken);
 
         var nomSources = sourcesUtilisees.Count > 0
             ? string.Join(" + ", sourcesUtilisees)
@@ -211,6 +222,52 @@ public sealed class CollecterOffresCommandHandler(
 
         return new CollecteResultatDto(nomSources, lancees, trouvees, enregistrees, analysees, erreurs);
     }
+
+    /// <summary>
+    /// Envoie une alerte pour les nouvelles offres dont le score atteint le seuil ; les échecs des canaux sont
+    /// ajoutés à <paramref name="erreurs"/>.
+    /// </summary>
+    private async Task AlerterAsync(
+        IReadOnlyList<OffreSuggeree> offres,
+        List<string> erreurs,
+        CancellationToken cancellationToken)
+    {
+        var configuration = optionsAlertes.Value;
+        if (!configuration.Active || offres.Count == 0)
+        {
+            return;
+        }
+
+        var seuil = Math.Clamp(configuration.SeuilScore, ScoreCorrespondance.ValeurMin, ScoreCorrespondance.ValeurMax);
+        var retenues = SelectionnerPourAlerte(offres, seuil, configuration.MaxOffresParAlerte);
+        if (retenues.Count == 0)
+        {
+            return;
+        }
+
+        var echecs = await serviceAlertes.EnvoyerAsync(retenues, seuil, cancellationToken);
+        erreurs.AddRange(echecs);
+        logger.LogInformation(
+            "Alerte : {Nombre} nouvelles offres à {Seuil} % ou plus, {Echecs} canaux en échec.",
+            retenues.Count, seuil, echecs.Count);
+    }
+
+    /// <summary>
+    /// Offres dont le score atteint <paramref name="seuil"/>, meilleur score d'abord, limitées à
+    /// <paramref name="maximum"/> (au moins une).
+    /// </summary>
+    public static IReadOnlyList<OffreAlerte> SelectionnerPourAlerte(
+        IEnumerable<OffreSuggeree> offres,
+        int seuil,
+        int maximum)
+        => offres
+            .Where(o => o.Score is not null && o.Score.Valeur >= seuil)
+            .OrderByDescending(o => o.Score!.Valeur)
+            .ThenBy(o => o.Titre, StringComparer.CurrentCultureIgnoreCase)
+            .Take(Math.Max(1, maximum))
+            .Select(o => new OffreAlerte(
+                o.Titre, o.NomEntreprise, o.Lieu, o.Score!.Valeur, o.Url, o.Source, o.NomVeille, o.ModeTravail))
+            .ToList();
 
     /// <summary>
     /// Liste des recherches : veilles actives (ou configuration à défaut), puis entreprises suivies.

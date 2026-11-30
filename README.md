@@ -571,6 +571,31 @@ dotnet ef database update --project src/JobTracker.Infrastructure --startup-proj
 
 Nouvelles tables `Veilles` et `EntreprisesSuivies` ; nouvelles colonnes `Pays`, `NomVeille` et `ModeTravail` dans `OffresSuggerees`, et `CvAdapte` dans `Candidatures`.
 
+## Alertes des offres à 80 % ou plus (étape 11)
+
+À la fin de chaque collecte (quotidienne ou « Actualiser maintenant »), les **nouvelles** offres dont le score atteint `Alertes:SeuilScore` (80 par défaut) sont regroupées en **une seule alerte**, meilleur score en premier (au plus `Alertes:MaxOffresParAlerte`). Deux canaux, chacun actif seulement s'il est configuré :
+
+- **Notification sur le téléphone (ntfy, gratuit)** : installer l'application ntfy (iPhone ou Android), s'abonner à un sujet long et imprévisible (ex. `jobtracker-rabi-7f3k9q2x` : sur ntfy.sh, qui connaît le sujet peut le lire). La notification s'ouvre sur la meilleure offre et propose un bouton par offre.
+- **Courriel (SMTP)** : texte et HTML. Outlook.com n'accepte plus l'envoi SMTP par mot de passe ; utiliser un service SMTP comme Brevo (gratuit, `smtp-relay.brevo.com`) ou Gmail avec un mot de passe d'application. Le destinataire peut être une adresse Outlook.
+
+Un canal en panne est signalé dans les `erreurs` du bilan de collecte, sans annuler la collecte.
+
+```bash
+# ntfy
+dotnet user-secrets set "Alertes:Ntfy:Active" "true" --project src/JobTracker.Api
+dotnet user-secrets set "Alertes:Ntfy:Sujet" "jobtracker-rabi-7f3k9q2x" --project src/JobTracker.Api
+
+# Courriel (exemple Brevo)
+dotnet user-secrets set "Alertes:Courriel:Active" "true" --project src/JobTracker.Api
+dotnet user-secrets set "Alertes:Courriel:Hote" "smtp-relay.brevo.com" --project src/JobTracker.Api
+dotnet user-secrets set "Alertes:Courriel:Utilisateur" "<identifiant SMTP>" --project src/JobTracker.Api
+dotnet user-secrets set "Alertes:Courriel:MotDePasse" "<clé SMTP>" --project src/JobTracker.Api
+dotnet user-secrets set "Alertes:Courriel:De" "<expéditeur validé>" --project src/JobTracker.Api
+dotnet user-secrets set "Alertes:Courriel:A" "rabi.marhoum@outlook.com" --project src/JobTracker.Api
+```
+
+Les canaux sont lus au démarrage : relancer l'API après un changement. Pour vérifier sans attendre une collecte : `POST /api/alertes/essai` (dans Scalar) envoie une offre fictive sur chaque canal et retourne les canaux utilisés et les échecs. Aucune migration n'est nécessaire.
+
 ## Docker
 
 L'image Docker (`Dockerfile` à la racine, en trois étapes) contient **un seul déployable** : l'API ASP.NET Core sert aussi l'application Angular compilée depuis `wwwroot`, sur la même origine.
@@ -632,6 +657,7 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
   - [ ] Migration `AjoutOffresSuggerees` à générer et versionner
 - [x] 10. Veilles personnalisées, pays, Jooble, entreprises suivies, filtres, CV adapté (Word/PDF)
   - [ ] Migration `Etape10VeillesEtCv` à générer et versionner
+- [x] Étape 11 : alertes des offres à 80 % ou plus (courriel et ntfy)
 - [ ] 11. Portfolio
 
 ## Auteur

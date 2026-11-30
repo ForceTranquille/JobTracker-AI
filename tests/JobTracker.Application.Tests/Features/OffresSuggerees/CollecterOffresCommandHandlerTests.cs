@@ -22,6 +22,8 @@ public class CollecterOffresCommandHandlerTests
     private readonly List<IFournisseurOffres> _autresSources = [];
     private readonly FakeProfilRepository _profils = new();
     private readonly FakeServiceIa _serviceIa = new();
+    private readonly FakeServiceAlertes _alertes = new();
+    private readonly OptionsAlertes _optionsAlertes = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly OptionsCollecte _options = new()
     {
@@ -39,8 +41,10 @@ public class CollecterOffresCommandHandlerTests
         _entreprisesSuivies,
         _profils,
         _serviceIa,
+        _alertes,
         _unitOfWork,
         Options.Create(_options),
+        Options.Create(_optionsAlertes),
         new FakeTimeProvider(Maintenant),
         NullLogger<CollecterOffresCommandHandler>.Instance);
 
@@ -296,4 +300,85 @@ public class CollecterOffresCommandHandlerTests
 
         Assert.Equal(ModeTravail.Hybride, Assert.Single(_suggestions.Offres).ModeTravail);
     }
+    [Fact]
+    public async Task Handle_alerte_les_nouvelles_offres_qui_atteignent_le_seuil()
+    {
+        _profils.Profil = CreerProfil();
+        _fournisseur.Offres.Add(Offre("1"));
+        _serviceIa.CompetencesRetournees.Add(new CompetenceExtraite("C#", Obligatoire: true, AnneesMinimum: 3));
+        _optionsAlertes.SeuilScore = 1;
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Empty(resultat.Erreurs);
+        var (offres, seuil) = Assert.Single(_alertes.Envoyees);
+        Assert.Equal(1, seuil);
+        var alerte = Assert.Single(offres);
+        var enregistree = Assert.Single(_suggestions.Offres);
+        Assert.Equal(enregistree.Titre, alerte.Titre);
+        Assert.Equal(enregistree.Score!.Valeur, alerte.Score);
+        Assert.Equal(enregistree.Url, alerte.Url);
+        Assert.Equal("Adzuna", alerte.Source);
+    }
+
+    [Fact]
+    public async Task Handle_n_alerte_pas_sous_le_seuil_ni_sans_score()
+    {
+        _fournisseur.Offres.Add(Offre("1")); // sans profil : aucune offre n'a de score
+        _serviceIa.CompetencesRetournees.Add(new CompetenceExtraite("C#", Obligatoire: true, AnneesMinimum: 3));
+        _optionsAlertes.SeuilScore = 0;
+
+        await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Single(_suggestions.Offres);
+        Assert.Empty(_alertes.Envoyees);
+    }
+
+    [Fact]
+    public async Task Handle_alertes_desactivees_n_envoie_rien()
+    {
+        _profils.Profil = CreerProfil();
+        _fournisseur.Offres.Add(Offre("1"));
+        _serviceIa.CompetencesRetournees.Add(new CompetenceExtraite("C#", Obligatoire: true, AnneesMinimum: 3));
+        _optionsAlertes.SeuilScore = 1;
+        _optionsAlertes.Active = false;
+
+        await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Empty(_alertes.Envoyees);
+    }
+
+    [Fact]
+    public async Task Handle_canal_en_panne_signale_l_erreur_sans_annuler_la_collecte()
+    {
+        _profils.Profil = CreerProfil();
+        _fournisseur.Offres.Add(Offre("1"));
+        _serviceIa.CompetencesRetournees.Add(new CompetenceExtraite("C#", Obligatoire: true, AnneesMinimum: 3));
+        _optionsAlertes.SeuilScore = 1;
+        _alertes.EchecsRetournes.Add("Alerte non envoyée par ntfy : serveur injoignable.");
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Equal(1, resultat.Nouvelles);
+        Assert.Single(_suggestions.Offres);
+        Assert.Equal(1, _unitOfWork.NombreSauvegardes);
+        Assert.Contains("Alerte non envoyée par ntfy : serveur injoignable.", resultat.Erreurs);
+    }
+
+    [Fact]
+    public void SelectionnerPourAlerte_trie_par_score_et_limite_le_nombre()
+    {
+        var offres = new[] { 70, 95, 82, 88 }.Select((score, i) =>
+        {
+            var offre = OffreSuggeree.Creer(
+                "Adzuna", $"{i}", $"Poste {i}", "Contoso", $"https://www.adzuna.ca/land/ad/{i}", "", Maintenant.UtcDateTime);
+            offre.EnregistrerScore(ScoreCorrespondance.Creer(score, [], [], Maintenant.UtcDateTime));
+            return offre;
+        }).ToList();
+
+        var retenues = CollecterOffresCommandHandler.SelectionnerPourAlerte(offres, 80, 2);
+
+        Assert.Equal(new[] { 95, 88 }, retenues.Select(o => o.Score));
+    }
 }
+
