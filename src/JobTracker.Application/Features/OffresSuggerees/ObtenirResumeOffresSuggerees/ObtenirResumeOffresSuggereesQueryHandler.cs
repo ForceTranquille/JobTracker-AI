@@ -11,7 +11,7 @@ namespace JobTracker.Application.Features.OffresSuggerees.ObtenirResumeOffresSug
 /// </summary>
 public sealed class ObtenirResumeOffresSuggereesQueryHandler(
     IOffreSuggereeRepository offreSuggereeRepository,
-    IFournisseurOffres fournisseur) : IRequestHandler<ObtenirResumeOffresSuggereesQuery, ResumeOffresSuggereesDto>
+    IEnumerable<IFournisseurOffres> fournisseurs) : IRequestHandler<ObtenirResumeOffresSuggereesQuery, ResumeOffresSuggereesDto>
 {
     /// <inheritdoc />
     public async Task<ResumeOffresSuggereesDto> Handle(
@@ -22,7 +22,7 @@ public sealed class ObtenirResumeOffresSuggereesQueryHandler(
         var nouvelles = toutes.Where(o => o.Statut == StatutSuggestion.Nouvelle).ToList();
 
         return new ResumeOffresSuggereesDto(
-            fournisseur.Nom,
+            string.Join(" + ", fournisseurs.Select(f => f.Nom)),
             nouvelles.Count,
             nouvelles.Max(o => o.Score?.Valeur),
             toutes.Count == 0 ? null : (DateTime?)toutes.Max(o => o.CollecteeLeUtc));

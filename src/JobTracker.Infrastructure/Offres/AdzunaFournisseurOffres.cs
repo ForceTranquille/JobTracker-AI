@@ -31,6 +31,12 @@ public sealed class AdzunaFournisseurOffres : IFournisseurOffres
     /// <summary>Nom de la source, enregistré avec chaque offre.</summary>
     public const string NomSource = "Adzuna";
 
+    /// <summary>Pays couverts par l'API Adzuna (codes de son URL <c>jobs/{pays}/search</c>).</summary>
+    public static readonly IReadOnlySet<string> PaysCouverts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "gb", "in", "it", "mx", "nl", "nz", "pl", "sg", "us", "za",
+    };
+
     /// <summary>Balises de bloc (paragraphe, saut de ligne, élément de liste…), remplacées par un saut de ligne.</summary>
     private static readonly Regex _balisesBloc = new(
         @"<\s*/?\s*(?:br|p|div|li|ul|ol|h[1-6]|tr|table)\b[^>]*>",
@@ -66,6 +72,10 @@ public sealed class AdzunaFournisseurOffres : IFournisseurOffres
 
     /// <inheritdoc />
     public string Nom => NomSource;
+
+    /// <inheritdoc />
+    /// <remarks>Adzuna ne couvre ni le Maroc ni les pays du Golfe : Jooble prend le relais.</remarks>
+    public bool PrendEnCharge(string pays) => PaysCouverts.Contains(pays.Trim());
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<OffreExterne>> RechercherAsync(
@@ -132,14 +142,24 @@ public sealed class AdzunaFournisseurOffres : IFournisseurOffres
     /// </summary>
     internal static string ConstruireChemin(CritereRecherche critere, OptionsAdzuna options)
     {
-        var pays = string.IsNullOrWhiteSpace(options.Pays) ? "ca" : options.Pays.Trim().ToLowerInvariant();
+        // Pays de la veille s'il est couvert, sinon celui de la configuration (« ca » par défaut).
+        var pays = !string.IsNullOrWhiteSpace(critere.Pays) && PaysCouverts.Contains(critere.Pays.Trim())
+            ? critere.Pays.Trim().ToLowerInvariant()
+            : string.IsNullOrWhiteSpace(options.Pays) ? "ca" : options.Pays.Trim().ToLowerInvariant();
         var chemin = new StringBuilder("jobs/")
             .Append(Uri.EscapeDataString(pays))
             .Append("/search/1")
             .Append("?app_id=").Append(Uri.EscapeDataString(options.AppId?.Trim() ?? string.Empty))
-            .Append("&app_key=").Append(Uri.EscapeDataString(options.AppKey?.Trim() ?? string.Empty))
-            .Append("&what=").Append(Uri.EscapeDataString(critere.MotsCles))
-            .Append("&where=").Append(Uri.EscapeDataString(critere.Lieu))
+            .Append("&app_key=").Append(Uri.EscapeDataString(options.AppKey?.Trim() ?? string.Empty));
+
+        // Recherche par employeur : filtre « company » d'Adzuna, sans mots-clés.
+        chemin.Append(critere.RechercheEntreprise ? "&company=" : "&what=").Append(Uri.EscapeDataString(critere.MotsCles));
+        if (!string.IsNullOrWhiteSpace(critere.Lieu))
+        {
+            chemin.Append("&where=").Append(Uri.EscapeDataString(critere.Lieu));
+        }
+
+        chemin
             .Append("&max_days_old=").Append(critere.JoursMax.ToString(CultureInfo.InvariantCulture))
             .Append("&results_per_page=").Append(critere.NombreMax.ToString(CultureInfo.InvariantCulture))
             .Append("&sort_by=date")

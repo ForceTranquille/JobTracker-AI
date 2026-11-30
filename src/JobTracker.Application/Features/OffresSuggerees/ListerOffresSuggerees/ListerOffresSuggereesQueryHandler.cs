@@ -7,9 +7,11 @@ namespace JobTracker.Application.Features.OffresSuggerees.ListerOffresSuggerees;
 
 /// <summary>
 /// Retourne les offres suggérées triées par score décroissant (sans score en dernier), puis par date de
-/// publication décroissante (à défaut, date de collecte).
+/// publication décroissante (à défaut, date de collecte). Chaque offre indique si son employeur est suivi.
 /// </summary>
-public sealed class ListerOffresSuggereesQueryHandler(IOffreSuggereeRepository offreSuggereeRepository)
+public sealed class ListerOffresSuggereesQueryHandler(
+    IOffreSuggereeRepository offreSuggereeRepository,
+    IEntrepriseSuivieRepository entrepriseSuivieRepository)
     : IRequestHandler<ListerOffresSuggereesQuery, IReadOnlyList<OffreSuggereeDto>>
 {
     /// <inheritdoc />
@@ -18,8 +20,11 @@ public sealed class ListerOffresSuggereesQueryHandler(IOffreSuggereeRepository o
         CancellationToken cancellationToken)
     {
         var offres = await offreSuggereeRepository.ListerAsync(request.Statut, request.ScoreMin, cancellationToken);
+        var suivies = await entrepriseSuivieRepository.ListerAsync(cancellationToken);
 
-        return Trier(offres).Select(OffreSuggereeDto.FromEntity).ToList();
+        return Trier(offres)
+            .Select(o => OffreSuggereeDto.FromEntity(o, suivies.Any(e => e.Correspond(o.NomEntreprise))))
+            .ToList();
     }
 
     /// <summary>Ordre d'affichage : score décroissant (sans score en dernier), puis date décroissante.</summary>

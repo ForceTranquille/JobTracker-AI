@@ -10,6 +10,12 @@ public interface IFournisseurOffres
     string Nom { get; }
 
     /// <summary>
+    /// Indique si la source sait chercher dans ce pays (code ISO en minuscules, ex. « ca », « ma »).
+    /// Par défaut : oui.
+    /// </summary>
+    bool PrendEnCharge(string pays) => true;
+
+    /// <summary>
     /// Recherche les offres correspondant au critère.
     /// </summary>
     /// <param name="critere">Mots-clés, lieu, ancienneté maximale et nombre maximal de résultats.</param>

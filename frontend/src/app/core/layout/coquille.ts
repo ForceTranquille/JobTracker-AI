@@ -112,6 +112,7 @@ export class Coquille {
         pastille: nouvelles,
         nomAccessible: libelleNavigation(nouvelles),
       },
+      { chemin: '/veilles', libelle: 'Veilles', icone: 'veilles' },
       { chemin: '/competences', libelle: 'Compétences à apprendre', icone: 'apprendre' },
       { chemin: '/profil', libelle: 'Profil', icone: 'profil' },
     ];

@@ -17,6 +17,9 @@ public class CollecterOffresCommandHandlerTests
 
     private readonly FakeFournisseurOffres _fournisseur = new() { Nom = "Adzuna" };
     private readonly FakeOffreSuggereeRepository _suggestions = new();
+    private readonly FakeVeilleRepository _veilles = new();
+    private readonly FakeEntrepriseSuivieRepository _entreprisesSuivies = new();
+    private readonly List<IFournisseurOffres> _autresSources = [];
     private readonly FakeProfilRepository _profils = new();
     private readonly FakeServiceIa _serviceIa = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
@@ -30,8 +33,10 @@ public class CollecterOffresCommandHandlerTests
     };
 
     private CollecterOffresCommandHandler CreerHandler() => new(
-        _fournisseur,
+        [_fournisseur, .. _autresSources],
         _suggestions,
+        _veilles,
+        _entreprisesSuivies,
         _profils,
         _serviceIa,
         _unitOfWork,
@@ -211,5 +216,84 @@ public class CollecterOffresCommandHandlerTests
         Assert.Equal(OptionsCollecte.LieuxParDefaut, options.ObtenirLieux());
         Assert.Equal(9, options.ObtenirLieux().Count);
         Assert.Contains("Joliette", options.ObtenirLieux());
+    }
+
+    [Fact]
+    public async Task Handle_utilise_les_veilles_actives_a_la_place_de_la_configuration()
+    {
+        _veilles.Veilles.Add(Veille.Creer("C# back-end", "développeur C# back-end", "ca", ["Montréal"]));
+        _veilles.Veilles.Add(Veille.Creer("Golfe", ".NET", "ae", null));
+        _veilles.Veilles.Add(Veille.Creer("En pause", "Java", "ca", null, active: false));
+        _fournisseur.Offres.Add(Offre("1"));
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Equal(2, resultat.Recherches);
+        Assert.Equal(
+            new[] { ("développeur C# back-end", "Montréal", "ca"), (".NET", "", "ae") },
+            _fournisseur.Criteres.Select(c => (c.MotsCles, c.Lieu, c.Pays)));
+        var offre = Assert.Single(_suggestions.Offres);
+        Assert.Equal("C# back-end", offre.NomVeille);
+        Assert.Equal("ca", offre.Pays);
+    }
+
+    [Fact]
+    public async Task Handle_interroge_chaque_source_qui_prend_le_pays_en_charge()
+    {
+        _veilles.Veilles.Add(Veille.Creer("Maroc", "C#", "ma", ["Casablanca"]));
+        _fournisseur.PaysPris = ["ca", "us"];
+        var jooble = new FakeFournisseurOffres { Nom = "Jooble", PaysPris = ["ma"] };
+        jooble.Offres.Add(Offre("1"));
+        _autresSources.Add(jooble);
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Empty(_fournisseur.Criteres);
+        Assert.Single(jooble.Criteres);
+        Assert.Equal("Jooble", resultat.Fournisseur);
+        var offre = Assert.Single(_suggestions.Offres);
+        Assert.Equal("Jooble", offre.Source);
+        Assert.Equal("ma", offre.Pays);
+    }
+
+    [Fact]
+    public async Task Handle_garde_une_meme_offre_venue_de_deux_sources()
+    {
+        var jooble = new FakeFournisseurOffres { Nom = "Jooble" };
+        jooble.Offres.Add(Offre("1"));
+        _autresSources.Add(jooble);
+        _fournisseur.Offres.Add(Offre("1"));
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Equal(8, resultat.Recherches); // 4 recherches × 2 sources
+        Assert.Equal("Adzuna + Jooble", resultat.Fournisseur);
+        Assert.Equal(new[] { "Adzuna", "Jooble" }, _suggestions.Offres.Select(o => o.Source).Order());
+    }
+
+    [Fact]
+    public async Task Handle_cherche_les_offres_des_entreprises_suivies()
+    {
+        _entreprisesSuivies.Entreprises.Add(EntrepriseSuivie.Creer("Desjardins"));
+        _fournisseur.Offres.Add(Offre("1"));
+
+        await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        var critere = Assert.Single(_fournisseur.Criteres, c => c.RechercheEntreprise);
+        Assert.Equal("Desjardins", critere.MotsCles);
+        Assert.Equal("ca", critere.Pays);
+        Assert.Equal(string.Empty, critere.Lieu);
+    }
+
+    [Fact]
+    public async Task Handle_deduit_le_mode_de_travail()
+    {
+        _fournisseur.Offres.Add(new OffreExterne(
+            "1", "Développeur .NET", "Contoso", "Laval", "https://www.adzuna.ca/land/ad/1",
+            "Poste hybride : 2 jours par semaine au bureau."));
+
+        await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Equal(ModeTravail.Hybride, Assert.Single(_suggestions.Offres).ModeTravail);
     }
 }

@@ -1,5 +1,6 @@
 using JobTracker.Domain.Common;
 using JobTracker.Domain.Enums;
+using JobTracker.Domain.Referentiels;
 using JobTracker.Domain.ValueObjects;
 
 namespace JobTracker.Domain.Entities;
@@ -41,6 +42,12 @@ public sealed class OffreSuggeree : BaseEntity
 
     /// <summary>Longueur maximale de l'extrait de la description.</summary>
     public const int LongueurMaxExtrait = 4000;
+
+    /// <summary>Longueur maximale du code de pays.</summary>
+    public const int LongueurMaxPays = 10;
+
+    /// <summary>Longueur maximale du nom de la veille d'origine (identique à celle d'une veille).</summary>
+    public const int LongueurMaxNomVeille = Veille.LongueurMaxNom;
 
     private readonly List<CompetenceRequise> _competences = [];
 
@@ -91,6 +98,18 @@ public sealed class OffreSuggeree : BaseEntity
     /// <summary>Moment (UTC) de la collecte.</summary>
     public DateTime CollecteeLeUtc { get; private set; }
 
+    /// <summary>Code du pays de la recherche qui a trouvé l'offre (voir <see cref="PaysRecherche"/>), si connu.</summary>
+    public string? Pays { get; private set; }
+
+    /// <summary>
+    /// Nom de la veille qui a trouvé l'offre (ex. « C# back-end ») ; « Entreprise suivie » pour une recherche par
+    /// employeur ; <c>null</c> pour les critères par défaut de la configuration.
+    /// </summary>
+    public string? NomVeille { get; private set; }
+
+    /// <summary>Mode de travail déduit du texte de l'offre, s'il est mentionné.</summary>
+    public ModeTravail? ModeTravail { get; private set; }
+
     /// <summary>
     /// Crée une suggestion validée, au statut <see cref="StatutSuggestion.Nouvelle"/>.
     /// </summary>
@@ -107,7 +126,10 @@ public sealed class OffreSuggeree : BaseEntity
         DateTime collecteeLeUtc,
         string? lieu = null,
         DateOnly? datePublication = null,
-        Salaire? salaire = null)
+        Salaire? salaire = null,
+        string? pays = null,
+        string? nomVeille = null,
+        ModeTravail? modeTravail = null)
     {
         var urlValide = Guard.UrlOptionnelle(url, nameof(Url), LongueurMaxUrl)
             ?? throw new DomainException($"Le champ « {nameof(Url)} » est obligatoire.");
@@ -124,6 +146,9 @@ public sealed class OffreSuggeree : BaseEntity
             DatePublication = datePublication,
             Salaire = salaire,
             CollecteeLeUtc = collecteeLeUtc,
+            Pays = Guard.Optionnel(pays?.ToLowerInvariant(), nameof(Pays), LongueurMaxPays),
+            NomVeille = Guard.Optionnel(nomVeille, nameof(NomVeille), LongueurMaxNomVeille),
+            ModeTravail = modeTravail,
             Statut = StatutSuggestion.Nouvelle,
         };
     }

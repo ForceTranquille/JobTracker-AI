@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using JobTracker.Application.Abstractions.Ia;
+using JobTracker.Application.Features.Candidatures.GenererCvAdapte;
 
 namespace JobTracker.Infrastructure.Ia;
 
@@ -250,6 +251,11 @@ public sealed class FakeServiceIa : IServiceIa
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (demande.StartsWith(GenererCvAdapteCommandHandler.EnteteDemande, StringComparison.Ordinal))
+        {
+            return Task.FromResult(GenererCvFactice(demande));
+        }
+
         // Texte fixe : les données reçues ne sont pas reprises, pour rester déterministe et ne rien inventer.
         string[] lignes =
         [
@@ -268,6 +274,60 @@ public sealed class FakeServiceIa : IServiceIa
         var texte = string.Join('\n', lignes);
 
         return Task.FromResult(texte);
+    }
+
+    /// <summary>
+    /// CV factice au format attendu (« # », « ## », « - ») : il ne reprend que les données du profil présentes
+    /// dans la demande (nom, titre, années, compétences, CV actuel), compétences demandées par l'offre en premier.
+    /// Rien n'est inventé.
+    /// </summary>
+    private static string GenererCvFactice(string demande)
+    {
+        var lignes = demande.Replace("\r\n", "\n").Split('\n');
+        string Lire(string prefixe) =>
+            lignes.FirstOrDefault(l => l.StartsWith(prefixe, StringComparison.Ordinal))?[prefixe.Length..].Trim() ?? string.Empty;
+
+        var nom = Lire(GenererCvAdapteCommandHandler.PrefixeNom);
+        var titre = Lire(GenererCvAdapteCommandHandler.PrefixeTitre);
+        var annees = Lire(GenererCvAdapteCommandHandler.PrefixeAnnees);
+        var demandees = Lire(GenererCvAdapteCommandHandler.PrefixeCompetencesOffre)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var competences = Lire(GenererCvAdapteCommandHandler.PrefixeCompetences)
+            .Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .OrderByDescending(c => demandees.Any(d => c.StartsWith(d, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        var debutCv = Array.FindIndex(lignes, l => l.Trim() == "<cv>");
+        var finCv = Array.FindIndex(lignes, l => l.Trim() == "</cv>");
+        var cvActuel = debutCv >= 0 && finCv > debutCv
+            ? lignes[(debutCv + 1)..finCv].Select(l => l.TrimEnd()).Where(l => l.Length > 0).ToList()
+            : new List<string>();
+
+        var cv = new StringBuilder();
+        cv.AppendLine($"# {(nom.Length > 0 ? nom : "Candidat")}");
+        cv.AppendLine(titre);
+        cv.AppendLine();
+        cv.AppendLine("## Profil");
+        cv.AppendLine($"{titre} cumulant {annees} an(s) d'expérience. "
+            + "[CV factice généré par FakeServiceIa : configurez « Ia:Fournisseur » à « Claude » pour une version rédigée.]");
+        cv.AppendLine();
+        cv.AppendLine("## Compétences clés");
+        foreach (var competence in competences)
+        {
+            cv.AppendLine($"- {competence}");
+        }
+
+        if (cvActuel.Count > 0)
+        {
+            cv.AppendLine();
+            cv.AppendLine("## Expérience professionnelle");
+            foreach (var ligne in cvActuel)
+            {
+                cv.AppendLine(ligne.StartsWith("- ", StringComparison.Ordinal) ? ligne : $"- {ligne.Trim()}");
+            }
+        }
+
+        return cv.ToString().TrimEnd();
     }
 
     /// <summary>Analyse le texte ligne par ligne et fusionne les occurrences de chaque compétence.</summary>

@@ -3,8 +3,8 @@ namespace JobTracker.Application.Dtos;
 /// <summary>
 /// Bilan d'une collecte d'offres suggérées.
 /// </summary>
-/// <param name="Fournisseur">Source interrogée (« Adzuna » ou « Exemple »).</param>
-/// <param name="Recherches">Nombre de recherches lancées (mots-clés × lieux).</param>
+/// <param name="Fournisseur">Sources interrogées (« Adzuna », « Adzuna + Jooble » ou « Exemple »).</param>
+/// <param name="Recherches">Nombre de recherches lancées (mots-clés × lieux × sources).</param>
 /// <param name="Trouvees">Nombre d'offres renvoyées par la source, doublons compris.</param>
 /// <param name="Nouvelles">Nombre d'offres jamais vues, enregistrées comme suggestions.</param>
 /// <param name="Analysees">Nombre de nouvelles offres dont les compétences ont été extraites par l'IA.</param>

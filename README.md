@@ -42,6 +42,8 @@ Avant le premier lancement, configurer la clé JWT et le compte (voir [API et au
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
+> **Étape 10 : nouvelle migration à générer.** Les veilles, les entreprises suivies, le pays, la veille et le mode de travail des offres suggérées et le CV adapté ajoutent des tables et des colonnes : générer la migration `Etape10VeillesEtCv` (voir [Migration de l'étape 10](#migration-de-létape-10)).
+
 > **Étape 9 : migration à générer avant de lancer l'API.** Cette version ajoute les tables des offres suggérées, mais la migration n'est pas versionnée : elle doit être créée sur le poste de développement (voir [Migration requise](#migration-requise)). Sans elle, `Migrate()` au démarrage échoue (EF Core 9+ refuse un modèle qui diffère de la dernière migration). Les tests (SQLite, `EnsureCreated`) n'en dépendent pas.
 
 Sans SDK .NET ni SQL Server installés, l'application complète (API, frontend et base) se lance aussi avec Docker : voir [Docker](#docker).
@@ -240,6 +242,15 @@ Toutes les routes `api/*` exigent un jeton JWT (`Authorization: Bearer <jeton>`)
 | `POST` | `/api/offres-emploi/{id}/analyse` | Extraire par IA les compétences de la description et les ajouter à l'offre | 200 + offre |
 | `POST` | `/api/candidatures/{id}/score` | Calculer et enregistrer le score de correspondance | 200 + score |
 | `POST` | `/api/candidatures/{id}/lettre-motivation` | Rédiger par IA la lettre de motivation, corps facultatif `{ ton }` | 200 + `{ lettre }` |
+| `POST` | `/api/candidatures/{id}/cv-adapte` | Rédiger par IA le CV adapté à l'offre (texte structuré, export Word/PDF dans le frontend) | 200 + `{ cv }` |
+| `GET` | `/api/veilles` | Lister les veilles personnalisées | 200 |
+| `GET` | `/api/veilles/pays` | Pays proposés et sources configurées qui les couvrent | 200 |
+| `POST` | `/api/veilles` | Créer une veille `{ nom, motsCles, pays, lieux, active }` | 201 + `{ id }` |
+| `PUT` | `/api/veilles/{id}` | Modifier une veille | 204 |
+| `DELETE` | `/api/veilles/{id}` | Supprimer une veille | 204 |
+| `GET` | `/api/entreprises-suivies` | Lister les entreprises suivies | 200 |
+| `POST` | `/api/entreprises-suivies` | Suivre une entreprise `{ nom }` (sans doublon) | 200 + `{ id }` |
+| `DELETE` | `/api/entreprises-suivies/{id}` | Ne plus suivre une entreprise | 204 |
 | `GET` | `/api/competences-a-apprendre` | Compétences manquantes les plus demandées (20 au plus) | 200 |
 | `GET` | `/api/offres-suggerees?statut=&scoreMin=` | Offres suggérées (`Nouvelle` par défaut, `Ignoree`, `Ajoutee`), par score décroissant | 200 |
 | `GET` | `/api/offres-suggerees/resume` | Source, nombre de nouvelles offres, meilleur score | 200 |
@@ -514,6 +525,52 @@ dotnet ef database update --project src/JobTracker.Infrastructure --startup-proj
 
 Les commandes `dotnet ef` passent par `FabriqueContexteConception` (`IDesignTimeDbContextFactory`) : elles ne démarrent plus l'API et n'ont besoin ni de la clé JWT ni des secrets. La chaîne de connexion est `ConnectionStrings__DefaultConnection` (variable d'environnement) si elle est définie, sinon la base LocalDB de développement ; `--connection "…"` permet d'en viser une autre. La CI exécute `dotnet ef migrations has-pending-model-changes` (non bloquant tant que cette migration n'est pas versionnée).
 
+## Veilles, Jooble et CV adapté (étape 10)
+
+### Veilles personnalisées
+
+Page **Veilles** : chaque veille a un nom (« C# back-end »), des mots-clés (« développeur C# .NET back-end »), un pays et, au besoin, jusqu'à 12 villes (vide : tout le pays). Chaque matin, la collecte exécute toutes les veilles actives ; sans veille active, elle garde les critères de `Offres:Collecte` (Canada). Chaque offre trouvée retient sa veille et son pays.
+
+Pays proposés : Canada et États-Unis ; France, Belgique, Suisse, Royaume-Uni, Allemagne, Pays-Bas, Espagne, Italie, Luxembourg ; Maroc ; Émirats, Arabie saoudite, Qatar, Koweït, Bahreïn, Oman. Adzuna couvre l'Amérique du Nord et une partie de l'Europe ; Jooble prend le relais pour le Maroc et le Golfe. La page indique, pour chaque pays, les sources configurées qui le couvrent.
+
+### Entreprises suivies
+
+Sur la page Veilles, ou avec « Suivre l'entreprise » sur une offre suggérée. Leurs offres sont cherchées à chaque collecte (filtre « company » d'Adzuna, `companysearch` de Jooble) dans les pays des veilles actives, et marquées « Entreprise suivie ». La comparaison des noms ignore la casse, les accents, la ponctuation et la forme juridique (« CGI inc. » = « CGI »).
+
+### Filtres des offres suggérées
+
+Score minimal, **compétence** (C#, Java, Python… : compétences extraites, sinon mot entier du titre ou de l'extrait), **mode de travail** (hybride, télétravail, présentiel ou non précisé : déduit du texte de l'annonce, en français et en anglais), pays, veille et « Entreprises suivies ».
+
+### Jooble (deuxième source)
+
+API REST officielle, gratuite, une clé par pays (demande sur `https://<pays>.jooble.org/api/about`, par exemple `ma.jooble.org` pour le Maroc) :
+
+```bash
+dotnet user-secrets set "Offres:Jooble:Cles:ma" "<clé Maroc>" --project src/JobTracker.Api
+dotnet user-secrets set "Offres:Jooble:Cles:ae" "<clé Émirats>" --project src/JobTracker.Api
+# ou une clé commune pour le Maroc et le Golfe :
+dotnet user-secrets set "Offres:Jooble:Cle" "<clé>" --project src/JobTracker.Api
+```
+
+Jooble est activée dès qu'une clé existe, en plus d'Adzuna ou des offres d'exemple. La clé fait partie de l'URL : elle n'est jamais journalisée. Le salaire de Jooble (texte libre) n'est pas repris.
+
+### Québec emploi
+
+Vérifié en novembre 2026 : Québec emploi ne publie ni API ni flux de données ouvertes pour ses offres. Elles ne sont donc pas collectées par l'application ; la veille du matin les cherche par recherche web, avec Jobboom, le Guichet-Emplois et LinkedIn.
+
+### CV adapté à l'offre
+
+Onglet **CV adapté** d'une candidature : l'IA réécrit le CV du profil pour l'offre (compétences demandées en premier, rien d'inventé), puis l'export se fait en **Word** (`.docx`, bibliothèque `docx` chargée à la demande) ou en **PDF** (impression du navigateur, « Enregistrer en PDF »). Le CV est enregistré sur la candidature. Avec le service factice, le CV est assemblé à partir des seules données du profil.
+
+### Migration de l'étape 10
+
+```bash
+dotnet ef migrations add Etape10VeillesEtCv --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api --output-dir Persistence/Migrations
+dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api
+```
+
+Nouvelles tables `Veilles` et `EntreprisesSuivies` ; nouvelles colonnes `Pays`, `NomVeille` et `ModeTravail` dans `OffresSuggerees`, et `CvAdapte` dans `Candidatures`.
+
 ## Docker
 
 L'image Docker (`Dockerfile` à la racine, en trois étapes) contient **un seul déployable** : l'API ASP.NET Core sert aussi l'application Angular compilée depuis `wwwroot`, sur la même origine.
@@ -573,7 +630,9 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
   - [ ] Déploiement Azure (prêt, à lancer)
 - [x] 9. Offres suggérées (Adzuna, collecte quotidienne, IA factice par sections)
   - [ ] Migration `AjoutOffresSuggerees` à générer et versionner
-- [ ] 10. Portfolio
+- [x] 10. Veilles personnalisées, pays, Jooble, entreprises suivies, filtres, CV adapté (Word/PDF)
+  - [ ] Migration `Etape10VeillesEtCv` à générer et versionner
+- [ ] 11. Portfolio
 
 ## Auteur
 

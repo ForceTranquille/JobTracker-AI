@@ -29,6 +29,12 @@ public sealed class JobTrackerDbContext(DbContextOptions<JobTrackerDbContext> op
     /// <summary>Offres suggérées collectées automatiquement (score et compétences inclus).</summary>
     public DbSet<OffreSuggeree> OffresSuggerees => Set<OffreSuggeree>();
 
+    /// <summary>Veilles personnalisées (mots-clés, pays, villes).</summary>
+    public DbSet<Veille> Veilles => Set<Veille>();
+
+    /// <summary>Entreprises suivies.</summary>
+    public DbSet<EntrepriseSuivie> EntreprisesSuivies => Set<EntrepriseSuivie>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

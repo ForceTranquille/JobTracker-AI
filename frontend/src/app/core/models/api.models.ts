@@ -148,6 +148,8 @@ export interface Candidature {
   score: ScoreCorrespondance | null;
   notes: string | null;
   lettreMotivation: string | null;
+  /** CV adapté à l'offre (« # » nom, « ## » sections, « - » puces), s'il a été généré. */
+  cvAdapte?: string | null;
   dateRelance: DateIso | null;
   estTerminee: boolean;
   relanceEstDue: boolean;
@@ -191,7 +193,7 @@ export interface CompetenceAApprendre {
 
 // ---------- Offres suggérées ----------
 
-/** Offre collectée automatiquement (Adzuna ou offres d'exemple), notée par rapport au profil. */
+/** Offre collectée automatiquement (Adzuna, Jooble ou offres d'exemple), notée par rapport au profil. */
 export interface OffreSuggeree {
   id: string;
   /** « Adzuna », « Exemple »… : à citer à l'affichage. */
@@ -209,6 +211,14 @@ export interface OffreSuggeree {
   statut: StatutSuggestion;
   candidatureId: string | null;
   collecteeLeUtc: DateHeureUtc;
+  /** Code du pays de la recherche (« ca », « ma »…). */
+  pays?: string | null;
+  /** Veille qui a trouvé l'offre ; « Entreprise suivie » pour une recherche d'employeur. */
+  nomVeille?: string | null;
+  /** Mode de travail déduit de l'annonce, s'il est mentionné. */
+  modeTravail?: ModeTravail | null;
+  /** L'employeur fait partie des entreprises suivies. */
+  entrepriseSuivie?: boolean;
 }
 
 /** Bilan de POST /api/offres-suggerees/actualiser. */
@@ -233,4 +243,49 @@ export interface ResumeOffresSuggerees {
   nombreNouvelles: number;
   meilleurScore: number | null;
   derniereCollecteUtc: DateHeureUtc | null;
+}
+
+// ---------- Veilles et entreprises suivies ----------
+
+/** Veille personnalisée : mots-clés, pays et villes exécutés par la collecte. */
+export interface Veille {
+  id: string;
+  nom: string;
+  motsCles: string;
+  pays: string;
+  /** Vide : tout le pays. */
+  lieux: string[];
+  active: boolean;
+  createdAtUtc: DateHeureUtc;
+  updatedAtUtc: DateHeureUtc | null;
+}
+
+/** Corps de POST /api/veilles et de PUT /api/veilles/{id}. */
+export interface VeilleRequete {
+  nom: string;
+  motsCles: string;
+  pays: string;
+  lieux: string[];
+  active: boolean;
+}
+
+export type RegionPays = 'AmeriqueDuNord' | 'Europe' | 'Maghreb' | 'Golfe';
+
+/** GET /api/veilles/pays : pays proposés et sources configurées qui les couvrent. */
+export interface PaysRecherche {
+  code: string;
+  libelle: string;
+  region: RegionPays;
+  sources: string[];
+}
+
+export interface EntrepriseSuivie {
+  id: string;
+  nom: string;
+  createdAtUtc: DateHeureUtc;
+}
+
+/** Réponse de POST /api/candidatures/{id}/cv-adapte. */
+export interface CvAdapteReponse {
+  cv: string;
 }

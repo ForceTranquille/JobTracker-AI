@@ -172,6 +172,21 @@ public sealed class FournisseurOffresExemple(TimeProvider timeProvider) : IFourn
         ArgumentNullException.ThrowIfNull(critere);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (!PrendEnCharge(critere.Pays))
+        {
+            return Task.FromResult<IReadOnlyList<OffreExterne>>([]);
+        }
+
+        if (critere.RechercheEntreprise)
+        {
+            var employeur = Normaliser(critere.MotsCles);
+            IReadOnlyList<OffreExterne> parEmployeur = _modeles
+                .Where(m => employeur.Length > 0 && Normaliser(m.Entreprise).Contains(employeur, StringComparison.Ordinal))
+                .Select(m => Convertir(m, DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime)))
+                .ToList();
+            return Task.FromResult(parEmployeur);
+        }
+
         var aujourdhui = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         var mots = Mots(critere.MotsCles);
         var lieu = Normaliser(critere.Lieu);
@@ -181,20 +196,25 @@ public sealed class FournisseurOffresExemple(TimeProvider timeProvider) : IFourn
             .Where(m => lieu.Length == 0 || Normaliser(m.Ville) == lieu)
             .Where(m => mots.Count == 0 || mots.Any(mot => Normaliser($"{m.Titre} {m.Texte}").Contains(mot, StringComparison.Ordinal)))
             .Take(Math.Max(0, critere.NombreMax))
-            .Select(m => new OffreExterne(
-                m.Id,
-                m.Titre,
-                m.Entreprise,
-                $"{m.Ville}, QC",
-                $"https://example.com/offres/{m.Id}",
-                $"{m.Titre}\n{m.Texte}",
-                aujourdhui.AddDays(-m.AgeJours),
-                m.SalaireMin,
-                m.SalaireMax))
+            .Select(m => Convertir(m, aujourdhui))
             .ToList();
 
         return Task.FromResult(offres);
     }
+
+    /// <summary>Offres d'exemple québécoises : Canada seulement.</summary>
+    public bool PrendEnCharge(string pays) => string.Equals(pays.Trim(), "ca", StringComparison.OrdinalIgnoreCase);
+
+    private static OffreExterne Convertir(ModeleOffre m, DateOnly aujourdhui) => new(
+        m.Id,
+        m.Titre,
+        m.Entreprise,
+        $"{m.Ville}, QC",
+        $"https://example.com/offres/{m.Id}",
+        $"{m.Titre}\n{m.Texte}",
+        aujourdhui.AddDays(-m.AgeJours),
+        m.SalaireMin,
+        m.SalaireMax);
 
     /// <summary>Mots significatifs du critère, normalisés (« développeur full stack .NET » → « .net »).</summary>
     private static List<string> Mots(string motsCles) =>

@@ -7,6 +7,7 @@ using JobTracker.Application.Common.Texte;
 using JobTracker.Application.Dtos;
 using JobTracker.Domain.Common;
 using JobTracker.Domain.Entities;
+using JobTracker.Domain.Referentiels;
 using JobTracker.Domain.Services;
 using JobTracker.Domain.ValueObjects;
 using MediatR;
@@ -16,25 +17,33 @@ using Microsoft.Extensions.Options;
 namespace JobTracker.Application.Features.OffresSuggerees.CollecterOffres;
 
 /// <summary>
-/// Collecte les offres auprès de <see cref="IFournisseurOffres"/>, les déduplique, les analyse et les enregistre.
+/// Collecte les offres auprès des sources configurées (<see cref="IFournisseurOffres"/> : Adzuna, Jooble ou les
+/// offres d'exemple), les déduplique, les analyse et les enregistre.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
+/// <item>Recherches : chaque veille active (mots-clés × villes, dans son pays) ; sans veille active, les
+/// mots-clés et villes de la configuration (<c>Offres:Collecte</c>) au Canada. S'y ajoute une recherche par
+/// employeur pour chaque entreprise suivie, dans chaque pays des veilles actives (Canada à défaut).</item>
+/// <item>Chaque recherche est envoyée à toutes les sources qui prennent le pays en charge
+/// (<see cref="IFournisseurOffres.PrendEnCharge"/>).</item>
 /// <item>Une recherche en échec (<see cref="FournisseurOffresIndisponibleException"/>) est journalisée et signalée
 /// dans <see cref="CollecteResultatDto.Erreurs"/> ; les autres recherches continuent.</item>
-/// <item>Doublons écartés : même identifiant externe dans la collecte en cours, ou déjà enregistré pour la source.</item>
+/// <item>Doublons écartés : même source et même identifiant externe dans la collecte en cours, ou déjà
+/// enregistrés.</item>
 /// <item>Au plus <see cref="OptionsCollecte.MaxAnalysesIaParCollecte"/> nouvelles offres sont analysées par l'IA
 /// (titre + extrait). Si l'IA est indisponible, l'offre est enregistrée sans compétences ni score, et les
 /// analyses suivantes ne sont pas tentées.</item>
-/// <item>Le score est calculé par <see cref="CalculateurCorrespondance"/> quand un profil existe et que des
-/// compétences ont été extraites.</item>
+/// <item>Le mode de travail (hybride, télétravail, présentiel) est déduit du texte de chaque offre.</item>
 /// <item>Une seule collecte s'exécute à la fois (collecte quotidienne et « Actualiser » simultanés) : la seconde
 /// attend la fin de la première, puis ne trouve que des doublons.</item>
 /// </list>
 /// </remarks>
 public sealed class CollecterOffresCommandHandler(
-    IFournisseurOffres fournisseur,
+    IEnumerable<IFournisseurOffres> fournisseurs,
     IOffreSuggereeRepository offreSuggereeRepository,
+    IVeilleRepository veilleRepository,
+    IEntrepriseSuivieRepository entrepriseSuivieRepository,
     IProfilRepository profilRepository,
     IServiceIa serviceIa,
     IUnitOfWork unitOfWork,
@@ -50,6 +59,9 @@ public sealed class CollecterOffresCommandHandler(
 
     /// <summary>Nom utilisé quand la source ne précise pas l'employeur.</summary>
     public const string NomEntrepriseInconnue = "Entreprise non précisée";
+
+    /// <summary>Nom de veille enregistré sur les offres trouvées par une recherche d'entreprise suivie.</summary>
+    public const string NomVeilleEntrepriseSuivie = "Entreprise suivie";
 
     private static readonly SemaphoreSlim _verrou = new(1, 1);
 
@@ -67,26 +79,35 @@ public sealed class CollecterOffresCommandHandler(
         }
     }
 
+    /// <summary>Recherche à lancer, avec la veille qui l'a demandée (<c>null</c> pour la configuration).</summary>
+    private sealed record Recherche(CritereRecherche Critere, string? NomVeille);
+
+    /// <summary>Offre trouvée, avec la source, le pays et la veille qui l'ont trouvée.</summary>
+    private sealed record Trouvaille(OffreExterne Offre, string Source, string Pays, string? NomVeille);
+
     private async Task<CollecteResultatDto> CollecterAsync(CancellationToken cancellationToken)
     {
         var configuration = options.Value;
+        var sources = fournisseurs.ToList();
         var erreurs = new List<string>();
-        var recherches = 0;
+        var lancees = 0;
         var trouvees = 0;
+        var sourcesUtilisees = new List<string>();
 
-        // 1. Recherches (mots-clés × lieux), doublons de la collecte en cours écartés.
+        // 1. Recherches (veilles × villes × sources), doublons de la collecte en cours écartés.
+        var recherches = await PlanifierAsync(configuration, cancellationToken);
         var vues = new HashSet<string>(StringComparer.Ordinal);
-        var candidates = new List<OffreExterne>();
-        foreach (var motsCles in configuration.ObtenirMotsCles())
+        var candidates = new List<Trouvaille>();
+        foreach (var recherche in recherches)
         {
-            foreach (var lieu in configuration.ObtenirLieux())
+            var critere = recherche.Critere;
+            foreach (var fournisseur in sources.Where(f => f.PrendEnCharge(critere.Pays)))
             {
-                recherches++;
-                var critere = new CritereRecherche(
-                    motsCles,
-                    lieu,
-                    Math.Max(1, configuration.JoursMax),
-                    Math.Clamp(configuration.NombreMaxParRecherche, 1, NombreMaxParRechercheAbsolu));
+                lancees++;
+                if (!sourcesUtilisees.Contains(fournisseur.Nom))
+                {
+                    sourcesUtilisees.Add(fournisseur.Nom);
+                }
 
                 IReadOnlyList<OffreExterne> resultats;
                 try
@@ -96,9 +117,9 @@ public sealed class CollecterOffresCommandHandler(
                 catch (FournisseurOffresIndisponibleException ex)
                 {
                     logger.LogWarning(
-                        "Recherche d'offres « {MotsCles} » à {Lieu} en échec ({Fournisseur}) : {Message}",
-                        motsCles, lieu, fournisseur.Nom, ex.Message);
-                    erreurs.Add($"Recherche « {motsCles} » à {lieu} : {ex.Message}");
+                        "Recherche d'offres « {MotsCles} » à {Lieu} ({Pays}) en échec ({Fournisseur}) : {Message}",
+                        critere.MotsCles, critere.Lieu, critere.Pays, fournisseur.Nom, ex.Message);
+                    erreurs.Add($"{fournisseur.Nom}, « {critere.MotsCles} » {DecrireLieu(critere)} : {ex.Message}");
                     continue;
                 }
 
@@ -107,19 +128,19 @@ public sealed class CollecterOffresCommandHandler(
                 {
                     if (resultat is not null
                         && !string.IsNullOrWhiteSpace(resultat.IdExterne)
-                        && vues.Add(resultat.IdExterne.Trim()))
+                        && vues.Add($"{fournisseur.Nom}\u001f{resultat.IdExterne.Trim()}"))
                     {
-                        candidates.Add(resultat);
+                        candidates.Add(new Trouvaille(resultat, fournisseur.Nom, critere.Pays, recherche.NomVeille));
                     }
                 }
             }
         }
 
-        // 2. Offres déjà enregistrées pour cette source écartées.
-        var nouvelles = new List<OffreExterne>();
+        // 2. Offres déjà enregistrées pour leur source écartées.
+        var nouvelles = new List<Trouvaille>();
         foreach (var candidate in candidates)
         {
-            if (!await offreSuggereeRepository.ExisteAsync(fournisseur.Nom, candidate.IdExterne.Trim(), cancellationToken))
+            if (!await offreSuggereeRepository.ExisteAsync(candidate.Source, candidate.Offre.IdExterne.Trim(), cancellationToken))
             {
                 nouvelles.Add(candidate);
             }
@@ -133,9 +154,9 @@ public sealed class CollecterOffresCommandHandler(
         var enregistrees = 0;
         var analysees = 0;
 
-        foreach (var externe in nouvelles)
+        foreach (var trouvaille in nouvelles)
         {
-            var offre = CreerSuggestion(externe, maintenantUtc);
+            var offre = CreerSuggestion(trouvaille, maintenantUtc);
             if (offre is null)
             {
                 continue;
@@ -179,24 +200,90 @@ public sealed class CollecterOffresCommandHandler(
             await unitOfWork.SauvegarderAsync(cancellationToken);
         }
 
+        var nomSources = sourcesUtilisees.Count > 0
+            ? string.Join(" + ", sourcesUtilisees)
+            : string.Join(" + ", sources.Select(f => f.Nom));
+
         logger.LogInformation(
             "Collecte des offres suggérées ({Fournisseur}) : {Recherches} recherches, {Trouvees} offres trouvées, "
             + "{Nouvelles} nouvelles, {Analysees} analysées, {Erreurs} erreurs.",
-            fournisseur.Nom, recherches, trouvees, enregistrees, analysees, erreurs.Count);
+            nomSources, lancees, trouvees, enregistrees, analysees, erreurs.Count);
 
-        return new CollecteResultatDto(fournisseur.Nom, recherches, trouvees, enregistrees, analysees, erreurs);
+        return new CollecteResultatDto(nomSources, lancees, trouvees, enregistrees, analysees, erreurs);
+    }
+
+    /// <summary>
+    /// Liste des recherches : veilles actives (ou configuration à défaut), puis entreprises suivies.
+    /// </summary>
+    private async Task<List<Recherche>> PlanifierAsync(OptionsCollecte configuration, CancellationToken cancellationToken)
+    {
+        var joursMax = Math.Max(1, configuration.JoursMax);
+        var nombreMax = Math.Clamp(configuration.NombreMaxParRecherche, 1, NombreMaxParRechercheAbsolu);
+        var recherches = new List<Recherche>();
+
+        var veilles = (await veilleRepository.ListerAsync(cancellationToken)).Where(v => v.Active).ToList();
+        if (veilles.Count > 0)
+        {
+            foreach (var veille in veilles)
+            {
+                IReadOnlyList<string> lieux = veille.Lieux.Count > 0 ? veille.Lieux : new[] { string.Empty };
+                foreach (var lieu in lieux)
+                {
+                    recherches.Add(new Recherche(
+                        new CritereRecherche(veille.MotsCles, lieu, joursMax, nombreMax, veille.Pays),
+                        veille.Nom));
+                }
+            }
+        }
+        else
+        {
+            foreach (var motsCles in configuration.ObtenirMotsCles())
+            {
+                foreach (var lieu in configuration.ObtenirLieux())
+                {
+                    recherches.Add(new Recherche(
+                        new CritereRecherche(motsCles, lieu, joursMax, nombreMax, PaysRecherche.ParDefaut),
+                        null));
+                }
+            }
+        }
+
+        var pays = veilles.Select(v => v.Pays).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (pays.Count == 0)
+        {
+            pays.Add(PaysRecherche.ParDefaut);
+        }
+
+        foreach (var entreprise in await entrepriseSuivieRepository.ListerAsync(cancellationToken))
+        {
+            foreach (var code in pays)
+            {
+                recherches.Add(new Recherche(
+                    new CritereRecherche(entreprise.Nom, string.Empty, joursMax, nombreMax, code, RechercheEntreprise: true),
+                    NomVeilleEntrepriseSuivie));
+            }
+        }
+
+        return recherches;
+    }
+
+    private static string DecrireLieu(CritereRecherche critere)
+    {
+        var pays = PaysRecherche.Tous.TryGetValue(critere.Pays, out var info) ? info.Libelle : critere.Pays;
+        return string.IsNullOrWhiteSpace(critere.Lieu) ? $"({pays})" : $"à {critere.Lieu} ({pays})";
     }
 
     /// <summary>
     /// Crée la suggestion en tronquant les textes trop longs ; retourne <c>null</c> (et journalise) si l'offre
     /// reste invalide (titre ou URL absents, URL non http(s), par exemple).
     /// </summary>
-    private OffreSuggeree? CreerSuggestion(OffreExterne externe, DateTime maintenantUtc)
+    private OffreSuggeree? CreerSuggestion(Trouvaille trouvaille, DateTime maintenantUtc)
     {
+        var externe = trouvaille.Offre;
         try
         {
             return OffreSuggeree.Creer(
-                fournisseur.Nom,
+                trouvaille.Source,
                 externe.IdExterne.Trim(),
                 Troncature.Tronquer(externe.Titre?.Trim(), OffreSuggeree.LongueurMaxTitre),
                 Troncature.Tronquer(
@@ -207,13 +294,16 @@ public sealed class CollecterOffresCommandHandler(
                 maintenantUtc,
                 Troncature.Tronquer(externe.Lieu?.Trim(), OffreSuggeree.LongueurMaxLieu),
                 externe.DatePublication,
-                CreerSalaire(externe.SalaireMin, externe.SalaireMax));
+                CreerSalaire(externe.SalaireMin, externe.SalaireMax),
+                trouvaille.Pays,
+                trouvaille.NomVeille,
+                DetecteurModeTravail.Detecter(externe.Titre, externe.Lieu, externe.Extrait));
         }
         catch (DomainException ex)
         {
             logger.LogWarning(
                 "Offre « {IdExterne} » ({Fournisseur}) ignorée : {Message}",
-                externe.IdExterne, fournisseur.Nom, ex.Message);
+                externe.IdExterne, trouvaille.Source, ex.Message);
             return null;
         }
     }

@@ -26,6 +26,7 @@ internal sealed class CandidatureConfiguration : IEntityTypeConfiguration<Candid
         builder.Property(c => c.DateRelance);
         builder.Property(c => c.Notes);
         builder.Property(c => c.LettreMotivation);
+        builder.Property(c => c.CvAdapte);
         builder.Property(c => c.CreatedAtUtc).IsRequired();
         builder.Property(c => c.UpdatedAtUtc);
 

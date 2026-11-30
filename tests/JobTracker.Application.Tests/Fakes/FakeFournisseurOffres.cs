@@ -20,6 +20,12 @@ public sealed class FakeFournisseurOffres : IFournisseurOffres
     /// <summary>Critères reçus, dans l'ordre des appels.</summary>
     public List<CritereRecherche> Criteres { get; } = [];
 
+    /// <summary>Pays pris en charge ; <c>null</c> pour tous.</summary>
+    public HashSet<string>? PaysPris { get; set; }
+
+    /// <inheritdoc />
+    public bool PrendEnCharge(string pays) => PaysPris is null || PaysPris.Contains(pays);
+
     /// <inheritdoc />
     public Task<IReadOnlyList<OffreExterne>> RechercherAsync(
         CritereRecherche critere,

@@ -65,6 +65,11 @@ export const routes: Routes = [
           import('./features/offres-suggerees/page-offres-suggerees').then((m) => m.PageOffresSuggerees),
       },
       {
+        path: 'veilles',
+        title: 'Veilles',
+        loadComponent: () => import('./features/veilles/page-veilles').then((m) => m.PageVeilles),
+      },
+      {
         path: 'competences',
         title: 'Compétences à apprendre',
         loadComponent: () => import('./features/competences/competences').then((m) => m.PageCompetences),

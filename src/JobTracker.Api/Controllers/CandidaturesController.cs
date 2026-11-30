@@ -4,6 +4,7 @@ using JobTracker.Application.Features.Candidatures.AnnulerRelance;
 using JobTracker.Application.Features.Candidatures.CalculerScore;
 using JobTracker.Application.Features.Candidatures.ChangerStatutCandidature;
 using JobTracker.Application.Features.Candidatures.CreerCandidature;
+using JobTracker.Application.Features.Candidatures.GenererCvAdapte;
 using JobTracker.Application.Features.Candidatures.GenererLettreMotivation;
 using JobTracker.Application.Features.Candidatures.ListerCandidatures;
 using JobTracker.Application.Features.Candidatures.ListerRelancesDues;
@@ -19,7 +20,8 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace JobTracker.Api.Controllers;
 
 /// <summary>
-/// Candidatures : création, suivi du statut, relances, notes, score de correspondance et lettre de motivation.
+/// Candidatures : création, suivi du statut, relances, notes, score de correspondance, lettre de motivation et
+/// CV adapté à l'offre.
 /// </summary>
 /// <param name="sender">Médiateur qui transmet les commandes et requêtes à la couche Application.</param>
 [ApiController]
@@ -207,4 +209,22 @@ public sealed class CandidaturesController(ISender sender) : ControllerBase
         var lettre = await sender.Send(new GenererLettreMotivationCommand(id, requete?.Ton), cancellationToken);
         return Ok(new LettreMotivationReponse(lettre));
     }
+
+    /// <summary>
+    /// Rédige avec l'IA un CV adapté à l'offre de la candidature et l'enregistre. Le texte est structuré
+    /// (« # » nom, « ## » sections, « - » puces) pour l'export en Word ou en PDF.
+    /// </summary>
+    /// <param name="id">Identifiant de la candidature.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">CV généré.</response>
+    /// <response code="400">Aucun profil.</response>
+    /// <response code="404">Candidature, offre ou entreprise introuvable.</response>
+    /// <response code="503">Service d'IA indisponible ou mal configuré.</response>
+    [HttpPost("{id:guid}/cv-adapte")]
+    [ProducesResponseType(typeof(CvAdapteReponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<CvAdapteReponse>> GenererCvAdapte(Guid id, CancellationToken cancellationToken)
+        => Ok(new CvAdapteReponse(await sender.Send(new GenererCvAdapteCommand(id), cancellationToken)));
 }
