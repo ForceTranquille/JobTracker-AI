@@ -42,7 +42,7 @@ Avant le premier lancement, configurer la clé JWT et le compte (voir [API et au
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
-> **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
+> **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
 
 Sans SDK .NET ni SQL Server installés, l'application complète (API, frontend et base) se lance aussi avec Docker : voir [Docker](#docker).
 
@@ -249,6 +249,10 @@ Toutes les routes `api/*` exigent un jeton JWT (`Authorization: Bearer <jeton>`)
 | `GET` | `/api/entreprises-suivies` | Lister les entreprises suivies | 200 |
 | `POST` | `/api/entreprises-suivies` | Suivre une entreprise `{ nom }` (sans doublon) | 200 + `{ id }` |
 | `DELETE` | `/api/entreprises-suivies/{id}` | Ne plus suivre une entreprise | 204 |
+| `GET` | `/api/profil/gabarit-cv` | Nom, taille et date du gabarit Word du CV | 200, ou 204 sans gabarit |
+| `GET` | `/api/profil/gabarit-cv/fichier` | Télécharger le gabarit (.docx) | 200 ou 404 |
+| `PUT` | `/api/profil/gabarit-cv` | Téléverser le gabarit (multipart, champ `fichier`, 5 Mo au plus) ; remplace l'ancien | 200, 400 ou 422 |
+| `DELETE` | `/api/profil/gabarit-cv` | Supprimer le gabarit (mise en page par défaut) | 204 |
 | `GET` | `/api/competences-a-apprendre` | Compétences manquantes les plus demandées (20 au plus) | 200 |
 | `GET` | `/api/offres-suggerees?statut=&scoreMin=` | Offres suggérées (`Nouvelle` par défaut, `Ignoree`, `Ajoutee`), par score décroissant | 200 |
 | `GET` | `/api/offres-suggerees/resume` | Source, nombre de nouvelles offres, meilleur score | 200 |
@@ -463,12 +467,13 @@ npm run check:contrast   # contrastes seulement (node scripts/verifier-contraste
 npm run build            # build de production dans frontend/dist/frontend
 ```
 
-97 tests Vitest couvrent :
+161 tests Vitest couvrent :
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
 - les filtres du tableau et leur sérialisation dans l'adresse, les limites par colonne, les couloirs, les étiquettes tirées des manques du score, la lecture protégée des paramètres du tableau, les indicateurs du tableau de bord et les dates relatives ;
 - les offres suggérées : tri et filtre par score, étiquettes, salaire, messages, service HTTP et page (onglets, ajout, actualisation, bandeau d'exemple) ;
+- le gabarit Word du CV : données passées aux balises, remplissage réel d'un .docx, messages des balises mal fermées, section du profil (vérification avant l'envoi, refus de l'API, balises absentes) ;
 - la palette de commandes au clavier (`aria-activedescendant`, flèches, `Entrée`, `Échap`) ;
 - le calcul du contraste WCAG et l'accessibilité axe-core.
 
@@ -566,6 +571,34 @@ Vérifié en novembre 2026 : Québec emploi ne publie ni API ni flux de données
 ### CV adapté à l'offre
 
 Onglet **CV adapté** d'une candidature : l'IA réécrit le CV du profil pour l'offre (compétences demandées en premier, rien d'inventé), puis l'export se fait en **Word** (`.docx`, bibliothèque `docx` chargée à la demande) ou en **PDF** (impression du navigateur, « Enregistrer en PDF »). Le CV est enregistré sur la candidature. Avec le service factice, le CV est assemblé à partir des seules données du profil.
+
+### Votre propre gabarit Word
+
+Page **Profil**, section **Gabarit de CV** : on téléverse son propre CV Word (.docx) où le contenu qui change d'une offre à l'autre est remplacé par des balises. L'export Word de l'onglet **CV adapté** remplit alors ce gabarit : coordonnées, photo, couleurs, polices et marges restent exactement comme dans le fichier. Le bouton « Gabarit d'exemple » donne un point de départ avec toutes les balises déjà mises en forme.
+
+```text
+{nom}
+{titre}
+{#introduction}      lignes placées avant la première section
+{texte}
+{/introduction}
+{#sections}
+{titre}              titre de la section (Profil, Expérience professionnelle…)
+{#elements}
+{#entete}
+{texte}              « Employeur, ville (dates) : poste », en gras par exemple
+{/entete}
+{#puce}
+{texte}              une réalisation, avec le style de liste de Word
+{/puce}
+{#paragraphe}
+{texte}
+{/paragraphe}
+{/elements}
+{/sections}
+```
+
+Chaque balise de boucle (`#…` et `/…`) est seule sur sa ligne : ces lignes disparaissent du CV final. Le remplissage se fait dans le navigateur avec [docxtemplater](https://docxtemplater.com/) (licence MIT), chargé seulement au moment de l'export. Avant l'envoi, le navigateur vérifie que les balises sont bien formées et prévient si `{nom}` ou `{#sections}` manquent ; l'API vérifie ensuite que le fichier est un vrai document Word, sans macro, de 5 Mo au plus et sans « bombe ZIP ». Le gabarit est rangé dans sa propre table (`GabaritsCv`), jamais chargé avec le profil. La mise en page par défaut reste disponible (« Word (mise en page par défaut) ») ; le PDF garde la mise en page par défaut : pour un PDF à votre style, ouvrir le Word et l'enregistrer en PDF.
 
 ### Migration de l'étape 10
 
@@ -666,7 +699,7 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
   - [x] Intégration continue (GitHub Actions)
   - [ ] Déploiement Azure (prêt, à lancer)
 - [x] 9. Offres suggérées (Adzuna, collecte quotidienne, IA factice par sections)
-- [x] 10. Veilles personnalisées, pays, Jooble, entreprises suivies, filtres, CV adapté (Word/PDF)
+- [x] 10. Veilles personnalisées, pays, Jooble, entreprises suivies, filtres, CV adapté (Word/PDF) dans votre propre gabarit Word
 - [x] Étape 11 : alertes des offres à 80 % ou plus (courriel et ntfy)
 - [x] Étape 12 : préparation d'entrevue (STAR, entraînement), courriel de relance, salaire à demander
 - [x] Refonte du design dans l'esprit d'Apple

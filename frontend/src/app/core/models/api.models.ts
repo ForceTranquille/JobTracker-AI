@@ -115,6 +115,13 @@ export interface Profil {
   updatedAtUtc: DateHeureUtc | null;
 }
 
+/** Gabarit Word du CV (GET /api/profil/gabarit-cv), sans son contenu. */
+export interface GabaritCv {
+  nomFichier: string;
+  tailleOctets: number;
+  modifieLeUtc: DateHeureUtc;
+}
+
 export interface CreerOuMettreAJourProfilRequete {
   nomComplet: string;
   titre: string;

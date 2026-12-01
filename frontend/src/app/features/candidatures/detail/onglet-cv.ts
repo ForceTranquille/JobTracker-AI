@@ -1,17 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 
+import { GabaritCv } from '../../../core/models/api.models';
+import { ServiceGabaritCv } from '../../../core/services/gabarit-cv.service';
 import { Bouton } from '../../../shared/ui/bouton';
 import { EtatVide } from '../../../shared/ui/etat-vide';
 import { Icone } from '../../../shared/ui/icone';
 import { analyserCv, genererDocxCv, imprimerCv, nomFichierCv, telecharger } from './export-cv';
+import { ErreurGabarit, remplirGabarit } from './gabarit-cv';
 
 /**
  * CV adapté à l'offre : génération par l'IA à partir du profil, aperçu mis en page, export Word (.docx) et PDF
- * (boîte d'impression du navigateur, « Enregistrer en PDF »).
+ * (boîte d'impression du navigateur, « Enregistrer en PDF »). Si un gabarit Word a été téléversé dans le profil,
+ * l'export Word le remplit ; la mise en page par défaut reste disponible.
  */
 @Component({
   selector: 'app-onglet-cv',
-  imports: [Bouton, EtatVide, Icone],
+  imports: [Bouton, EtatVide, Icone, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="commandes">
@@ -28,8 +35,13 @@ import { analyserCv, genererDocxCv, imprimerCv, nomFichierCv, telecharger } from
       </button>
       @if (cv()) {
         <button appBouton icone="telecharger" type="button" [chargement]="exportWord()" [disabled]="exportWord()" (click)="word()">
-          Word (.docx)
+          {{ gabarit() ? 'Word (mon gabarit)' : 'Word (.docx)' }}
         </button>
+        @if (gabarit()) {
+          <button appBouton variante="fantome" icone="telecharger" type="button" [disabled]="exportWord()" (click)="word(false)">
+            Word (mise en page par défaut)
+          </button>
+        }
         <button appBouton icone="document" type="button" (click)="pdf()">PDF</button>
       }
     </div>
@@ -56,6 +68,17 @@ import { analyserCv, genererDocxCv, imprimerCv, nomFichierCv, telecharger } from
       <p class="indice">
         <app-icone nom="info" />Relisez avant d’envoyer : le CV ne reprend que votre profil, mais vérifiez chaque ligne.
         Pour le PDF, choisissez « Enregistrer en PDF » dans la fenêtre d’impression.
+      </p>
+      <p class="indice">
+        <app-icone nom="document" />
+        @if (gabarit(); as g) {
+          <span>
+            Le Word suit votre gabarit « {{ g.nomFichier }} ». Le PDF garde la mise en page par défaut : pour un PDF à
+            votre style, ouvrez le Word et enregistrez-le en PDF.
+          </span>
+        } @else {
+          <span>Pour garder votre propre mise en page, ajoutez votre gabarit Word dans <a routerLink="/profil">Profil</a>.</span>
+        }
       </p>
     } @else if (!enCours()) {
       <app-etat-vide
@@ -125,16 +148,36 @@ export class OngletCv {
   readonly generer = output<void>();
   readonly echecExport = output<string>();
 
+  private readonly serviceGabarit = inject(ServiceGabaritCv);
+
   protected readonly exportWord = signal(false);
+  /** Gabarit Word du profil, ou null : l'export utilise alors la mise en page par défaut. */
+  protected readonly gabarit = signal<GabaritCv | null>(null);
   protected readonly blocs = computed(() => analyserCv(this.cv() ?? ''));
 
-  protected async word(): Promise<void> {
+  constructor() {
+    // Sans gabarit ou en cas d'erreur, l'onglet garde simplement la mise en page par défaut.
+    this.serviceGabarit
+      .obtenir({ silencieux: true })
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe({ next: (gabarit) => this.gabarit.set(gabarit), error: () => this.gabarit.set(null) });
+  }
+
+  /** Export Word : avec le gabarit du profil s'il existe (et sauf demande contraire), sinon mise en page par défaut. */
+  protected async word(avecGabarit = true): Promise<void> {
     this.exportWord.set(true);
     try {
-      const blob = await genererDocxCv(this.blocs());
+      const blob =
+        avecGabarit && this.gabarit()
+          ? await remplirGabarit(await firstValueFrom(this.serviceGabarit.telecharger({ silencieux: true })), this.blocs())
+          : await genererDocxCv(this.blocs());
       telecharger(blob, `${nomFichierCv(this.blocs(), this.poste())}.docx`);
-    } catch {
-      this.echecExport.emit('Le fichier Word n’a pas pu être créé.');
+    } catch (erreur) {
+      this.echecExport.emit(
+        erreur instanceof ErreurGabarit
+          ? `${erreur.message} Corrigez le gabarit dans Profil, ou exportez avec la mise en page par défaut.`
+          : 'Le fichier Word n’a pas pu être créé.',
+      );
     } finally {
       this.exportWord.set(false);
     }

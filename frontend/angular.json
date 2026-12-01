@@ -23,6 +23,7 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
+            "allowedCommonJsDependencies": ["docxtemplater", "pizzip", "@xmldom/xmldom", "pako/dist/pako.es5.min.js"],
             "assets": [
               {
                 "glob": "**/*",
