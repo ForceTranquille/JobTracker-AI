@@ -102,6 +102,73 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("Entreprises", (string)null);
                 });
 
+            modelBuilder.Entity("JobTracker.Domain.Entities.EntrepriseRadar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContactCourriel")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("ContactLinkedIn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ContactNom")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ContactPoste")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int?>("OffresActives")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("OffresActivesPrecedentes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("OffresVuesLeUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Secteur")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SiteCarrieres")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Ville")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EntreprisesRadar", (string)null);
+                });
+
             modelBuilder.Entity("JobTracker.Domain.Entities.EntrepriseSuivie", b =>
                 {
                     b.Property<Guid>("Id")
