@@ -541,7 +541,7 @@ Les commandes `dotnet ef` passent par `FabriqueContexteConception` (`IDesignTime
 
 Page **Veilles** : chaque veille a un nom (« C# back-end »), des mots-clés (« développeur C# .NET back-end »), un pays et, au besoin, jusqu'à 12 villes (vide : tout le pays). Chaque matin, la collecte exécute toutes les veilles actives ; sans veille active, elle garde les critères de `Offres:Collecte` (Canada). Chaque offre trouvée retient sa veille et son pays.
 
-Pays proposés : Canada et États-Unis ; France, Belgique, Suisse, Royaume-Uni, Allemagne, Pays-Bas, Espagne, Italie, Luxembourg ; Maroc ; Émirats, Arabie saoudite, Qatar, Koweït, Bahreïn, Oman. Adzuna couvre l'Amérique du Nord et une partie de l'Europe ; Jooble prend le relais pour le Maroc et le Golfe. La page indique, pour chaque pays, les sources configurées qui le couvrent.
+Pays proposés : Canada et États-Unis ; France, Belgique, Suisse, Royaume-Uni, Allemagne, Pays-Bas, Espagne, Italie, Luxembourg ; Maroc ; Émirats, Arabie saoudite, Qatar, Koweït, Bahreïn, Oman. Adzuna couvre l'Amérique du Nord et une partie de l'Europe ; Jooble prend le relais pour le Maroc et le Golfe (sauf Oman, sans site Jooble). La page indique, pour chaque pays, les sources configurées qui le couvrent.
 
 ### Entreprises suivies
 
@@ -553,14 +553,14 @@ Score minimal, **compétence** (C#, Java, Python… : compétences extraites, si
 
 ### Jooble (deuxième source)
 
-API REST officielle, gratuite, une clé par pays (demande sur `https://<pays>.jooble.org/api/about`, par exemple `ma.jooble.org` pour le Maroc) :
+API REST officielle, gratuite, une clé par pays (demande sur `https://<pays>.jooble.org/api/about`, par exemple `ma.jooble.org` pour le Maroc, `uk.jooble.org` pour le Royaume-Uni ; Jooble n'a pas de site pour le Luxembourg ni pour Oman) :
 
 ```bash
 dotnet user-secrets set "Offres:Jooble:Cles:ma" "<clé Maroc>" --project src/JobTracker.Api
 dotnet user-secrets set "Offres:Jooble:Cles:ae" "<clé Émirats>" --project src/JobTracker.Api
 ```
 
-Chaque clé ne fonctionne que sur l'API du site où elle a été demandée : l'application appelle donc `https://ma.jooble.org/api/` pour le Maroc, `https://ae.jooble.org/api/` pour les Émirats, et `https://jooble.org/api/` pour les États-Unis. Une clé de jooble.org utilisée pour le Maroc ne donne que des offres américaines ; une clé du Maroc envoyée à jooble.org est refusée (403). `Offres:Jooble:Cle` (clé commune) ne sert donc que si `Offres:Jooble:PaysCle` liste le seul pays de cette clé.
+Chaque clé ne fonctionne que sur l'API du site où elle a été demandée : l'application appelle donc `https://ma.jooble.org/api/` pour le Maroc, `https://ae.jooble.org/api/` pour les Émirats, et `https://jooble.org/api/` pour les États-Unis. Une clé de jooble.org utilisée pour le Maroc ne donne que des offres américaines ; une clé du Maroc envoyée à jooble.org est refusée (403). `Offres:Jooble:Cle` (sans pays) est ignorée, sauf si `Offres:Jooble:PaysCle` donne le pays de cette clé.
 
 Jooble est activée dès qu'une clé existe, en plus d'Adzuna ou des offres d'exemple. La clé fait partie de l'URL : elle n'est jamais journalisée. Le salaire de Jooble (texte libre) n'est pas repris.
 

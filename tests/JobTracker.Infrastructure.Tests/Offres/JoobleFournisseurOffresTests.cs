@@ -1,5 +1,7 @@
 using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Infrastructure.Offres;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace JobTracker.Infrastructure.Tests.Offres;
 
@@ -64,9 +66,52 @@ public class JoobleFournisseurOffresTests
     [InlineData("ma", "https://ma.jooble.org/api/")]
     [InlineData(" AE ", "https://ae.jooble.org/api/")]
     [InlineData("us", "https://jooble.org/api/")]
-    [InlineData("x.y", "https://jooble.org/api/")]
+    [InlineData("gb", "https://uk.jooble.org/api/")]
     public void Chaque_pays_appelle_l_api_de_son_site_jooble(string pays, string attendu) =>
         Assert.Equal(new Uri(attendu), new OptionsJooble().UrlDuPays(pays));
+
+    [Theory]
+    [InlineData("lu")]
+    [InlineData("om")]
+    [InlineData("x.y")]
+    public void Un_pays_sans_site_jooble_n_est_pas_pris_en_charge(string pays)
+    {
+        var options = new OptionsJooble();
+        options.Cles[pays] = "cle";
+
+        Assert.Null(options.UrlDuPays(pays));
+        Assert.False(new JoobleFournisseurOffres(new HttpClient(), Options.Create(options), TimeProvider.System, NullLogger<JoobleFournisseurOffres>.Instance).PrendEnCharge(pays));
+    }
+
+    [Theory]
+    [InlineData("https://jooble.org/api")]
+    [InlineData(" https://jooble.org/api/ ")]
+    public void L_url_par_defaut_mal_ecrite_garde_les_sites_par_pays(string url) =>
+        Assert.Equal(new Uri("https://ma.jooble.org/api/"), new OptionsJooble { UrlBase = url }.UrlDuPays("ma"));
+
+    [Fact]
+    public async Task La_recherche_est_envoyee_au_site_du_pays()
+    {
+        var gestionnaire = new GestionnaireEnregistreur();
+        var options = new OptionsJooble();
+        options.Cles["ma"] = "cle-maroc";
+        var jooble = new JoobleFournisseurOffres(new HttpClient(gestionnaire), Options.Create(options), TimeProvider.System, NullLogger<JoobleFournisseurOffres>.Instance);
+
+        await jooble.RechercherAsync(new CritereRecherche("développeur", "Casablanca", 30, 10, "ma"));
+
+        Assert.Equal(new Uri("https://ma.jooble.org/api/cle-maroc"), gestionnaire.Adresse);
+    }
+
+    private sealed class GestionnaireEnregistreur : HttpMessageHandler
+    {
+        public Uri? Adresse { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Adresse = request.RequestUri;
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("""{ "totalCount": 0, "jobs": [] }""") });
+        }
+    }
 
     [Fact]
     public void Une_url_configuree_sert_pour_tous_les_pays() =>
@@ -75,19 +120,20 @@ public class JoobleFournisseurOffresTests
     [Fact]
     public void CleDuPays_prefere_la_cle_dediee_puis_la_cle_commune()
     {
-        var options = new OptionsJooble { Cle = "commune" };
+        var options = new OptionsJooble { Cle = "commune", PaysCle = ["ae"] };
         options.Cles["ma"] = "maroc";
 
         Assert.Equal("maroc", options.CleDuPays("MA"));
         Assert.Equal("commune", options.CleDuPays("ae"));
         Assert.Null(options.CleDuPays("fr")); // hors des pays de la clé commune
+        Assert.Null(new OptionsJooble { Cle = "sans-pays" }.CleDuPays("ae")); // sans PaysCle, la clé est ignorée
     }
 
     [Fact]
     public void DecrireErreur_ne_revele_aucune_cle()
     {
         Assert.Equal(
-            "L'API Jooble a refusé la requête (HTTP 403) : clé Jooble invalide pour ce pays (vérifiez « Offres:Jooble:Cles »).",
+            "L'API Jooble a refusé la requête (HTTP 403) : clé Jooble refusée pour ce pays (une clé ne vaut que pour le site Jooble du pays où elle a été demandée ; vérifiez « Offres:Jooble:Cles »).",
             JoobleFournisseurOffres.DecrireErreur(403));
     }
 }
