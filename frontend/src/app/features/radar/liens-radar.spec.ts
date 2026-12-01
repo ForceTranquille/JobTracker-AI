@@ -1,4 +1,4 @@
-import { lienCarrieres, lienRecruteur, lienRh, libelleOffres, tendance } from './liens-radar';
+import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, lienRh, libelleOffres, tendance } from './liens-radar';
 
 describe('liens du radar', () => {
   it('cherche le recruteur et les RH de l’entreprise sur LinkedIn', () => {
@@ -28,5 +28,30 @@ describe('liens du radar', () => {
     expect(tendance(-1)).toEqual({ court: '-1', texte: '1 offre de moins depuis la dernière recherche', ton: 'baisse' });
     expect(tendance(0)?.court).toBe('Stable');
     expect(tendance(null)).toBeNull();
+  });
+});
+
+describe('signaux du radar', () => {
+  const contact = (nomComplet: string, entreprise: string | null = null) => ({ nomComplet, poste: null, url: null, entreprise });
+
+  it('résume les relations connues', () => {
+    expect(libelleContacts([])).toBeNull();
+    expect(libelleContacts([contact('Julie Roy')])).toBe('Vous connaissez Julie Roy');
+    expect(libelleContacts([contact('Julie Roy'), contact('Marc Tremblay')])).toBe('Vous connaissez Julie Roy et Marc Tremblay');
+    expect(libelleContacts([contact('A'), contact('B'), contact('C'), contact('D')])).toBe('Vous connaissez A, B et 2 autres');
+  });
+
+  it('décrit un contrat public', () => {
+    const texte = libelleContrat({ fournisseur: 'CGI', acheteur: 'Hydro-Québec', titre: 'x', montant: 450000, date: '2026-11-20' });
+    expect(texte).toMatch(/^Contrat public de 450\s000\s\$ avec Hydro-Québec, le 20 nov\.?$/);
+    expect(libelleContrat({ fournisseur: 'CGI', acheteur: null, titre: null, montant: null, date: null })).toBe('Contrat public');
+  });
+
+  it('précise le nom trouvé quand il s’écrit autrement que celui de la carte', () => {
+    expect(libelleContacts([contact('Julie Roy', 'Groupe CGI')], 'CGI')).toBe('Vous connaissez Julie Roy (chez Groupe CGI)');
+    expect(libelleContacts([contact('Julie Roy', 'cgi')], 'CGI')).toBe('Vous connaissez Julie Roy');
+    const contrat = { fournisseur: 'CGI inc.', acheteur: null, titre: null, montant: null, date: null };
+    expect(libelleContrat(contrat, 'CGI')).toBe('Contrat public (attribué à CGI inc.)');
+    expect(libelleContrat({ ...contrat, fournisseur: 'Québecor' }, 'Quebecor')).toBe('Contrat public');
   });
 });

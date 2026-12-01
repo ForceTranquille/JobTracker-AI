@@ -1,9 +1,14 @@
+using System.Text;
 using JobTracker.Api.Contracts;
 using JobTracker.Application.Dtos;
 using JobTracker.Application.Features.Radar.AjouterFavori;
+using JobTracker.Application.Features.Radar.Contacts;
+using JobTracker.Application.Features.Radar.Contrats;
+using JobTracker.Application.Features.Radar.CourrielSpontane;
 using JobTracker.Application.Features.Radar.ListerCodesCnp;
 using JobTracker.Application.Features.Radar.ListerFavoris;
 using JobTracker.Application.Features.Radar.ModifierFavori;
+using JobTracker.Application.Features.Radar.NoterDemarche;
 using JobTracker.Application.Features.Radar.RechercherEntreprises;
 using JobTracker.Application.Features.Radar.SupprimerFavori;
 using MediatR;
@@ -110,4 +115,145 @@ public sealed class RadarController(ISender sender) : ControllerBase
         await sender.Send(new SupprimerFavoriRadarCommand(id), cancellationToken);
         return NoContent();
     }
+
+    /// <summary>
+    /// Note une étape dans la chronologie d'un favori (CV envoyé, entretien, note…) ; si l'étape fait avancer la
+    /// démarche, le statut suit. Retourne le favori à jour (statut et chronologie).
+    /// </summary>
+    /// <param name="id">Identifiant du favori.</param>
+    /// <param name="requete">Étape, détail et date.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Étape ajoutée ; favori à jour.</response>
+    /// <response code="400">Étape inconnue, note vide ou détail trop long.</response>
+    /// <response code="422">Étape datée dans le futur.</response>
+    /// <response code="404">Favori introuvable.</response>
+    [HttpPost("favoris/{id:guid}/demarches")]
+    [ProducesResponseType(typeof(EntrepriseRadarDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<EntrepriseRadarDto>> NoterDemarche(
+        Guid id,
+        NoterDemarcheRadarRequete requete,
+        CancellationToken cancellationToken)
+        => Ok(await sender.Send(new NoterDemarcheRadarCommand(id, requete.Etape, requete.Description, requete.SurvenuLeUtc), cancellationToken));
+
+    /// <summary>Retire une étape notée par erreur (les changements de statut restent).</summary>
+    /// <param name="id">Identifiant du favori.</param>
+    /// <param name="evenementId">Identifiant de l'étape.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="204">Étape retirée.</response>
+    /// <response code="404">Favori ou étape introuvable.</response>
+    /// <response code="422">L'étape est un changement de statut.</response>
+    [HttpDelete("favoris/{id:guid}/demarches/{evenementId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RetirerDemarche(Guid id, Guid evenementId, CancellationToken cancellationToken)
+    {
+        await sender.Send(new RetirerDemarcheRadarCommand(id, evenementId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Prévoit la prochaine étape d'un favori (« Relancer Julie », le 8 décembre) ; vide pour l'effacer.</summary>
+    /// <param name="id">Identifiant du favori.</param>
+    /// <param name="requete">Action et date prévue.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="204">Prochaine étape enregistrée.</response>
+    /// <response code="400">Action trop longue, ou date sans action.</response>
+    /// <response code="404">Favori introuvable.</response>
+    [HttpPut("favoris/{id:guid}/prochaine-etape")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PrevoirProchaineEtape(Guid id, ProchaineEtapeRadarRequete requete, CancellationToken cancellationToken)
+    {
+        await sender.Send(new PrevoirProchaineEtapeRadarCommand(id, requete.Action, requete.Le), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Rédige avec l'IA un courriel de candidature spontanée pour un favori.</summary>
+    /// <param name="id">Identifiant du favori.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Objet, corps et destinataire (courriel du contact s'il est noté).</response>
+    /// <response code="400">Aucun profil.</response>
+    /// <response code="404">Favori introuvable.</response>
+    /// <response code="503">Service d'IA indisponible.</response>
+    [HttpPost("favoris/{id:guid}/courriel")]
+    [ProducesResponseType(typeof(CourrielSpontaneDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<CourrielSpontaneDto>> RedigerCourriel(Guid id, CancellationToken cancellationToken)
+        => Ok(await sender.Send(new RedigerCourrielSpontaneCommand(id), cancellationToken));
+
+    /// <summary>Importe l'export « Connections.csv » de LinkedIn (formulaire multipart, champ <c>fichier</c>).</summary>
+    /// <param name="fichier">Fichier CSV de 5 Mo au plus.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Relations importées (l'import précédent est remplacé).</response>
+    /// <response code="400">Fichier absent, trop gros ou qui n'est pas l'export attendu.</response>
+    [HttpPut("contacts")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(TailleMaxContacts + (64 * 1024))]
+    [RequestFormLimits(MultipartBodyLengthLimit = TailleMaxContacts + (64 * 1024))]
+    [ProducesResponseType(typeof(ImportContactsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ImportContactsDto>> ImporterContacts(IFormFile? fichier, CancellationToken cancellationToken)
+    {
+        if (fichier is null || fichier.Length == 0 || fichier.Length > TailleMaxContacts)
+        {
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+            {
+                ["fichier"] = ["Choisissez le fichier Connections.csv de votre export LinkedIn (5 Mo au plus)."],
+            }));
+        }
+
+        using var lecteur = new StreamReader(fichier.OpenReadStream(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var contenu = await lecteur.ReadToEndAsync(cancellationToken);
+        return Ok(await sender.Send(new ImporterContactsLinkedInCommand(contenu), cancellationToken));
+    }
+
+    /// <summary>Nombre de relations LinkedIn importées et date de l'import.</summary>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Résumé (0 relation si rien n'a été importé).</response>
+    [HttpGet("contacts")]
+    [ProducesResponseType(typeof(ResumeContactsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ResumeContactsDto>> ResumerContacts(CancellationToken cancellationToken)
+        => Ok(await sender.Send(new ResumerContactsLinkedInQuery(), cancellationToken));
+
+    /// <summary>Supprime toutes les relations LinkedIn importées.</summary>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="204">Relations supprimées.</response>
+    [HttpDelete("contacts")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SupprimerContacts(CancellationToken cancellationToken)
+    {
+        await sender.Send(new SupprimerContactsLinkedInCommand(), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Relations LinkedIn qui travaillent dans chacune des entreprises données.</summary>
+    /// <param name="requete">Noms des entreprises (200 au plus).</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Entreprises où au moins une relation travaille.</response>
+    [HttpPost("contacts/correspondances")]
+    [ProducesResponseType(typeof(IReadOnlyList<ContactsEntrepriseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IReadOnlyList<ContactsEntrepriseDto>>> ContactsDansEntreprises(
+        NomsEntreprisesRequete requete,
+        CancellationToken cancellationToken)
+        => Ok(await sender.Send(new ContactsDansEntreprisesQuery(requete.Noms ?? []), cancellationToken));
+
+    /// <summary>Contrats publics récents (SEAO) obtenus par chacune des entreprises données.</summary>
+    /// <param name="requete">Noms des entreprises (200 au plus).</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Entreprises avec au moins un contrat récent, source lue, ou erreur de la source.</response>
+    [HttpPost("contrats")]
+    [ProducesResponseType(typeof(SignalContratsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<SignalContratsDto>> Contrats(NomsEntreprisesRequete requete, CancellationToken cancellationToken)
+        => Ok(await sender.Send(new SignalerContratsPublicsQuery(requete.Noms ?? []), cancellationToken));
+
+    /// <summary>Taille maximale du fichier des relations LinkedIn : 5 Mo.</summary>
+    private const int TailleMaxContacts = 5 * 1024 * 1024;
 }

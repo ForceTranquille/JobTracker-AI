@@ -56,8 +56,10 @@ public sealed class ModifierFavoriRadarCommandValidator : AbstractValidator<Modi
 
 /// <summary>Met à jour la fiche d'un favori du radar.</summary>
 /// <exception cref="NotFoundException">Si le favori n'existe pas.</exception>
-public sealed class ModifierFavoriRadarCommandHandler(IEntrepriseRadarRepository repository, IUnitOfWork unitOfWork)
-    : IRequestHandler<ModifierFavoriRadarCommand>
+public sealed class ModifierFavoriRadarCommandHandler(
+    IEntrepriseRadarRepository repository,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider) : IRequestHandler<ModifierFavoriRadarCommand>
 {
     /// <inheritdoc />
     public async Task Handle(ModifierFavoriRadarCommand request, CancellationToken cancellationToken)
@@ -68,7 +70,7 @@ public sealed class ModifierFavoriRadarCommandHandler(IEntrepriseRadarRepository
         favori.MettreAJourFiche(
             request.Ville, request.Secteur, request.SiteCarrieres, request.ContactNom, request.ContactPoste,
             request.ContactCourriel, request.ContactLinkedIn, request.Notes);
-        favori.ChangerStatut(request.Statut);
+        favori.ChangerStatut(request.Statut, timeProvider.GetUtcNow().UtcDateTime);
         await unitOfWork.SauvegarderAsync(cancellationToken);
     }
 }

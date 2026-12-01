@@ -26,3 +26,18 @@ export type StatutSuggestion = (typeof STATUTS_SUGGESTION)[number];
 
 export const STATUTS_RADAR = ['AContacter', 'Contactee', 'CandidatureEnvoyee', 'EnDiscussion', 'PasPourMoi'] as const;
 export type StatutRadar = (typeof STATUTS_RADAR)[number];
+
+/** Étapes que l'utilisateur peut noter, dans l'ordre du sélecteur ; « ChangementStatut » est ajouté par l'API. */
+export const ETAPES_RADAR = [
+  'LettreEnvoyee',
+  'CvEnvoye',
+  'CourrielEnvoye',
+  'Appel',
+  'Relance',
+  'ReponseRecue',
+  'Entretien',
+  'OffreRecue',
+  'Refus',
+  'Note',
+] as const;
+export type EtapeRadar = (typeof ETAPES_RADAR)[number] | 'ChangementStatut';

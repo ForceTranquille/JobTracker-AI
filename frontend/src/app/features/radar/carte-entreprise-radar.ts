@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+import { ContactLinkedIn, ContratPublic, DateIso } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 import { LIBELLES_STATUT_RADAR } from '../../shared/libelles';
 import { Avatar } from '../../shared/ui/avatar';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
-import { lienCarrieres, lienRecruteur, libelleOffres, tendance } from './liens-radar';
+import { dateCourte, echeance } from './etapes-radar';
+import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, libelleOffres, tendance } from './liens-radar';
 
 let compteurCartes = 0;
 
@@ -21,6 +23,10 @@ export interface CarteRadar {
   urlOffre: string | null;
   /** Ligne secondaire facultative (contact noté, secteur…). */
   detail?: string | null;
+  /** Prochaine étape prévue (favoris). */
+  prochaineEtape?: { action: string; le: DateIso | null } | null;
+  /** Dernière étape notée (« CV envoyé, il y a 3 j »). */
+  derniereEtape?: string | null;
 }
 
 /**
@@ -69,6 +75,40 @@ export interface CarteRadar {
             <span class="detail">{{ d }}</span>
           }
         </p>
+      }
+
+      @if (entreprise().prochaineEtape || entreprise().derniereEtape) {
+        <div class="suivi">
+          @if (entreprise().derniereEtape; as d) {
+            <p class="suivi__derniere">{{ d }}</p>
+          }
+          @if (entreprise().prochaineEtape; as p) {
+            <p class="suivi__prochaine" [class.suivi__prochaine--retard]="delai()?.enRetard">
+              <app-icone [nom]="delai()?.enRetard ? 'alerte' : 'calendrier'" [taille]="14" />
+              <span>{{ p.action }}@if (p.le) {<span class="suivi__date">, {{ dateProchaine() }} ({{ delai()?.texte }})</span>}</span>
+            </p>
+          }
+        </div>
+      }
+
+      @if (texteContacts() || contrat()) {
+        <ul class="signaux" aria-label="Signaux">
+          @if (texteContacts(); as t) {
+            <li class="signal signal--contacts">
+              <app-icone nom="profil" [taille]="14" />
+              @if (contacts()[0].url; as url) {
+                <a [href]="url" target="_blank" rel="noopener noreferrer">{{ t }}<span class="cdk-visually-hidden"> (profil LinkedIn, nouvel onglet)</span></a>
+              } @else {
+                <span>{{ t }}</span>
+              }
+            </li>
+          }
+          @if (contrat(); as c) {
+            <li class="signal signal--contrat" [attr.title]="c.titre">
+              <app-icone nom="salaire" [taille]="14" /><span>{{ texteContrat() }}</span>
+            </li>
+          }
+        </ul>
       }
 
       <footer class="actions">
@@ -135,6 +175,21 @@ export interface CarteRadar {
       font-size: var(--texte-sm); color: var(--couleur-texte-secondaire);
     }
     .detail::before { content: '·'; margin: 0 var(--espace-1); }
+    .suivi { display: grid; gap: 2px; padding-left: var(--espace-2-5); border-left: 2px solid var(--couleur-accent-bordure); font-size: var(--texte-sm); }
+    .suivi__derniere { color: var(--couleur-texte-secondaire); }
+    .suivi__prochaine { display: flex; align-items: flex-start; gap: var(--espace-1-5); font-weight: var(--graisse-moyenne); }
+    .suivi__prochaine app-icone { flex: none; margin-top: 2px; color: var(--couleur-accent-texte); }
+    .suivi__prochaine--retard, .suivi__prochaine--retard app-icone { color: var(--avertissement-texte); }
+    .suivi__date { font-weight: var(--graisse-normale); }
+    .signaux { display: grid; gap: var(--espace-1); margin: 0; padding: 0; list-style: none; }
+    .signal {
+      display: flex; align-items: flex-start; gap: var(--espace-1-5); padding: var(--espace-1-5) var(--espace-2);
+      border-radius: var(--rayon-md); font-size: var(--texte-sm); line-height: 1.35;
+    }
+    .signal app-icone { flex: none; margin-top: 2px; }
+    .signal--contacts { background: var(--couleur-accent-discret); color: var(--couleur-accent-texte); }
+    .signal--contacts a { color: inherit; }
+    .signal--contrat { background: var(--couleur-surface-discrete); }
     .actions {
       display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--espace-3);
       margin-top: auto; padding-top: var(--espace-3); border-top: 1px solid var(--couleur-bordure-discrete);
@@ -150,6 +205,10 @@ export interface CarteRadar {
 export class CarteEntrepriseRadar {
   readonly entreprise = input.required<CarteRadar>();
   readonly ajoutEnCours = input(false);
+  /** Relations LinkedIn qui travaillent dans l'entreprise. */
+  readonly contacts = input<ContactLinkedIn[]>([]);
+  /** Contrat public récent le plus pertinent, s'il y en a un. */
+  readonly contrat = input<ContratPublic | null>(null);
   /** Garder l'entreprise sous le radar (carte sans statut). */
   readonly garder = output<void>();
   /** Ouvrir la fiche du favori (carte avec statut). */
@@ -161,6 +220,19 @@ export class CarteEntrepriseRadar {
   protected readonly evolution = computed(() => tendance(this.entreprise().tendance));
   protected readonly recruteur = computed(() => lienRecruteur(this.entreprise().nom));
   protected readonly carrieres = computed(() => lienCarrieres(this.entreprise().nom, this.entreprise().siteCarrieres));
+  protected readonly texteContacts = computed(() => libelleContacts(this.contacts(), this.entreprise().nom));
+  protected readonly texteContrat = computed(() => {
+    const c = this.contrat();
+    return c ? libelleContrat(c, this.entreprise().nom) : '';
+  });
+
+  protected readonly delai = computed(() => echeance(this.entreprise().prochaineEtape?.le));
+  protected readonly dateProchaine = computed(() => {
+    const le = this.entreprise().prochaineEtape?.le;
+    if (!le) return '';
+    const [a, m, j] = le.split('-').map(Number);
+    return `le ${dateCourte(new Date(a, m - 1, j))}`;
+  });
 
   protected libelleStatut(statut: StatutRadar): string {
     return LIBELLES_STATUT_RADAR[statut];

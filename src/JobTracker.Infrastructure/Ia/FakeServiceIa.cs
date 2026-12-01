@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using JobTracker.Application.Abstractions.Ia;
 using JobTracker.Application.Features.Candidatures.GenererCvAdapte;
+using JobTracker.Application.Features.Radar.CourrielSpontane;
 
 namespace JobTracker.Infrastructure.Ia;
 
@@ -256,6 +257,11 @@ public sealed class FakeServiceIa : IServiceIa
             return Task.FromResult(GenererCvFactice(demande));
         }
 
+        if (demande.StartsWith(RedigerCourrielSpontaneCommandHandler.EnteteDemande, StringComparison.Ordinal))
+        {
+            return Task.FromResult(GenererCourrielFactice(demande));
+        }
+
         // Texte fixe : les données reçues ne sont pas reprises, pour rester déterministe et ne rien inventer.
         string[] lignes =
         [
@@ -274,6 +280,41 @@ public sealed class FakeServiceIa : IServiceIa
         var texte = string.Join('\n', lignes);
 
         return Task.FromResult(texte);
+    }
+
+    /// <summary>
+    /// Courriel de candidature spontanée factice (« Objet : », ligne vide, corps) : il ne reprend que l'entreprise,
+    /// le destinataire, le nom, le titre et les compétences présents dans la demande.
+    /// </summary>
+    private static string GenererCourrielFactice(string demande)
+    {
+        var lignes = demande.Replace("\r\n", "\n").Split('\n');
+        string Lire(string prefixe) =>
+            lignes.FirstOrDefault(l => l.StartsWith(prefixe, StringComparison.Ordinal))?[prefixe.Length..].Trim() ?? string.Empty;
+
+        var entreprise = Lire(RedigerCourrielSpontaneCommandHandler.PrefixeEntreprise);
+        var destinataire = Lire(RedigerCourrielSpontaneCommandHandler.PrefixeContact);
+        var nom = Lire(RedigerCourrielSpontaneCommandHandler.PrefixeNom);
+        var titre = Lire(RedigerCourrielSpontaneCommandHandler.PrefixeTitre);
+        var competences = Lire(RedigerCourrielSpontaneCommandHandler.PrefixeCompetences);
+        var salutation = destinataire.Length > 0 ? $"Bonjour {destinataire.Split(" (")[0]}," : "Bonjour,";
+
+        return string.Join('\n', new[]
+        {
+            $"Objet : Candidature spontanée – {titre}",
+            "",
+            salutation,
+            "",
+            $"Je m'intéresse beaucoup à {entreprise} et je me permets de vous écrire pour vous proposer ma candidature. "
+            + $"Je suis {titre.ToLowerInvariant()}" + (competences.Length > 0 ? $", avec une expérience en {competences}." : "."),
+            "",
+            "Auriez-vous quelques minutes pour un court échange, ou puis-je vous faire parvenir mon CV ?",
+            "",
+            "Merci de votre attention,",
+            nom,
+            "",
+            "[Courriel factice généré par FakeServiceIa — aucune IA n'a été appelée]",
+        });
     }
 
     /// <summary>

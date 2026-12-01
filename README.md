@@ -42,7 +42,7 @@ Avant le premier lancement, configurer la clé JWT et le compte (voir [API et au
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
-> **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV, puis `AjoutRadar` pour le radar d'embauche). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
+> **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV, puis `AjoutRadar` et `AjoutRadarSuivi` pour le radar d'embauche). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
 
 Sans SDK .NET ni SQL Server installés, l'application complète (API, frontend et base) se lance aussi avec Docker : voir [Docker](#docker).
 
@@ -467,7 +467,7 @@ npm run check:contrast   # contrastes seulement (node scripts/verifier-contraste
 npm run build            # build de production dans frontend/dist/frontend
 ```
 
-185 tests Vitest couvrent :
+193 tests Vitest couvrent :
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
@@ -623,7 +623,23 @@ Page **Radar d'embauche** : les entreprises qui recrutent dans une région, par 
 | `PUT` | `/api/radar/favoris/{id}` | Fiche : statut, page carrières, contact, notes | 204 |
 | `DELETE` | `/api/radar/favoris/{id}` | Retirer du radar | 204 |
 
-Migration `AjoutRadar` (table `EntreprisesRadar`). Sources écartées pour l'instant : le Registre des entreprises du Québec (licence CC BY-NC-SA, incompatible avec une version commerciale) et l'endpoint `top_companies` d'Adzuna (cinq employeurs seulement par requête). Prochaine phase : contrats publics (SEAO), croisement avec l'export des contacts LinkedIn, courriel de candidature spontanée et chronologie des démarches.
+### Suivi des démarches (phase 2)
+
+- **Chronologie** : chaque fiche garde l'historique de la démarche. Les changements de statut s'y ajoutent automatiquement ; « Noter une démarche » y ajoute un appel, une relance, une rencontre.
+- **Relations LinkedIn** : onglet « Mes entreprises », importer le fichier `Connections.csv` de l'export de données LinkedIn (Préférences → Confidentialité des données → Obtenir une copie de vos données → Relations). Les cartes indiquent alors « Vous connaissez Julie Roy ». L'import remplace le précédent ; « Supprimer » efface toutes les relations. Le fichier reste dans l'application.
+- **Contrats publics** : les données ouvertes du **SEAO** (Données Québec, licence CC BY 4.0) signalent les contrats publics récemment obtenus par une entreprise (« Contrat public de 450 000 $ avec Hydro-Québec, le 20 nov. ») : souvent le signe d'embauches à venir. Le fichier JSON le plus récent est lu au besoin et gardé en mémoire 12 heures (`Radar:Seao:Active`, `Radar:Seao:DureeCacheHeures`) ; une source injoignable affiche un message discret sans gêner le radar.
+- **Candidature spontanée** : dans la fiche, « Rédiger un courriel » produit avec l'IA un courriel court adressé au contact noté, à copier ou à ouvrir dans la messagerie, puis « Noter « courriel envoyé » » l'ajoute à la chronologie.
+- **Villes par pays** : le champ Région suggère les villes du pays choisi (Casablanca et Rabat pour le Maroc, Dubaï pour les Émirats…).
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| `POST` | `/api/radar/favoris/{id}/demarches` | Noter une démarche `{ description }` |
+| `POST` | `/api/radar/favoris/{id}/courriel` | Rédiger le courriel de candidature spontanée (IA) |
+| `GET` / `PUT` / `DELETE` | `/api/radar/contacts` | Résumé, import (multipart, champ `fichier`) ou suppression des relations LinkedIn |
+| `POST` | `/api/radar/contacts/correspondances` | Relations par entreprise `{ noms }` |
+| `POST` | `/api/radar/contrats` | Contrats publics récents par entreprise `{ noms }` |
+
+Migrations `AjoutRadar` (table `EntreprisesRadar`) et `AjoutRadarSuivi` (tables `EvenementsRadar` et `ContactsLinkedIn`). Source écartée : le Registre des entreprises du Québec (licence CC BY-NC-SA, incompatible avec une version commerciale), et l'endpoint `top_companies` d'Adzuna (cinq employeurs seulement par requête).
 
 ## Entrevue, relance et salaire (étape 12)
 
@@ -725,7 +741,7 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
 - [x] Étape 12 : préparation d'entrevue (STAR, entraînement), courriel de relance, salaire à demander
 - [x] Refonte du design dans l'esprit d'Apple
 - [x] Radar d'embauche, phase 1 (recherche par région, CNP et secteur, favoris, statuts, contact, tendance)
-- [ ] Radar d'embauche, phase 2 (SEAO, contacts LinkedIn, candidature spontanée, chronologie)
+- [x] Radar d'embauche, phase 2 (SEAO, contacts LinkedIn, candidature spontanée, chronologie)
 - [ ] 11. Portfolio
 
 ## Auteur

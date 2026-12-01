@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { EntrepriseRadar } from '../../core/models/api.models';
 import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
@@ -20,6 +20,8 @@ describe('DialogueFicheRadar', () => {
   let racine: HTMLElement;
   let fermer: ReturnType<typeof vi.fn>;
   let confirmer: ReturnType<typeof vi.fn>;
+  let touches: Subject<KeyboardEvent>;
+  let clicFond: Subject<MouseEvent>;
 
   const champ = (id: string) => racine.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`#${id}`)!;
   const saisir = (id: string, valeur: string) => {
@@ -32,13 +34,15 @@ describe('DialogueFicheRadar', () => {
   beforeEach(async () => {
     fermer = vi.fn();
     confirmer = vi.fn(() => of(true));
+    touches = new Subject<KeyboardEvent>();
+    clicFond = new Subject<MouseEvent>();
     TestBed.configureTestingModule({
       imports: [DialogueFicheRadar],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: DIALOG_DATA, useValue: FAVORI },
-        { provide: DialogRef, useValue: { close: fermer } },
+        { provide: DialogRef, useValue: { close: fermer, keydownEvents: touches, backdropClick: clicFond } },
         { provide: ServiceConfirmation, useValue: { confirmer } },
         { provide: Dialog, useValue: {} },
       ],
@@ -51,8 +55,11 @@ describe('DialogueFicheRadar', () => {
 
   afterEach(() => http.verify());
 
+  const statut = (valeur: string) => racine.querySelector<HTMLInputElement>(`input[formcontrolname="statut"][value="${valeur}"]`)!;
+  const bouton = (texte: string) => [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === texte)!;
+
   it('enregistre le statut, le contact et les notes', async () => {
-    saisir('fiche-statut', 'CandidatureEnvoyee');
+    statut('CandidatureEnvoyee').click();
     saisir('fiche-contact-nom', '  Julie Roy ');
     saisir('fiche-contact-courriel', 'julie.roy@exemple.test');
     saisir('fiche-notes', 'Relancer lundi.');
@@ -104,6 +111,88 @@ describe('DialogueFicheRadar', () => {
     expect(confirmer).toHaveBeenCalledWith(expect.objectContaining({ titre: 'Retirer CGI du radar ?', danger: true }));
     http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/radar/favoris/f1').flush(null, { status: 204, statusText: 'No Content' });
     expect(fermer).toHaveBeenCalledWith({ action: 'retire', id: 'f1' });
+  });
+
+  it('montre le parcours rempli jusqu’au statut actuel', async () => {
+    statut('Contactee').click();
+    await fixture.whenStable();
+
+    const atteintes = [...racine.querySelectorAll('.parcours__etape--atteinte')].map((e) => e.textContent?.trim());
+    expect(atteintes).toEqual(['À contacter', 'Contactée']);
+  });
+
+  it('une étape notée fait suivre le statut et remonte à la page, même avec Annuler', async () => {
+    racine.querySelector<HTMLInputElement>('input[name="chronologie-etape"][value="CvEnvoye"]')!.click();
+    await fixture.whenStable();
+    bouton('Ajouter l’étape').click();
+
+    const requete = http.expectOne((r) => r.method === 'POST' && r.url === '/api/radar/favoris/f1/demarches');
+    expect(requete.request.body).toEqual(expect.objectContaining({ etape: 'CvEnvoye', description: null }));
+    const cv = { id: 'e1', etape: 'CvEnvoye', description: null, automatique: false, survenuLeUtc: new Date().toISOString() };
+    requete.flush({ ...FAVORI, statut: 'CandidatureEnvoyee', evenements: [cv] });
+    await fixture.whenStable();
+
+    expect(statut('CandidatureEnvoyee').checked).toBe(true);
+    bouton('Annuler').click();
+    expect(fermer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'actualise',
+        favori: expect.objectContaining({ statut: 'CandidatureEnvoyee', evenements: [expect.objectContaining({ id: 'e1' })] }),
+      }),
+    );
+  });
+
+  it('rédige un courriel spontané et propose de l’ouvrir dans la messagerie', async () => {
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Rédiger un courriel'))!.click();
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/radar/favoris/f1/courriel').flush({
+      objet: 'Candidature spontanée – Développeur .NET', corps: 'Bonjour,\n\nMerci.', destinataire: 'julie@exemple.test',
+    });
+    await fixture.whenStable();
+
+    expect(racine.querySelector('.courriel__objet')?.textContent).toContain('Candidature spontanée – Développeur .NET');
+    const lien = [...racine.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Ouvrir dans ma messagerie'))!;
+    expect(lien.getAttribute('href')).toBe(
+      'mailto:julie@exemple.test?subject=Candidature%20spontan%C3%A9e%20%E2%80%93%20D%C3%A9veloppeur%20.NET&body=Bonjour%2C%0A%0AMerci.',
+    );
+  });
+
+  it('annonce le courriel rédigé et n’en met que l’objet dans un lien trop long', async () => {
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Rédiger un courriel'))!.click();
+    http.expectOne('/api/radar/favoris/f1/courriel').flush({ objet: 'Candidature', corps: 'é'.repeat(400), destinataire: null });
+    await fixture.whenStable();
+    await fixture.whenStable();
+
+    const lien = [...racine.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Ouvrir dans ma messagerie'))!;
+    expect(lien.getAttribute('href')).toBe('mailto:?subject=Candidature');
+    expect(racine.textContent).toContain('Copiez le texte puis collez-le');
+    expect(racine.querySelector('#fiche-annonce')?.textContent).toContain('Courriel rédigé');
+  });
+
+  it('Échap après une étape notée la transmet quand même à la page', async () => {
+    racine.querySelector<HTMLInputElement>('input[name="chronologie-etape"][value="Note"]')!.click();
+    const detail = racine.querySelector<HTMLInputElement>('#chronologie-detail')!;
+    detail.value = 'Vu au salon';
+    detail.dispatchEvent(new Event('input'));
+    detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const note = { id: 'e2', etape: 'Note', description: 'Vu au salon', automatique: false, survenuLeUtc: new Date().toISOString() };
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI, evenements: [note] });
+    await fixture.whenStable();
+
+    touches.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(fermer).toHaveBeenCalledWith(expect.objectContaining({ action: 'actualise' }));
+  });
+
+  it('un clic à côté ferme la fiche comme « Annuler »', () => {
+    clicFond.next(new MouseEvent('click'));
+
+    expect(fermer).toHaveBeenCalledWith(undefined);
+  });
+
+  it('fermer sans rien changer ne transmet rien', () => {
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Annuler')!.click();
+
+    expect(fermer).toHaveBeenCalledWith(undefined);
   });
 
   it('ne retire rien si la confirmation est refusée', async () => {

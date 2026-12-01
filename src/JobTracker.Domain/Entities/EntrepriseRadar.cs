@@ -30,6 +30,40 @@ public sealed class EntrepriseRadar : BaseEntity
     /// <summary>Longueur maximale de la clé des critères d'observation.</summary>
     public const int LongueurMaxCriteres = 300;
 
+    /// <summary>Longueur maximale de la prochaine étape prévue.</summary>
+    public const int LongueurMaxProchaineAction = 200;
+
+    /// <summary>
+    /// Statut atteint après une étape notée : envoyer son CV fait passer à « Candidature envoyée », un entretien à
+    /// « En discussion ». Le statut n'avance que vers l'avant et ne quitte jamais « Pas pour moi ».
+    /// </summary>
+    private static readonly IReadOnlyDictionary<EtapeRadar, StatutRadar> StatutApresEtape = new Dictionary<EtapeRadar, StatutRadar>
+    {
+        [EtapeRadar.CourrielEnvoye] = StatutRadar.Contactee,
+        [EtapeRadar.Appel] = StatutRadar.Contactee,
+        [EtapeRadar.LettreEnvoyee] = StatutRadar.CandidatureEnvoyee,
+        [EtapeRadar.CvEnvoye] = StatutRadar.CandidatureEnvoyee,
+        [EtapeRadar.ReponseRecue] = StatutRadar.EnDiscussion,
+        [EtapeRadar.Entretien] = StatutRadar.EnDiscussion,
+        [EtapeRadar.OffreRecue] = StatutRadar.EnDiscussion,
+    };
+
+    /// <summary>Ordre d'avancement des statuts actifs.</summary>
+    private static readonly StatutRadar[] OrdreStatuts =
+        [StatutRadar.AContacter, StatutRadar.Contactee, StatutRadar.CandidatureEnvoyee, StatutRadar.EnDiscussion];
+
+    /// <summary>Libellés des statuts, repris dans la chronologie.</summary>
+    public static readonly IReadOnlyDictionary<StatutRadar, string> LibellesStatut = new Dictionary<StatutRadar, string>
+    {
+        [StatutRadar.AContacter] = "À contacter",
+        [StatutRadar.Contactee] = "Contactée",
+        [StatutRadar.CandidatureEnvoyee] = "Candidature envoyée",
+        [StatutRadar.EnDiscussion] = "En discussion",
+        [StatutRadar.PasPourMoi] = "Pas pour moi",
+    };
+
+    private readonly List<EvenementRadar> _evenements = [];
+
     /// <summary>Constructeur réservé à EF Core.</summary>
     private EntrepriseRadar()
     {
@@ -80,6 +114,15 @@ public sealed class EntrepriseRadar : BaseEntity
     /// </summary>
     public string? CriteresObservation { get; private set; }
 
+    /// <summary>Prochaine étape prévue (« Relancer Julie »).</summary>
+    public string? ProchaineAction { get; private set; }
+
+    /// <summary>Date prévue de la prochaine étape.</summary>
+    public DateOnly? ProchaineActionLe { get; private set; }
+
+    /// <summary>Chronologie de la démarche (changements de statut et démarches notées).</summary>
+    public IReadOnlyCollection<EvenementRadar> Evenements => _evenements.AsReadOnly();
+
     /// <summary>Crée une entreprise sous le radar, au statut « À contacter ».</summary>
     /// <exception cref="DomainException">Si le nom est vide, trop long ou sans lettre ni chiffre.</exception>
     public static EntrepriseRadar Creer(string nom, string? ville = null, string? secteur = null)
@@ -101,8 +144,8 @@ public sealed class EntrepriseRadar : BaseEntity
     /// <summary>Indique si un nom d'employeur désigne cette entreprise (mêmes règles qu'une entreprise suivie).</summary>
     public bool Correspond(string? nomEntreprise) => EntrepriseSuivie.Creer(Nom).Correspond(nomEntreprise);
 
-    /// <summary>Change le statut de la démarche.</summary>
-    public void ChangerStatut(StatutRadar statut)
+    /// <summary>Change le statut de la démarche ; le changement est ajouté à la chronologie.</summary>
+    public void ChangerStatut(StatutRadar statut, DateTime survenuLeUtc)
     {
         if (!Enum.IsDefined(statut))
         {
@@ -111,9 +154,89 @@ public sealed class EntrepriseRadar : BaseEntity
 
         if (statut != Statut)
         {
+            _evenements.Add(EvenementRadar.Creer(
+                Id, EtapeRadar.ChangementStatut, $"{LibellesStatut[Statut]} → {LibellesStatut[statut]}", automatique: true, survenuLeUtc));
             Statut = statut;
             MarquerModifie();
         }
+    }
+
+    /// <summary>
+    /// Note une étape dans la chronologie (« CV envoyé », « Entretien », note libre), à la date où elle a eu lieu.
+    /// Si l'étape fait avancer la démarche (CV envoyé alors que l'entreprise est « À contacter »), le statut suit et
+    /// le changement s'ajoute aussi à la chronologie.
+    /// </summary>
+    /// <param name="etape">Nature de l'étape (pas un changement de statut : ceux-là sont ajoutés par l'application).</param>
+    /// <param name="description">Détail facultatif ; obligatoire pour une note.</param>
+    /// <param name="survenuLeUtc">Date de l'étape (passée ou présente).</param>
+    /// <param name="maintenantUtc">Date du jour, pour refuser une étape datée dans le futur.</param>
+    /// <exception cref="DomainException">Si l'étape est inconnue, la description invalide ou la date dans le futur.</exception>
+    public EvenementRadar NoterDemarche(EtapeRadar etape, string? description, DateTime survenuLeUtc, DateTime maintenantUtc)
+    {
+        if (etape == EtapeRadar.ChangementStatut)
+        {
+            throw new DomainException("Les changements de statut sont ajoutés automatiquement.");
+        }
+
+        // Quelques minutes de marge pour l'horloge du navigateur.
+        if (survenuLeUtc > maintenantUtc.AddMinutes(5))
+        {
+            throw new DomainException("Une étape faite ne peut pas être datée dans le futur : utilisez la prochaine étape.");
+        }
+
+        if (survenuLeUtc.Year < 2000)
+        {
+            throw new DomainException("La date de l'étape n'est pas valide.");
+        }
+
+        var evenement = EvenementRadar.Creer(Id, etape, description, automatique: false, survenuLeUtc);
+        _evenements.Add(evenement);
+
+        if (StatutApresEtape.TryGetValue(etape, out var vise)
+            && Statut != StatutRadar.PasPourMoi
+            && Array.IndexOf(OrdreStatuts, vise) > Array.IndexOf(OrdreStatuts, Statut))
+        {
+            ChangerStatut(vise, maintenantUtc);
+        }
+
+        MarquerModifie();
+        return evenement;
+    }
+
+    /// <summary>Retire une étape notée par erreur ; les changements de statut restent.</summary>
+    /// <returns>Faux si l'étape n'existe pas dans cette chronologie.</returns>
+    /// <exception cref="DomainException">Si l'étape est un changement de statut.</exception>
+    public bool RetirerDemarche(Guid evenementId)
+    {
+        var evenement = _evenements.Find(e => e.Id == evenementId);
+        if (evenement is null)
+        {
+            return false;
+        }
+
+        if (evenement.Automatique)
+        {
+            throw new DomainException("Un changement de statut ne peut pas être retiré de la chronologie.");
+        }
+
+        _evenements.Remove(evenement);
+        MarquerModifie();
+        return true;
+    }
+
+    /// <summary>Prévoit la prochaine étape (« Relancer Julie », le 8 décembre) ; sans action, elle est effacée.</summary>
+    /// <exception cref="DomainException">Si l'action est trop longue, ou une date est donnée sans action.</exception>
+    public void PrevoirProchaineEtape(string? action, DateOnly? le)
+    {
+        var texte = Guard.Optionnel(action, nameof(ProchaineAction), LongueurMaxProchaineAction);
+        if (texte is null && le is not null)
+        {
+            throw new DomainException("Décrivez la prochaine étape avant de lui donner une date.");
+        }
+
+        ProchaineAction = texte;
+        ProchaineActionLe = texte is null ? null : le;
+        MarquerModifie();
     }
 
     /// <summary>Met à jour la fiche (champs facultatifs : vide = effacé).</summary>
