@@ -467,7 +467,7 @@ npm run check:contrast   # contrastes seulement (node scripts/verifier-contraste
 npm run build            # build de production dans frontend/dist/frontend
 ```
 
-161 tests Vitest couvrent :
+167 tests Vitest couvrent :
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;

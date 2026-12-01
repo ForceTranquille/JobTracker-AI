@@ -6,6 +6,7 @@ import {
   donneesGabarit,
   ErreurGabarit,
   genererGabaritExemple,
+  paragraphesXml,
   remplirGabarit,
   traduireErreurGabarit,
   verifierGabarit,
@@ -132,9 +133,32 @@ describe('gabarit Word du CV', () => {
     await expect(verifierGabarit(pasUnDocx)).rejects.toThrow(ErreurGabarit);
   });
 
-  it('signale les balises essentielles absentes', async () => {
-    expect(await verifierGabarit(docxAvec('{nom}', '{#sections}', '{titre}', '{/sections}'))).toEqual([]);
-    expect(await verifierGabarit(docxAvec('Mon CV sans balise'))).toEqual(['{nom}', '{#sections}']);
+  it('signale les balises absentes et les boucles qui partagent leur ligne', async () => {
+    expect(await verifierGabarit(docxAvec('{nom}', '{titre}', '{#introduction}', '{texte}', '{/introduction}', '{#sections}', '{/sections}')))
+      .toEqual({ absentes: [], conseillees: [], enLigne: [] });
+
+    const vide = await verifierGabarit(docxAvec('Mon CV sans balise'));
+    expect(vide.absentes).toEqual(['{nom}', '{#sections}']);
+    expect(vide.conseillees).toEqual(['{titre}', '{#introduction}']);
+
+    const enLigne = await verifierGabarit(docxAvec('{nom}', '{#sections}', '{#puce}{texte}{/puce}', '{/sections}'));
+    expect(enLigne.enLigne).toEqual(['{#puce}', '{/puce}']);
+  });
+
+  it('trouve les balises placées dans l’en-tête de page', async () => {
+    const zip = new PizZip(docxAvec('{#sections}', '{/sections}'));
+    zip.file(
+      'word/header1.xml',
+      '<?xml version="1.0" encoding="UTF-8"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        + '<w:p><w:r><w:t>{nom}</w:t></w:r></w:p></w:hdr>',
+    );
+
+    expect((await verifierGabarit(zip.generate({ type: 'arraybuffer' }))).absentes).toEqual([]);
+  });
+
+  it('recolle une balise coupée en plusieurs morceaux par Word', () => {
+    expect(paragraphesXml('<w:p><w:r><w:t>{#pu</w:t></w:r><w:r><w:t xml:space="preserve">ce}</w:t></w:r></w:p><w:p/>'))
+      .toEqual(['{#puce}']);
   });
 
   it('donne un message générique pour une erreur inattendue', () => {

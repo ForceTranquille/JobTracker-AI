@@ -62,7 +62,7 @@ public sealed class GabaritCv : BaseEntity
 
     private void Appliquer(string nomFichier, byte[] contenu)
     {
-        var nom = Path.GetFileName(Guard.AgainstNullOrWhiteSpace(nomFichier, nameof(NomFichier), LongueurMaxNomFichier));
+        var nom = Guard.AgainstNullOrWhiteSpace(NettoyerNom(nomFichier), nameof(NomFichier), LongueurMaxNomFichier);
         if (!nom.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
         {
             throw new DomainException("Le gabarit doit être un document Word (.docx).");
@@ -86,7 +86,27 @@ public sealed class GabaritCv : BaseEntity
         TailleOctets = contenu.Length;
     }
 
-    /// <summary>Vérifie que le contenu est un .docx lisible, sans macro et de taille décompressée raisonnable.</summary>
+    /// <summary>
+    /// Garde le seul nom du fichier : sans dossier (séparateurs Windows ou Unix, quel que soit le serveur) ni
+    /// caractère de contrôle.
+    /// </summary>
+    private static string NettoyerNom(string? nomFichier)
+    {
+        if (string.IsNullOrWhiteSpace(nomFichier))
+        {
+            return string.Empty;
+        }
+
+        var nom = nomFichier.Replace('\\', '/');
+        nom = nom[(nom.LastIndexOf('/') + 1)..];
+        return new string(nom.Where(c => !char.IsControl(c)).ToArray()).Trim();
+    }
+
+    /// <summary>
+    /// Vérifie que le contenu est un .docx lisible, sans macro et de taille décompressée raisonnable. Les tailles
+    /// annoncées par l'archive pouvant être falsifiées, chaque fichier interne est réellement décompressé, en
+    /// s'arrêtant dès que la limite est dépassée.
+    /// </summary>
     private static void VerifierDocumentWord(byte[] contenu)
     {
         try
@@ -101,12 +121,20 @@ public sealed class GabaritCv : BaseEntity
 
             long total = 0;
             var aDocument = false;
+            var tampon = new byte[81_920];
             foreach (var entree in archive.Entries)
             {
-                total += entree.Length;
-                if (total > TailleDecompresseeMaxOctets)
+                using (var lecture = entree.Open())
                 {
-                    throw new DomainException("Le gabarit est trop volumineux une fois décompressé.");
+                    int lus;
+                    while ((lus = lecture.Read(tampon, 0, tampon.Length)) > 0)
+                    {
+                        total += lus;
+                        if (total > TailleDecompresseeMaxOctets)
+                        {
+                            throw new DomainException("Le gabarit est trop volumineux une fois décompressé.");
+                        }
+                    }
                 }
 
                 if (entree.FullName.Equals(PartieDocument, StringComparison.OrdinalIgnoreCase))

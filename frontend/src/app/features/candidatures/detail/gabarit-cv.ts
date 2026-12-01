@@ -1,17 +1,28 @@
 /**
  * Gabarit Word de l'utilisateur : son propre .docx, dont les balises sont remplies avec le CV adapté.
  *
- * Balises reconnues (syntaxe docxtemplater, une balise seule sur sa ligne pour les boucles) :
+ * Balises reconnues (syntaxe docxtemplater). Chaque balise de boucle (« # » et « / ») est SEULE sur sa ligne :
+ * ces lignes disparaissent du CV final. Une boucle écrite sur une seule ligne laisserait une ligne vide (ou une
+ * puce vide) pour chaque élément qui ne la concerne pas ; verifierGabarit le signale.
  *
- *   {nom}  {titre}
- *   {#introduction} {texte} {/introduction}   lignes placées avant la première section
+ *   {nom}
+ *   {titre}
+ *   {#introduction}        lignes placées avant la première section
+ *   {texte}
+ *   {/introduction}
  *   {#sections}
- *     {titre}                                  titre de la section (« Expérience professionnelle »)
- *     {#elements}
- *       {#entete} {texte} {/entete}            ligne d'en-tête de poste (« Employeur, ville (dates) : poste »)
- *       {#puce} {texte} {/puce}                élément de liste
- *       {#paragraphe} {texte} {/paragraphe}    paragraphe ordinaire
- *     {/elements}
+ *   {titre}                titre de la section (« Expérience professionnelle »)
+ *   {#elements}
+ *   {#entete}
+ *   {texte}                ligne d'en-tête de poste (« Employeur, ville (dates) : poste »)
+ *   {/entete}
+ *   {#puce}
+ *   {texte}                élément de liste
+ *   {/puce}
+ *   {#paragraphe}
+ *   {texte}                paragraphe ordinaire
+ *   {/paragraphe}
+ *   {/elements}
  *   {/sections}
  *
  * Tout le reste du document (coordonnées, photo, couleurs, polices, marges) est gardé tel quel.
@@ -45,8 +56,24 @@ export class ErreurGabarit extends Error {}
 /** Type MIME d'un document Word. */
 const TYPE_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-/** Balises minimales attendues dans un gabarit utile. */
+/** Balises sans lesquelles le CV perd l'essentiel. */
 const BALISES_ESSENTIELLES = ['{nom}', '{#sections}'];
+
+/** Balises dont l'absence fait disparaître une partie du CV (titre visé, lignes d'introduction). */
+const BALISES_CONSEILLEES = ['{titre}', '{#introduction}'];
+
+/** Parties du document dont le texte peut contenir des balises : corps, en-têtes et pieds de page. */
+const PARTIES_TEXTE = /^word\/(document|header\d*|footer\d*)\.xml$/;
+
+/** Résultat de la vérification d'un gabarit avant l'envoi. */
+export interface VerificationGabarit {
+  /** Balises essentielles absentes ({nom}, {#sections}). */
+  absentes: string[];
+  /** Balises conseillées absentes ({titre}, {#introduction}). */
+  conseillees: string[];
+  /** Balises de boucle qui partagent leur ligne avec autre chose (lignes ou puces vides à prévoir). */
+  enLigne: string[];
+}
 
 /**
  * Transforme le CV découpé en blocs en données pour le gabarit. Le premier paragraphe après le nom est le titre
@@ -165,12 +192,25 @@ export async function remplirGabarit(modele: ArrayBuffer, blocs: readonly BlocCv
   }
 }
 
+/** Texte de chaque paragraphe d'une partie XML de Word (les morceaux <w:t> d'un même <w:p> sont recollés). */
+export function paragraphesXml(xml: string): string[] {
+  return [...xml.matchAll(/<w:p[\s>][\s\S]*?<\/w:p>/g)].map((p) =>
+    [...p[0].matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((t) => t[1]).join(''),
+  );
+}
+
+/** Balises de boucle (« {#x} » ou « {/x} ») d'un paragraphe qui contient aussi autre chose. */
+function bouclesEnLigne(paragraphe: string): string[] {
+  const boucles = paragraphe.match(/\{[#/][^{}]*\}/g) ?? [];
+  return boucles.length > 0 && paragraphe.trim() !== boucles[0] ? boucles : [];
+}
+
 /**
- * Vérifie un gabarit avant de l'envoyer : lisible par docxtemplater et porteur des balises essentielles.
- * Retourne la liste des balises essentielles absentes (vide si tout va bien). Lève ErreurGabarit si le fichier
- * est illisible ou si une balise est mal formée.
+ * Vérifie un gabarit avant de l'envoyer : lisible par docxtemplater, balises bien formées, balises utiles présentes
+ * (corps, en-têtes et pieds de page compris) et boucles seules sur leur ligne. Lève ErreurGabarit si le fichier est
+ * illisible ou si une balise est mal formée.
  */
-export async function verifierGabarit(modele: ArrayBuffer): Promise<string[]> {
+export async function verifierGabarit(modele: ArrayBuffer): Promise<VerificationGabarit> {
   const [{ default: PizZip }, { default: Docxtemplater }] = await Promise.all([import('pizzip'), import('docxtemplater')]);
   let zip: InstanceType<typeof PizZip>;
   try {
@@ -179,12 +219,21 @@ export async function verifierGabarit(modele: ArrayBuffer): Promise<string[]> {
     throw new ErreurGabarit('Ce fichier n’est pas un document Word lisible (.docx).');
   }
   try {
-    const document = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true });
-    const texte = document.getFullText();
-    return BALISES_ESSENTIELLES.filter((balise) => !texte.includes(balise));
+    // La compilation suffit à détecter les balises mal formées.
+    new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true });
   } catch (erreur) {
     throw traduireErreurGabarit(erreur);
   }
+
+  const paragraphes = Object.keys(zip.files)
+    .filter((chemin) => PARTIES_TEXTE.test(chemin))
+    .flatMap((chemin) => paragraphesXml(zip.file(chemin)?.asText() ?? ''));
+  const texte = paragraphes.join('\n');
+  return {
+    absentes: BALISES_ESSENTIELLES.filter((balise) => !texte.includes(balise)),
+    conseillees: BALISES_CONSEILLEES.filter((balise) => !texte.includes(balise)),
+    enLigne: [...new Set(paragraphes.flatMap(bouclesEnLigne))],
+  };
 }
 
 /**
