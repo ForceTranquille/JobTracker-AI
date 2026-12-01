@@ -20,6 +20,15 @@ public static class ExtensionsSecurite
     public const int EssaisParMinuteParDefaut = 10;
 
     /// <summary>
+    /// Plafond global (toutes adresses confondues) = limite par adresse × ce facteur : il borne une attaque qui
+    /// changerait d'adresse à chaque essai, sans qu'un seul client puisse bloquer le propriétaire du compte.
+    /// </summary>
+    public const int FacteurPlafondGlobal = 6;
+
+    /// <summary>Chemin limité par le plafond global.</summary>
+    public const string CheminConnexion = "/api/auth/connexion";
+
+    /// <summary>
     /// Politique de sécurité du contenu de l'application Angular : scripts et données de la même origine
     /// seulement. Les styles en ligne restent permis (styles des composants Angular, impression du CV et de
     /// la lettre dans un cadre). <c>frame-ancestors 'self'</c> : aucun autre site ne peut afficher l'application
@@ -31,21 +40,27 @@ public static class ExtensionsSecurite
         + "frame-ancestors 'self'";
 
     /// <summary>
-    /// Limite les tentatives de connexion. La limite est globale (et non par adresse IP) : l'application n'a
-    /// qu'un compte, et l'adresse du client, transmise par le proxy, pourrait être falsifiée.
+    /// Limite les tentatives de connexion à deux niveaux : par adresse du client (un attaquant ne bloque que
+    /// lui-même) et un plafond global plus haut (l'adresse transmise par un proxy peut être falsifiée : changer
+    /// d'adresse à chaque essai ne permet pas de dépasser ce plafond).
     /// </summary>
     public static IServiceCollection AddSecuriteApi(this IServiceCollection services, IConfiguration configuration)
     {
         var essaisParMinute = configuration.GetValue(CleEssaisParMinute, EssaisParMinuteParDefaut);
 
+        var parAdresse = Math.Max(1, essaisParMinute);
+        var plafond = parAdresse * FacteurPlafondGlobal;
+
         services.AddRateLimiter(options =>
         {
-            options.AddFixedWindowLimiter(PolitiqueConnexion, fenetre =>
-            {
-                fenetre.PermitLimit = Math.Max(1, essaisParMinute);
-                fenetre.Window = TimeSpan.FromMinutes(1);
-                fenetre.QueueLimit = 0;
-            });
+            options.AddPolicy(PolitiqueConnexion, contexte => RateLimitPartition.GetFixedWindowLimiter(
+                contexte.Connection.RemoteIpAddress?.ToString() ?? "inconnue",
+                _ => FenetreUneMinute(parAdresse)));
+
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(contexte =>
+                contexte.Request.Path.Equals(CheminConnexion, StringComparison.OrdinalIgnoreCase)
+                    ? RateLimitPartition.GetFixedWindowLimiter("connexion-global", _ => FenetreUneMinute(plafond))
+                    : RateLimitPartition.GetNoLimiter("aucune"));
 
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (contexte, jeton) =>
@@ -74,6 +89,13 @@ public static class ExtensionsSecurite
         return services;
     }
 
+    private static FixedWindowRateLimiterOptions FenetreUneMinute(int permis) => new()
+    {
+        PermitLimit = permis,
+        Window = TimeSpan.FromMinutes(1),
+        QueueLimit = 0,
+    };
+
     /// <summary>
     /// Ajoute les en-têtes de sécurité à chaque réponse. La CSP n'est pas posée sur la documentation de l'API
     /// (Scalar, en développement seulement), qui charge ses propres scripts.
@@ -81,19 +103,30 @@ public static class ExtensionsSecurite
     public static IApplicationBuilder UseEntetesSecurite(this IApplicationBuilder app) =>
         app.Use(async (contexte, suivant) =>
         {
-            var entetes = contexte.Response.Headers;
-            entetes.XContentTypeOptions = "nosniff";
-            entetes.XFrameOptions = "SAMEORIGIN";
-            entetes["Referrer-Policy"] = "no-referrer";
-            entetes["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
-            entetes["Cross-Origin-Opener-Policy"] = "same-origin";
-
-            var chemin = contexte.Request.Path;
-            if (!chemin.StartsWithSegments("/scalar") && !chemin.StartsWithSegments("/openapi"))
+            // Posés au moment d'envoyer la réponse : le gestionnaire d'exceptions vide les en-têtes déjà posés,
+            // les réponses 500 les reçoivent donc aussi.
+            contexte.Response.OnStarting(() =>
             {
-                entetes.ContentSecurityPolicy = PolitiqueContenu;
-            }
+                AppliquerEntetes(contexte);
+                return Task.CompletedTask;
+            });
 
             await suivant(contexte);
         });
+
+    private static void AppliquerEntetes(HttpContext contexte)
+    {
+        var entetes = contexte.Response.Headers;
+        entetes.XContentTypeOptions = "nosniff";
+        entetes.XFrameOptions = "SAMEORIGIN";
+        entetes["Referrer-Policy"] = "no-referrer";
+        entetes["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
+        entetes["Cross-Origin-Opener-Policy"] = "same-origin";
+
+        var chemin = contexte.Request.Path;
+        if (!chemin.StartsWithSegments("/scalar") && !chemin.StartsWithSegments("/openapi"))
+        {
+            entetes.ContentSecurityPolicy = PolitiqueContenu;
+        }
+    }
 }

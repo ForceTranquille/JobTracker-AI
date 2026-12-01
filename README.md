@@ -292,16 +292,16 @@ Les erreurs sont renvoyées au format `application/problem+json` (RFC 9457) par 
 | 401 | Jeton absent, invalide ou expiré ; identifiants de connexion incorrects | Appel sans `Authorization` |
 | 404 | Ressource introuvable (`NotFoundException`) | Candidature inconnue |
 | 422 | Règle métier violée (`DomainException`) | Transition `Brouillon` → `Entrevue` |
-| 429 | Trop de tentatives de connexion (10 par minute par défaut, `Securite:Connexion:EssaisParMinute`) ; en-tête `Retry-After` | 11e essai de mot de passe dans la même minute |
+| 429 | Trop de tentatives de connexion (10 par minute et par adresse, 60 au total) ; en-tête `Retry-After` | 11e essai de mot de passe dans la même minute |
 | 503 | Service d'IA indisponible (`ServiceIaIndisponibleException`), titre « Service d'IA indisponible » ; si Anthropic répond par une erreur, le détail reprend le code HTTP, le type et le message du fournisseur (tronqué, jamais la clé) | Clé `Ia:CleApi` absente avec `Ia:Fournisseur=Claude` ; « L'API Claude a refusé la requête (HTTP 400, invalid_request_error). Message de Claude : Your credit balance is too low… » |
 | 503 | Source d'offres indisponible (`FournisseurOffresIndisponibleException`) ; message sans clé ni URL | Clés Adzuna invalides (HTTP 401) |
 | 500 | Erreur inattendue ; aucun détail technique hors de l'environnement `Development` | Base de données indisponible |
 
 ### Protections HTTP
 
-- **Tentatives de connexion limitées** : 10 par minute (`Securite:Connexion:EssaisParMinute`), puis 429 avec `Retry-After`. La limite est globale et non par adresse IP : l'application n'a qu'un compte, et l'adresse transmise par un proxy peut être falsifiée.
-- **Fermé par défaut** : `MapControllers().RequireAuthorization()` exige un jeton sur tous les contrôleurs, même si on oublie `[Authorize]` ; seule la connexion (`[AllowAnonymous]`) y échappe. `/health` et l'application Angular restent anonymes, et une route inconnue répond toujours 404.
-- **En-têtes de sécurité** sur toutes les réponses (`Securite/ExtensionsSecurite.cs`) : `Content-Security-Policy` (scripts de la même origine seulement, aucun plugin, aucun cadre externe), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` ; HSTS hors développement. Pour respecter la CSP, le script du thème est un fichier (`public/theme-initial.js`) et l'intégration du CSS critique est désactivée au build (elle repose sur un `onload` en ligne).
+- **Tentatives de connexion limitées** à deux niveaux, puis 429 avec `Retry-After` : 10 par minute et par adresse (`Securite:Connexion:EssaisParMinute`), pour qu'un attaquant ne bloque que lui-même, et un plafond global de 60 par minute, parce que l'adresse transmise par un proxy peut être falsifiée.
+- **Fermé par défaut** : `MapControllers().RequireAuthorization()` exige un jeton sur tous les contrôleurs, même si on oublie `[Authorize]` ; seule l'action de connexion (`[AllowAnonymous]`) y échappe ; un test le vérifie action par action. `/health` et l'application Angular restent anonymes, et une route inconnue répond toujours 404.
+- **En-têtes de sécurité** sur toutes les réponses, erreurs 500 comprises (posés à l'envoi) (`Securite/ExtensionsSecurite.cs`) : `Content-Security-Policy` (scripts de la même origine seulement, aucun plugin, aucun cadre externe), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` ; HSTS hors développement. Pour respecter la CSP, le script du thème est un fichier (`public/theme-initial.js`) et l'intégration du CSS critique est désactivée au build (elle repose sur un `onload` en ligne).
 - **Textes longs bornés** : CV et description d'offre à 50 000 caractères au plus.
 
 Exemple de réponse 400 :

@@ -60,11 +60,12 @@ public sealed class SecuriteTests(FabriqueApi fabrique) : IClassFixture<Fabrique
 
         Assert.NotEmpty(actions);
         Assert.All(actions, e => Assert.NotEmpty(e.Metadata.GetOrderedMetadata<IAuthorizeData>()));
+        // Vérifié action par action : une action ajoutée plus tard au contrôleur Auth ne serait pas anonyme.
         var anonymes = actions
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            .Select(e => e.Metadata.GetMetadata<ControllerActionDescriptor>()!.ControllerName)
-            .Distinct();
-        Assert.Equal(new[] { "Auth" }, anonymes.ToArray());
+            .Select(e => e.Metadata.GetMetadata<ControllerActionDescriptor>()!)
+            .Select(a => $"{a.ControllerName}.{a.ActionName}");
+        Assert.Equal(new[] { "Auth.Connexion" }, anonymes.ToArray());
     }
 }
 
