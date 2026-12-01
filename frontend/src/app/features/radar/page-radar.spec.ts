@@ -287,6 +287,7 @@ describe('PageRadar', () => {
     pays.dispatchEvent(new Event('change'));
     await fixture.whenStable();
     expect(racine.querySelector('#radar-pays-aide')?.textContent).toContain('Aucune source');
+    expect(pays.getAttribute('aria-describedby')).toBe('radar-pays-aide');
 
     racine.querySelector<HTMLFormElement>('form.recherche')!.dispatchEvent(new Event('submit'));
     http.expectOne('/api/radar/recherche').flush({ entreprises: [], motsCles: ['développeur'], nombreOffres: 0, erreurs: [], criteres: 'ma||', aucuneSource: true });
@@ -294,7 +295,14 @@ describe('PageRadar', () => {
     await fixture.whenStable();
 
     expect(racine.textContent).toContain('Aucune source d’offres pour ce pays');
+    expect(racine.textContent).toContain('Jooble');
+    expect(racine.querySelector('[role="status"]')?.textContent).toContain('Aucune source d’offres pour ce pays.');
     expect(racine.textContent).not.toContain('Élargissez la recherche');
+
+    pays.value = 'ca';
+    pays.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(pays.getAttribute('aria-describedby')).toBeNull();
     expect(racine.querySelector('.bilan')).toBeNull();
   });
 
