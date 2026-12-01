@@ -27,6 +27,9 @@ public sealed class EntrepriseRadar : BaseEntity
     /// <summary>Longueur maximale des notes.</summary>
     public const int LongueurMaxNotes = 4_000;
 
+    /// <summary>Longueur maximale de la clé des critères d'observation.</summary>
+    public const int LongueurMaxCriteres = 300;
+
     /// <summary>Constructeur réservé à EF Core.</summary>
     private EntrepriseRadar()
     {
@@ -70,6 +73,12 @@ public sealed class EntrepriseRadar : BaseEntity
 
     /// <summary>Date de la dernière observation des offres actives (UTC).</summary>
     public DateTime? OffresVuesLeUtc { get; private set; }
+
+    /// <summary>
+    /// Critères de la recherche qui a donné <see cref="OffresActives"/> (pays, lieu, métier, secteur) : la tendance
+    /// ne compare que des observations faites avec les mêmes critères.
+    /// </summary>
+    public string? CriteresObservation { get; private set; }
 
     /// <summary>Crée une entreprise sous le radar, au statut « À contacter ».</summary>
     /// <exception cref="DomainException">Si le nom est vide, trop long ou sans lettre ni chiffre.</exception>
@@ -137,13 +146,23 @@ public sealed class EntrepriseRadar : BaseEntity
     }
 
     /// <summary>
-    /// Enregistre le nombre d'offres actives observé. Quand il change, l'ancienne valeur est gardée comme point de
-    /// comparaison (la tendance) ; une observation identique ne fait que rafraîchir la date.
+    /// Enregistre le nombre d'offres actives observé avec des critères de recherche donnés. Avec les mêmes critères
+    /// qu'à la dernière observation, un nombre différent devient la nouvelle valeur et l'ancien sert de point de
+    /// comparaison (la tendance). Avec d'autres critères (autre ville, autre métier), le nombre repart comme nouvelle
+    /// base, sans tendance : comparer deux recherches différentes n'aurait pas de sens.
     /// </summary>
-    public void EnregistrerOffresActives(int nombre, DateTime observeLeUtc)
+    public void EnregistrerOffresActives(int nombre, string? criteres, DateTime observeLeUtc)
     {
         Guard.AgainstNegative(nombre, nameof(OffresActives));
-        if (OffresActives != nombre)
+        var cle = Guard.Optionnel(criteres, nameof(CriteresObservation), LongueurMaxCriteres) ?? string.Empty;
+
+        if (CriteresObservation != cle)
+        {
+            CriteresObservation = cle;
+            OffresActivesPrecedentes = null;
+            OffresActives = nombre;
+        }
+        else if (OffresActives != nombre)
         {
             OffresActivesPrecedentes = OffresActives;
             OffresActives = nombre;

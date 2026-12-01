@@ -9,6 +9,8 @@ public class EntrepriseRadarTests
 {
     private static readonly DateTime Lundi = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
 
+    private const string Criteres = "ca|montréal|21232|";
+
     [Fact]
     public void Creer_met_l_entreprise_au_statut_a_contacter()
     {
@@ -43,25 +45,41 @@ public class EntrepriseRadarTests
     {
         var entreprise = EntrepriseRadar.Creer("Desjardins");
 
-        entreprise.EnregistrerOffresActives(4, Lundi);
+        entreprise.EnregistrerOffresActives(4, Criteres, Lundi);
         Assert.Null(entreprise.Tendance);
 
-        entreprise.EnregistrerOffresActives(7, Lundi.AddDays(1));
+        entreprise.EnregistrerOffresActives(7, Criteres, Lundi.AddDays(1));
         Assert.Equal(3, entreprise.Tendance);
 
         // Même nombre : la tendance reste celle du dernier changement, seule la date bouge.
-        entreprise.EnregistrerOffresActives(7, Lundi.AddDays(2));
+        entreprise.EnregistrerOffresActives(7, Criteres, Lundi.AddDays(2));
         Assert.Equal(3, entreprise.Tendance);
         Assert.Equal(Lundi.AddDays(2), entreprise.OffresVuesLeUtc);
 
-        entreprise.EnregistrerOffresActives(5, Lundi.AddDays(3));
+        entreprise.EnregistrerOffresActives(5, Criteres, Lundi.AddDays(3));
         Assert.Equal(-2, entreprise.Tendance);
+    }
+
+    [Fact]
+    public void D_autres_criteres_de_recherche_repartent_sans_tendance()
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+        entreprise.EnregistrerOffresActives(4, Criteres, Lundi);
+        entreprise.EnregistrerOffresActives(6, Criteres, Lundi.AddDays(1));
+        Assert.Equal(2, entreprise.Tendance);
+
+        // Une recherche à Joliette n'est pas comparable à une recherche à Montréal.
+        entreprise.EnregistrerOffresActives(1, "ca|joliette||", Lundi.AddDays(2));
+
+        Assert.Equal(1, entreprise.OffresActives);
+        Assert.Null(entreprise.Tendance);
+        Assert.Equal("ca|joliette||", entreprise.CriteresObservation);
     }
 
     [Fact]
     public void EnregistrerOffresActives_refuse_un_nombre_negatif()
     {
-        Assert.Throws<DomainException>(() => EntrepriseRadar.Creer("A").EnregistrerOffresActives(-1, Lundi));
+        Assert.Throws<DomainException>(() => EntrepriseRadar.Creer("A").EnregistrerOffresActives(-1, Criteres, Lundi));
     }
 
     [Fact]

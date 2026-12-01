@@ -32,6 +32,7 @@ internal sealed class EntrepriseRadarConfiguration : IEntityTypeConfiguration<En
         builder.Property(e => e.OffresActives);
         builder.Property(e => e.OffresActivesPrecedentes);
         builder.Property(e => e.OffresVuesLeUtc);
+        builder.Property(e => e.CriteresObservation).HasMaxLength(EntrepriseRadar.LongueurMaxCriteres);
         builder.Property(e => e.CreatedAtUtc).IsRequired();
         builder.Property(e => e.UpdatedAtUtc);
 

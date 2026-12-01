@@ -129,6 +129,10 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("CriteresObservation")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(200)

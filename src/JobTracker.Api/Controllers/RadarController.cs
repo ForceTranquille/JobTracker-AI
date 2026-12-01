@@ -57,7 +57,7 @@ public sealed class RadarController(ISender sender) : ControllerBase
         => Ok(await sender.Send(new ListerFavorisRadarQuery(), cancellationToken));
 
     /// <summary>Garde une entreprise sous le radar ; si elle y est déjà (même nom), retourne son identifiant.</summary>
-    /// <param name="requete">Nom, ville, secteur et nombre d'offres actives.</param>
+    /// <param name="requete">Nom, ville, secteur, nombre d'offres actives et clé des critères de la recherche.</param>
     /// <param name="cancellationToken">Jeton d'annulation.</param>
     /// <response code="200">Favori créé ou existant.</response>
     /// <response code="400">Données invalides.</response>
@@ -69,7 +69,7 @@ public sealed class RadarController(ISender sender) : ControllerBase
         AjouterFavoriRadarRequete requete,
         CancellationToken cancellationToken)
         => Ok(new IdentifiantRessource(await sender.Send(
-            new AjouterFavoriRadarCommand(requete.Nom, requete.Ville, requete.Secteur, requete.OffresActives),
+            new AjouterFavoriRadarCommand(requete.Nom, requete.Ville, requete.Secteur, requete.OffresActives, requete.Criteres),
             cancellationToken)));
 
     /// <summary>Met à jour la fiche d'un favori : statut, page carrières, contact et notes.</summary>

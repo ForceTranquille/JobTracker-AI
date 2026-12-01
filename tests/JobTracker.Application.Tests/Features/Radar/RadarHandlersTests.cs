@@ -7,6 +7,7 @@ using JobTracker.Application.Features.Radar.SupprimerFavori;
 using JobTracker.Application.Tests.Fakes;
 using JobTracker.Domain.Entities;
 using JobTracker.Domain.Enums;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace JobTracker.Application.Tests.Features.Radar;
 
@@ -21,7 +22,7 @@ public class RadarHandlersTests
         new(id, titre, entreprise, lieu, $"https://exemple.test/{id}", "extrait", new DateOnly(2026, 11, jour));
 
     private RechercherEntreprisesRadarCommandHandler Handler(params IFournisseurOffres[] autres) =>
-        new([_fournisseur, .. autres], _favoris, _unitOfWork, _temps);
+        new([_fournisseur, .. autres], _favoris, _unitOfWork, _temps, NullLogger<RechercherEntreprisesRadarCommandHandler>.Instance);
 
     [Fact]
     public async Task Regroupe_les_offres_par_employeur_et_classe_par_nombre_d_offres()
@@ -78,14 +79,15 @@ public class RadarHandlersTests
         var resultat = await Handler(jooble).Handle(new RechercherEntreprisesRadarCommand("Laval", null, ".NET", null), CancellationToken.None);
 
         Assert.Equal(["Mirego"], resultat.Entreprises.Select(e => e.Nom));
-        Assert.Contains(resultat.Erreurs, e => e.StartsWith("Adzuna (« .NET »)", StringComparison.Ordinal));
+        Assert.Equal(["Adzuna : Source simulée en panne pour Laval."], resultat.Erreurs);
     }
 
     [Fact]
     public async Task Enregistre_les_offres_des_favoris_retrouves_et_donne_la_tendance()
     {
         var favori = EntrepriseRadar.Creer("Desjardins");
-        favori.EnregistrerOffresActives(1, new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc));
+        favori.EnregistrerOffresActives(
+            1, RechercherEntreprisesRadarCommandHandler.CleCriteres("ca", null, null, null), new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc));
         favori.ChangerStatut(StatutRadar.Contactee);
         _favoris.Entreprises.Add(favori);
         _fournisseur.Offres.AddRange([Offre("1", "Desjardins inc."), Offre("2", "Desjardins"), Offre("3", "CGI")]);
@@ -99,6 +101,65 @@ public class RadarHandlersTests
         Assert.Equal(2, favori.OffresActives);
         Assert.Null(resultat.Entreprises.Single(e => e.Nom == "CGI").FavoriId);
         Assert.Equal(1, _unitOfWork.NombreSauvegardes);
+    }
+
+    [Fact]
+    public async Task Un_favori_couvrant_plusieurs_groupes_est_observe_une_seule_fois()
+    {
+        var desjardins = EntrepriseRadar.Creer("Desjardins");
+        var assurances = EntrepriseRadar.Creer("Desjardins Assurances");
+        _favoris.Entreprises.AddRange([desjardins, assurances]);
+        _fournisseur.Offres.AddRange(
+        [
+            Offre("1", "Desjardins"), Offre("2", "Desjardins"), Offre("3", "Desjardins"),
+            Offre("4", "Desjardins Assurances"), Offre("5", "Desjardins Assurances"),
+            Offre("6", "Mouvement Desjardins"),
+        ]);
+
+        var resultat = await Handler().Handle(new RechercherEntreprisesRadarCommand(null, null, null, null), CancellationToken.None);
+
+        // Nom identique en priorité : chaque groupe va au bon favori ; « Mouvement Desjardins » rejoint Desjardins.
+        Assert.Equal(4, desjardins.OffresActives);
+        Assert.Equal(2, assurances.OffresActives);
+        Assert.Equal(assurances.Id, resultat.Entreprises.Single(e => e.Nom == "Desjardins Assurances").FavoriId);
+        Assert.Equal(desjardins.Id, resultat.Entreprises.Single(e => e.Nom == "Mouvement Desjardins").FavoriId);
+        Assert.Equal(1, _unitOfWork.NombreSauvegardes);
+
+        // Même recherche, mêmes résultats : la tendance est stable, pas faussée par l'ordre des groupes.
+        await Handler().Handle(new RechercherEntreprisesRadarCommand(null, null, null, null), CancellationToken.None);
+        Assert.Equal(4, desjardins.OffresActives);
+        Assert.Null(desjardins.Tendance);
+    }
+
+    [Fact]
+    public async Task Une_source_en_panne_n_est_plus_interrogee_pour_les_intitules_suivants()
+    {
+        _fournisseur.LieuxEnPanne.Add("Laval");
+
+        var resultat = await Handler().Handle(new RechercherEntreprisesRadarCommand("Laval", null, null, "21232"), CancellationToken.None);
+
+        Assert.Single(_fournisseur.Criteres);
+        Assert.Single(resultat.Erreurs);
+    }
+
+    [Fact]
+    public async Task La_meme_annonce_sur_deux_sources_n_est_comptee_qu_une_fois()
+    {
+        var jooble = new FakeFournisseurOffres { Nom = "Jooble" };
+        _fournisseur.Offres.Add(Offre("a1", "Mirego"));
+        jooble.Offres.Add(Offre("a1", "Mirego") with { IdExterne = "j-77" });
+
+        var resultat = await Handler(jooble).Handle(new RechercherEntreprisesRadarCommand(null, null, null, null), CancellationToken.None);
+
+        Assert.Equal(1, resultat.Entreprises.Single().NombreOffres);
+    }
+
+    [Fact]
+    public void La_cle_des_criteres_ignore_la_casse_et_les_espaces()
+    {
+        Assert.Equal(
+            RechercherEntreprisesRadarCommandHandler.CleCriteres("ca", " Montréal ", "21232", "Banque"),
+            RechercherEntreprisesRadarCommandHandler.CleCriteres("ca", "montréal", "21232 ", "banque"));
     }
 
     [Fact]

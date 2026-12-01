@@ -4,6 +4,7 @@ using JobTracker.Application.Dtos;
 using JobTracker.Domain.Entities;
 using JobTracker.Domain.Referentiels;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace JobTracker.Application.Features.Radar.RechercherEntreprises;
 
@@ -17,16 +18,24 @@ namespace JobTracker.Application.Features.Radar.RechercherEntreprises;
 /// des intitulés généraux des TI. Au plus <see cref="MaxRecherches"/> intitulés par source.
 /// </para>
 /// <para>
-/// Une source en échec est signalée dans <see cref="RechercheRadarDto.Erreurs"/> sans arrêter les autres. Les
-/// employeurs anonymes (« Confidentiel »…) sont écartés. Pour chaque favori retrouvé, le nombre d'offres est
-/// enregistré, ce qui alimente la tendance affichée sur sa fiche.
+/// Une source en échec est signalée une seule fois dans <see cref="RechercheRadarDto.Erreurs"/> et n'est plus
+/// interrogée pour les intitulés suivants (quota atteint, clé refusée…), sans arrêter les autres sources. Une même
+/// annonce publiée sur deux sources (même lien) n'est comptée qu'une fois. Les employeurs anonymes
+/// (« Confidentiel »…) sont écartés.
+/// </para>
+/// <para>
+/// Favoris : chaque groupe d'offres est rattaché au plus à un favori (nom identique en priorité, sinon nom
+/// contenu : « Desjardins » couvre « Mouvement Desjardins »). Le nombre d'offres d'un favori est la somme de ses
+/// groupes, enregistré une seule fois par recherche avec la clé des critères : la tendance ne compare que des
+/// recherches faites avec les mêmes critères.
 /// </para>
 /// </remarks>
 public sealed class RechercherEntreprisesRadarCommandHandler(
     IEnumerable<IFournisseurOffres> fournisseurs,
     IEntrepriseRadarRepository favorisRepository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : IRequestHandler<RechercherEntreprisesRadarCommand, RechercheRadarDto>
+    TimeProvider timeProvider,
+    ILogger<RechercherEntreprisesRadarCommandHandler> logger) : IRequestHandler<RechercherEntreprisesRadarCommand, RechercheRadarDto>
 {
     /// <summary>Nombre maximal d'intitulés cherchés par source.</summary>
     public const int MaxRecherches = 4;
@@ -56,27 +65,38 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
         var motsCles = Intitules(request.CodeCnp, request.Secteur);
         var pays = PaysRecherche.Normaliser(request.Pays);
         var lieu = request.Lieu?.Trim() ?? string.Empty;
+        var criteres = CleCriteres(pays, lieu, request.CodeCnp, request.Secteur);
         var erreurs = new List<string>();
 
-        // Offres dédoublonnées par source et identifiant externe (un même poste revient pour plusieurs intitulés).
+        // Offres dédoublonnées par source et identifiant (un même poste revient pour plusieurs intitulés), puis par
+        // lien (la même annonce sur deux sources).
         var offres = new Dictionary<(string Source, string Id), (string Source, OffreExterne Offre)>();
+        var liens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var fournisseur in fournisseurs.Where(f => f.PrendEnCharge(pays)))
         {
             foreach (var motCle in motsCles)
             {
+                IReadOnlyList<OffreExterne> trouvees;
                 try
                 {
-                    var trouvees = await fournisseur.RechercherAsync(
+                    trouvees = await fournisseur.RechercherAsync(
                         new CritereRecherche(motCle, lieu, JoursMax, OffresParRecherche, pays),
                         cancellationToken);
-                    foreach (var offre in trouvees)
-                    {
-                        offres.TryAdd((fournisseur.Nom, offre.IdExterne), (fournisseur.Nom, offre));
-                    }
                 }
                 catch (FournisseurOffresIndisponibleException ex)
                 {
-                    erreurs.Add($"{fournisseur.Nom} (« {motCle} ») : {ex.Message}");
+                    logger.LogWarning(ex, "Radar : la source {Source} est indisponible ({MotCle}).", fournisseur.Nom, motCle);
+                    erreurs.Add($"{fournisseur.Nom} : {ex.Message}");
+                    break;
+                }
+
+                foreach (var offre in trouvees)
+                {
+                    if (!offres.ContainsKey((fournisseur.Nom, offre.IdExterne))
+                        && (string.IsNullOrWhiteSpace(offre.Url) || liens.Add(offre.Url.Trim())))
+                    {
+                        offres[(fournisseur.Nom, offre.IdExterne)] = (fournisseur.Nom, offre);
+                    }
                 }
             }
         }
@@ -85,55 +105,71 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
             .Select(o => (o.Source, o.Offre, Cle: EntrepriseSuivie.Normaliser(o.Offre.NomEntreprise)))
             .Where(o => o.Cle.Length > 0 && !_anonymes.Contains(o.Cle))
             .GroupBy(o => o.Cle)
+            .Select(g => new Groupe(
+                g.Key,
+                g.GroupBy(o => o.Offre.NomEntreprise.Trim()).OrderByDescending(n => n.Count()).First().Key,
+                g.OrderByDescending(o => o.Offre.DatePublication ?? DateOnly.MinValue).ToList()))
             .ToList();
 
+        // Un groupe → au plus un favori : nom normalisé identique en priorité, sinon nom contenu.
         var favoris = await favorisRepository.ListerAsync(cancellationToken);
-        var maintenant = timeProvider.GetUtcNow().UtcDateTime;
-        var favorisMisAJour = false;
-
-        var resultats = new List<ResultatRadarDto>(groupes.Count);
+        var favoriDuGroupe = new Dictionary<string, EntrepriseRadar>(StringComparer.Ordinal);
         foreach (var groupe in groupes)
         {
-            var liste = groupe
-                .OrderByDescending(o => o.Offre.DatePublication ?? DateOnly.MinValue)
-                .ToList();
-            var nom = groupe
-                .GroupBy(o => o.Offre.NomEntreprise.Trim())
-                .OrderByDescending(g => g.Count())
-                .First().Key;
-
-            var favori = favoris.FirstOrDefault(f => f.Correspond(nom));
+            var favori = favoris.FirstOrDefault(f => EntrepriseSuivie.Normaliser(f.Nom) == groupe.Cle)
+                ?? favoris.FirstOrDefault(f => f.Correspond(groupe.Nom));
             if (favori is not null)
             {
-                favori.EnregistrerOffresActives(liste.Count, maintenant);
-                favorisMisAJour = true;
+                favoriDuGroupe[groupe.Cle] = favori;
             }
-
-            resultats.Add(new ResultatRadarDto(
-                nom,
-                liste.Count,
-                Distincts(liste.Select(o => o.Offre.Titre)),
-                Distincts(liste.Select(o => o.Offre.Lieu)),
-                Distincts(liste.Select(o => o.Source), int.MaxValue),
-                liste[0].Offre.DatePublication,
-                liste[0].Offre.Url,
-                favori?.Id,
-                favori?.Statut,
-                favori?.Tendance));
         }
 
-        if (favorisMisAJour)
+        // Une seule observation par favori : la somme de ses groupes.
+        var maintenant = timeProvider.GetUtcNow().UtcDateTime;
+        var observations = groupes
+            .Where(g => favoriDuGroupe.ContainsKey(g.Cle))
+            .GroupBy(g => favoriDuGroupe[g.Cle])
+            .ToList();
+        foreach (var observation in observations)
+        {
+            observation.Key.EnregistrerOffresActives(observation.Sum(g => g.Offres.Count), criteres, maintenant);
+        }
+
+        if (observations.Count > 0)
         {
             await unitOfWork.SauvegarderAsync(cancellationToken);
         }
 
-        var tries = resultats
+        var resultats = groupes
+            .Select(g =>
+            {
+                var favori = favoriDuGroupe.GetValueOrDefault(g.Cle);
+                return new ResultatRadarDto(
+                    g.Nom,
+                    g.Offres.Count,
+                    Distincts(g.Offres.Select(o => o.Offre.Titre)),
+                    Distincts(g.Offres.Select(o => o.Offre.Lieu)),
+                    Distincts(g.Offres.Select(o => o.Source), int.MaxValue),
+                    g.Offres[0].Offre.DatePublication,
+                    g.Offres[0].Offre.Url,
+                    favori?.Id,
+                    favori?.Statut,
+                    favori?.Tendance);
+            })
             .OrderByDescending(r => r.NombreOffres)
             .ThenBy(r => r.Nom, StringComparer.CurrentCultureIgnoreCase)
             .Take(MaxEntreprises)
             .ToList();
-        return new RechercheRadarDto(tries, motsCles, offres.Count, erreurs);
+        return new RechercheRadarDto(resultats, motsCles, offres.Count, erreurs, criteres);
     }
+
+    /// <summary>
+    /// Clé des critères d'une recherche (pays, lieu, métier, secteur), en minuscules : deux recherches de même clé
+    /// sont comparables pour la tendance.
+    /// </summary>
+    public static string CleCriteres(string pays, string? lieu, string? codeCnp, string? secteur) =>
+        string.Join('|', pays, lieu?.Trim() ?? string.Empty, codeCnp?.Trim() ?? string.Empty, secteur?.Trim() ?? string.Empty)
+            .ToLowerInvariant();
 
     /// <summary>
     /// Intitulés à chercher : ceux du code CNP (suivis du secteur s'il est saisi), sinon le secteur seul, sinon
@@ -160,4 +196,7 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
             .Take(maximum)
             .ToList();
+
+    /// <summary>Offres d'un même employeur.</summary>
+    private sealed record Groupe(string Cle, string Nom, List<(string Source, OffreExterne Offre, string Cle)> Offres);
 }

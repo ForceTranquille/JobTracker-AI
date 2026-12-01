@@ -29,6 +29,7 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     OffresActives = table.Column<int>(type: "int", nullable: true),
                     OffresActivesPrecedentes = table.Column<int>(type: "int", nullable: true),
                     OffresVuesLeUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    CriteresObservation = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
                     CreatedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     UpdatedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
