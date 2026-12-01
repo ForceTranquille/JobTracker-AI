@@ -30,6 +30,18 @@ public sealed class EntrepriseRadar : BaseEntity
     /// <summary>Longueur maximale de la clé des critères d'observation.</summary>
     public const int LongueurMaxCriteres = 300;
 
+    /// <summary>Libellés des statuts, repris dans la chronologie.</summary>
+    public static readonly IReadOnlyDictionary<StatutRadar, string> LibellesStatut = new Dictionary<StatutRadar, string>
+    {
+        [StatutRadar.AContacter] = "À contacter",
+        [StatutRadar.Contactee] = "Contactée",
+        [StatutRadar.CandidatureEnvoyee] = "Candidature envoyée",
+        [StatutRadar.EnDiscussion] = "En discussion",
+        [StatutRadar.PasPourMoi] = "Pas pour moi",
+    };
+
+    private readonly List<EvenementRadar> _evenements = [];
+
     /// <summary>Constructeur réservé à EF Core.</summary>
     private EntrepriseRadar()
     {
@@ -80,6 +92,9 @@ public sealed class EntrepriseRadar : BaseEntity
     /// </summary>
     public string? CriteresObservation { get; private set; }
 
+    /// <summary>Chronologie de la démarche (changements de statut et démarches notées).</summary>
+    public IReadOnlyCollection<EvenementRadar> Evenements => _evenements.AsReadOnly();
+
     /// <summary>Crée une entreprise sous le radar, au statut « À contacter ».</summary>
     /// <exception cref="DomainException">Si le nom est vide, trop long ou sans lettre ni chiffre.</exception>
     public static EntrepriseRadar Creer(string nom, string? ville = null, string? secteur = null)
@@ -101,8 +116,8 @@ public sealed class EntrepriseRadar : BaseEntity
     /// <summary>Indique si un nom d'employeur désigne cette entreprise (mêmes règles qu'une entreprise suivie).</summary>
     public bool Correspond(string? nomEntreprise) => EntrepriseSuivie.Creer(Nom).Correspond(nomEntreprise);
 
-    /// <summary>Change le statut de la démarche.</summary>
-    public void ChangerStatut(StatutRadar statut)
+    /// <summary>Change le statut de la démarche ; le changement est ajouté à la chronologie.</summary>
+    public void ChangerStatut(StatutRadar statut, DateTime survenuLeUtc)
     {
         if (!Enum.IsDefined(statut))
         {
@@ -111,9 +126,21 @@ public sealed class EntrepriseRadar : BaseEntity
 
         if (statut != Statut)
         {
+            _evenements.Add(EvenementRadar.Creer(
+                Id, $"Statut : {LibellesStatut[Statut]} → {LibellesStatut[statut]}", automatique: true, survenuLeUtc));
             Statut = statut;
             MarquerModifie();
         }
+    }
+
+    /// <summary>Note une démarche dans la chronologie (« Appel avec la recruteuse », « Courriel envoyé »).</summary>
+    /// <exception cref="DomainException">Si la description est vide ou trop longue.</exception>
+    public EvenementRadar NoterDemarche(string description, DateTime survenuLeUtc)
+    {
+        var evenement = EvenementRadar.Creer(Id, description, automatique: false, survenuLeUtc);
+        _evenements.Add(evenement);
+        MarquerModifie();
+        return evenement;
     }
 
     /// <summary>Met à jour la fiche (champs facultatifs : vide = effacé).</summary>

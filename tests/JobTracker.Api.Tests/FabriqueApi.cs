@@ -92,6 +92,9 @@ public class FabriqueApi : WebApplicationFactory<Program>
         builder.UseSetting("Offres:Adzuna:AppKey", string.Empty);
         builder.UseSetting("Offres:Collecte:Active", "false");
 
+        // Radar : aucun téléchargement des contrats publics du SEAO pendant les tests.
+        builder.UseSetting("Radar:Seao:Active", "false");
+
         builder.ConfigureTestServices(services =>
         {
             // Retire l'enregistrement SQL Server : les options du contexte et, depuis EF Core 9,
