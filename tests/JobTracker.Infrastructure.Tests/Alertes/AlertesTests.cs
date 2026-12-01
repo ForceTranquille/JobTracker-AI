@@ -153,7 +153,8 @@ public class AlertesTests
         Assert.Contains("Québec, hybride, trouvée il y a 2 jours", texte);
 
         var html = MessageRecapitulatif.CorpsHtml(Recap);
-        Assert.Contains("Développeur &lt;Angular&gt;", html);
+        // WebUtility.HtmlEncode code aussi les accents (&#233;) : on vérifie seulement le balisage neutralisé.
+        Assert.Contains("&lt;Angular&gt;", html);
         Assert.DoesNotContain("<Angular>", html);
     }
 
