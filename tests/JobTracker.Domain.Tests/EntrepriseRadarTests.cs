@@ -224,19 +224,6 @@ public class EntrepriseRadarTests
     }
 
     [Fact]
-    public void Un_contact_linkedin_garde_un_profil_valide_et_tronque_les_textes_trop_longs()
-    {
-        var contact = ContactLinkedIn.Creer(" Julie ", "Roy", new string('a', 300), "Recruteuse TI", "javascript:alert(1)", null);
-
-        Assert.Equal("Julie Roy", contact.NomComplet);
-        Assert.Equal(ContactLinkedIn.LongueurMaxTexte, contact.Entreprise!.Length);
-        Assert.Null(contact.Url);
-        Assert.Equal("https://www.linkedin.com/in/julie", ContactLinkedIn.Creer("Julie", null, null, null, "https://www.linkedin.com/in/julie", null).Url);
-        Assert.Equal("Roy", ContactLinkedIn.Creer(null, "Roy", null, null, null, null).NomComplet);
-        Assert.Throws<DomainException>(() => ContactLinkedIn.Creer(" ", null, "CGI", null, null, null));
-    }
-
-    [Fact]
     public void Les_codes_cnp_sont_uniques_et_ont_des_intitules()
     {
         Assert.Equal(CodesCnp.Tous.Count, CodesCnp.Tous.Select(c => c.Code).Distinct().Count());

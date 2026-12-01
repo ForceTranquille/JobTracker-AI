@@ -6,17 +6,14 @@ import { OptionsRequete, contexteOptions } from '../http/contexte-http';
 import {
   AjouterFavoriRadarRequete,
   CodeCnp,
-  ContactsEntreprise,
   CourrielSpontane,
   EntrepriseRadar,
   IdentifiantRessource,
-  ImportContacts,
   ModifierFavoriRadarRequete,
   NoterEtapeRadarRequete,
   ProchaineEtapeRadar,
   RechercheRadar,
   RechercheRadarRequete,
-  ResumeContacts,
   SignalContrats,
 } from '../models/api.models';
 
@@ -66,25 +63,6 @@ export class ServiceRadar {
 
   redigerCourriel(id: string, options?: OptionsRequete): Observable<CourrielSpontane> {
     return this.http.post<CourrielSpontane>(`${this.url}/favoris/${id}/courriel`, null, { context: contexteOptions(options) });
-  }
-
-  resumeContacts(): Observable<ResumeContacts> {
-    return this.http.get<ResumeContacts>(`${this.url}/contacts`);
-  }
-
-  importerContacts(fichier: File, options?: OptionsRequete): Observable<ImportContacts> {
-    const formulaire = new FormData();
-    formulaire.append('fichier', fichier, fichier.name);
-    return this.http.put<ImportContacts>(`${this.url}/contacts`, formulaire, { context: contexteOptions(options) });
-  }
-
-  supprimerContacts(): Observable<void> {
-    return this.http.delete<void>(`${this.url}/contacts`);
-  }
-
-  /** Relations LinkedIn par entreprise ; silencieux : un signal manquant ne doit pas gêner la page. */
-  contactsDans(noms: string[]): Observable<ContactsEntreprise[]> {
-    return this.http.post<ContactsEntreprise[]>(`${this.url}/contacts/correspondances`, { noms }, { context: contexteOptions({ silencieux: true }) });
   }
 
   /** Contrats publics récents par entreprise (SEAO) ; silencieux, pour la même raison. */

@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { ContactLinkedIn, ContratPublic, DateIso } from '../../core/models/api.models';
+import { ContratPublic, DateIso } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 import { LIBELLES_STATUT_RADAR } from '../../shared/libelles';
 import { Avatar } from '../../shared/ui/avatar';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 import { dateCourte, echeance } from './etapes-radar';
-import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, libelleOffres, tendance } from './liens-radar';
+import { libelleContrat, lienCarrieres, lienRecruteur, lienRelations, libelleOffres, tendance } from './liens-radar';
 
 let compteurCartes = 0;
 
@@ -91,18 +91,8 @@ export interface CarteRadar {
         </div>
       }
 
-      @if (texteContacts() || contrat()) {
+      @if (contrat()) {
         <ul class="signaux" aria-label="Signaux">
-          @if (texteContacts(); as t) {
-            <li class="signal signal--contacts">
-              <app-icone nom="profil" [taille]="14" />
-              @if (contacts()[0].url; as url) {
-                <a [href]="url" target="_blank" rel="noopener noreferrer">{{ t }}<span class="cdk-visually-hidden"> (profil LinkedIn, nouvel onglet)</span></a>
-              } @else {
-                <span>{{ t }}</span>
-              }
-            </li>
-          }
           @if (contrat(); as c) {
             <li class="signal signal--contrat" [attr.title]="c.titre">
               <app-icone nom="salaire" [taille]="14" /><span>{{ texteContrat() }}</span>
@@ -125,6 +115,9 @@ export interface CarteRadar {
         >
           {{ entreprise().statut ? 'Ouvrir la fiche' : 'Garder sous le radar' }}
         </button>
+        <a class="lien" [href]="relations()" target="_blank" rel="noopener noreferrer">
+          <app-icone nom="profil" [taille]="14" />Mes relations ici<span class="cdk-visually-hidden"> chez {{ entreprise().nom }} sur LinkedIn (ouvre un nouvel onglet)</span>
+        </a>
         <a class="lien" [href]="recruteur()" target="_blank" rel="noopener noreferrer">
           <app-icone nom="profil" [taille]="14" />Recruteur sur LinkedIn<span class="cdk-visually-hidden"> (ouvre un nouvel onglet)</span>
         </a>
@@ -187,8 +180,6 @@ export interface CarteRadar {
       border-radius: var(--rayon-md); font-size: var(--texte-sm); line-height: 1.35;
     }
     .signal app-icone { flex: none; margin-top: 2px; }
-    .signal--contacts { background: var(--couleur-accent-discret); color: var(--couleur-accent-texte); }
-    .signal--contacts a { color: inherit; }
     .signal--contrat { background: var(--couleur-surface-discrete); }
     .actions {
       display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--espace-3);
@@ -205,8 +196,6 @@ export interface CarteRadar {
 export class CarteEntrepriseRadar {
   readonly entreprise = input.required<CarteRadar>();
   readonly ajoutEnCours = input(false);
-  /** Relations LinkedIn qui travaillent dans l'entreprise. */
-  readonly contacts = input<ContactLinkedIn[]>([]);
   /** Contrat public récent le plus pertinent, s'il y en a un. */
   readonly contrat = input<ContratPublic | null>(null);
   /** Garder l'entreprise sous le radar (carte sans statut). */
@@ -219,8 +208,8 @@ export class CarteEntrepriseRadar {
   protected readonly offres = computed(() => libelleOffres(this.entreprise().nombreOffres));
   protected readonly evolution = computed(() => tendance(this.entreprise().tendance));
   protected readonly recruteur = computed(() => lienRecruteur(this.entreprise().nom));
+  protected readonly relations = computed(() => lienRelations(this.entreprise().nom));
   protected readonly carrieres = computed(() => lienCarrieres(this.entreprise().nom, this.entreprise().siteCarrieres));
-  protected readonly texteContacts = computed(() => libelleContacts(this.contacts(), this.entreprise().nom));
   protected readonly texteContrat = computed(() => {
     const c = this.contrat();
     return c ? libelleContrat(c, this.entreprise().nom) : '';

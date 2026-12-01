@@ -29,5 +29,5 @@ public sealed record NoterDemarcheRadarRequete(EtapeRadar Etape, string? Descrip
 /// <summary>Prochaine étape prévue d'un favori ; une action vide l'efface.</summary>
 public sealed record ProchaineEtapeRadarRequete(string? Action, DateOnly? Le);
 
-/// <summary>Noms d'entreprises pour lesquels chercher des signaux (contacts, contrats publics).</summary>
+/// <summary>Noms d'entreprises pour lesquels chercher des signaux (contrats publics).</summary>
 public sealed record NomsEntreprisesRequete(IReadOnlyList<string> Noms);

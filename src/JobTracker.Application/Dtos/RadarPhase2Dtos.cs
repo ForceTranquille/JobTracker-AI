@@ -19,20 +19,6 @@ public sealed record EvenementRadarDto(Guid Id, EtapeRadar Etape, string? Descri
     }
 }
 
-/// <summary>Bilan d'un import des relations LinkedIn.</summary>
-/// <param name="NombreImportes">Relations enregistrées.</param>
-/// <param name="NombreIgnores">Lignes ignorées (sans nom).</param>
-public sealed record ImportContactsDto(int NombreImportes, int NombreIgnores);
-
-/// <summary>Relations LinkedIn importées : nombre et date du dernier import.</summary>
-public sealed record ResumeContactsDto(int Nombre, DateTime? ImporteLeUtc);
-
-/// <summary>Relation LinkedIn qui travaille dans une entreprise (avec le nom d'entreprise tel qu'écrit sur LinkedIn).</summary>
-public sealed record ContactLinkedInDto(string NomComplet, string? Poste, string? Url, string? Entreprise);
-
-/// <summary>Relations connues dans une entreprise.</summary>
-public sealed record ContactsEntrepriseDto(string Nom, IReadOnlyList<ContactLinkedInDto> Contacts);
-
 /// <summary>Contrat public récent d'une entreprise.</summary>
 public sealed record ContratPublicDto(string Fournisseur, string? Acheteur, string? Titre, decimal? Montant, DateOnly? Date);
 

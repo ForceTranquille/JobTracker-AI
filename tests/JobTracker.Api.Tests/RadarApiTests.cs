@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 
 namespace JobTracker.Api.Tests;
@@ -98,7 +97,6 @@ public sealed class RadarApiTests
 /// <summary>Phase 2 du radar par l'API : chronologie, relations LinkedIn, courriel spontané et contrats publics.</summary>
 public sealed class RadarSuiviApiTests
 {
-    private const string Export = "Notes:\nTexte\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nJulie,Roy,https://www.linkedin.com/in/julie,,CGI inc.,Recruteuse TI,12 Mar 2024\n";
 
     private static async Task<Guid> AjouterFavoriAsync(HttpClient client, string nom) =>
         (await (await client.PostAsJsonAsync("/api/radar/favoris", new { nom })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -148,30 +146,6 @@ public sealed class RadarSuiviApiTests
         Assert.Equal("Envoyer un remerciement", relu.GetProperty("prochaineAction").GetString());
         Assert.Equal("2026-12-08", relu.GetProperty("prochaineActionLe").GetString());
         Assert.DoesNotContain(relu.GetProperty("evenements").EnumerateArray(), e => e.GetProperty("etape").GetString() == "Entretien");
-    }
-
-    [Fact]
-    public async Task Import_des_relations_linkedin_puis_correspondances()
-    {
-        using var fabrique = new FabriqueApi();
-        var client = await fabrique.CreerClientAuthentifieAsync();
-
-        var formulaire = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes(Export)), "fichier", "Connections.csv" } };
-        var import = await client.PutAsync("/api/radar/contacts", formulaire);
-        Assert.Equal(HttpStatusCode.OK, import.StatusCode);
-        Assert.Equal(1, (await import.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("nombreImportes").GetInt32());
-
-        Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>("/api/radar/contacts")).GetProperty("nombre").GetInt32());
-        var correspondances = await (await client.PostAsJsonAsync("/api/radar/contacts/correspondances", new { noms = new[] { "CGI", "Mirego" } }))
-            .Content.ReadFromJsonAsync<JsonElement>();
-        var cgi = correspondances.EnumerateArray().Single();
-        Assert.Equal("Julie Roy", cgi.GetProperty("contacts")[0].GetProperty("nomComplet").GetString());
-
-        var mauvais = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes("a,b\n1,2")), "fichier", "autre.csv" } };
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsync("/api/radar/contacts", mauvais)).StatusCode);
-
-        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/api/radar/contacts")).StatusCode);
-        Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>("/api/radar/contacts")).GetProperty("nombre").GetInt32());
     }
 
     [Fact]
