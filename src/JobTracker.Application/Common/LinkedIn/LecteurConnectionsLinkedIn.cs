@@ -92,7 +92,7 @@ public static class LecteurConnectionsLinkedIn
         var champs = new List<string>();
         var champ = new StringBuilder();
         var entreGuillemets = false;
-        var texte = contenu.TrimStart('﻿');
+        var texte = contenu.TrimStart('\uFEFF');
 
         for (var i = 0; i < texte.Length; i++)
         {
@@ -118,7 +118,8 @@ public static class LecteurConnectionsLinkedIn
 
             switch (c)
             {
-                case '"':
+                // Un guillemet n'ouvre un champ entre guillemets qu'en début de champ ; ailleurs, il est gardé tel quel.
+                case '"' when champ.Length == 0:
                     entreGuillemets = true;
                     break;
                 case ',':

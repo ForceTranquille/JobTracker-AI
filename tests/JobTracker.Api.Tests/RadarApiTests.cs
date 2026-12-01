@@ -180,5 +180,6 @@ public sealed class RadarSuiviApiTests
 
         Assert.Equal(0, signal.GetProperty("entreprises").GetArrayLength());
         Assert.Contains("désactivé", signal.GetProperty("erreur").GetString());
+        Assert.True(signal.GetProperty("desactive").GetBoolean());
     }
 }

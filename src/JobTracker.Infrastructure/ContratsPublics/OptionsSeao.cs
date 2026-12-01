@@ -22,6 +22,23 @@ public sealed class OptionsSeao
     /// <summary>Durée pendant laquelle les contrats lus restent en mémoire (heures).</summary>
     public int DureeCacheHeures { get; set; } = 12;
 
-    /// <summary>Taille maximale du fichier téléchargé (Mo).</summary>
-    public int TailleMaxMo { get; set; } = 80;
+    /// <summary>Taille maximale du fichier téléchargé (Mo) ; le JSON décompressé peut faire jusqu'à quatre fois plus.</summary>
+    public int TailleMaxMo { get; set; } = 40;
+
+    /// <summary>Durée maximale d'un téléchargement complet (description et fichier), en secondes.</summary>
+    public int DelaiMaxSecondes { get; set; } = 120;
+
+    /// <summary>
+    /// Domaines d'où les fichiers peuvent venir (sous-domaines compris). L'adresse du fichier vient de la description
+    /// publiée : on refuse de suivre une adresse, ou une redirection, vers un autre site.
+    /// </summary>
+    public string[] HotesAutorises { get; set; } = ["donneesquebec.ca", "seao.gouv.qc.ca"];
+
+    /// <summary>Vrai si l'adresse est en HTTPS sur un des domaines autorisés.</summary>
+    public bool EstAutorisee(Uri? adresse) =>
+        adresse is { IsAbsoluteUri: true }
+        && adresse.Scheme == Uri.UriSchemeHttps
+        && HotesAutorises.Any(h => !string.IsNullOrWhiteSpace(h)
+            && (adresse.Host.Equals(h.Trim(), StringComparison.OrdinalIgnoreCase)
+                || adresse.Host.EndsWith("." + h.Trim(), StringComparison.OrdinalIgnoreCase)));
 }

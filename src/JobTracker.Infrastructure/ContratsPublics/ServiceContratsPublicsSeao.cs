@@ -28,45 +28,52 @@ public sealed class ServiceContratsPublicsSeao(
     public const int MaxContrats = 200_000;
 
     /// <inheritdoc />
-    public async Task<ContratsPublicsRecents> ObtenirAsync(CancellationToken cancellationToken = default)
+    /// <remarks>
+    /// Le téléchargement est partagé entre les requêtes et ne dépend pas de leur annulation : une requête abandonnée
+    /// (onglet fermé) arrête seulement d'attendre, le fichier continue d'être lu pour les suivantes. Seul le délai
+    /// maximal propre au téléchargement peut l'interrompre.
+    /// </remarks>
+    public Task<ContratsPublicsRecents> ObtenirAsync(CancellationToken cancellationToken = default)
     {
         var parametres = options.Value;
         if (!parametres.Active)
         {
-            return new ContratsPublicsRecents([], null, "Le signal des contrats publics est désactivé.");
+            return Task.FromResult(new ContratsPublicsRecents([], null, "Le signal des contrats publics est désactivé.", Desactive: true));
         }
 
-        var maintenant = timeProvider.GetUtcNow();
-        if (memoire.Lire(maintenant) is { } enMemoire)
+        var enCours = memoire.LireOuDemarrer(timeProvider.GetUtcNow(), () => TelechargerEtGarderAsync(parametres));
+        return enCours.WaitAsync(cancellationToken);
+    }
+
+    private async Task<ContratsPublicsRecents> TelechargerEtGarderAsync(OptionsSeao parametres)
+    {
+        ContratsPublicsRecents resultat;
+        using (var delai = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(10, parametres.DelaiMaxSecondes)), timeProvider))
         {
-            return enMemoire;
+            resultat = await TelechargerAsync(parametres, delai.Token);
         }
 
-        await memoire.Verrou.WaitAsync(cancellationToken);
-        try
-        {
-            if (memoire.Lire(maintenant) is { } lu)
-            {
-                return lu;
-            }
-
-            var resultat = await TelechargerAsync(parametres, cancellationToken);
-            // Une erreur reste en mémoire moins longtemps (30 minutes) : la source peut revenir.
-            var duree = resultat.Erreur is null ? TimeSpan.FromHours(Math.Max(1, parametres.DureeCacheHeures)) : TimeSpan.FromMinutes(30);
-            memoire.Ecrire(resultat, maintenant + duree);
-            return resultat;
-        }
-        finally
-        {
-            memoire.Verrou.Release();
-        }
+        // Une erreur reste en mémoire moins longtemps (30 minutes) : la source peut revenir.
+        var duree = resultat.Erreur is null ? TimeSpan.FromHours(Math.Max(1, parametres.DureeCacheHeures)) : TimeSpan.FromMinutes(30);
+        memoire.Ecrire(resultat, timeProvider.GetUtcNow() + duree);
+        return resultat;
     }
 
     private async Task<ContratsPublicsRecents> TelechargerAsync(OptionsSeao parametres, CancellationToken cancellationToken)
     {
         try
         {
-            using var paquet = await client.GetAsync(parametres.UrlPaquet, cancellationToken);
+            if (!Uri.TryCreate(parametres.UrlPaquet, UriKind.Absolute, out var adressePaquet) || !parametres.EstAutorisee(adressePaquet))
+            {
+                return Erreur("L'adresse des données du SEAO n'est pas autorisée.");
+            }
+
+            using var paquet = await client.GetAsync(adressePaquet, cancellationToken);
+            if (!parametres.EstAutorisee(paquet.RequestMessage?.RequestUri ?? adressePaquet))
+            {
+                return Erreur("Les données du SEAO ont été redirigées vers un site non autorisé.");
+            }
+
             if (!paquet.IsSuccessStatusCode)
             {
                 return Erreur($"Données Québec a répondu {(int)paquet.StatusCode}.");
@@ -78,7 +85,18 @@ public sealed class ServiceContratsPublicsSeao(
                 return Erreur("Aucun fichier JSON récent n'est publié pour le SEAO.");
             }
 
-            using var reponse = await client.GetAsync(ressource.Value.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            var adresseFichier = new Uri(ressource.Value.Url);
+            if (!parametres.EstAutorisee(adresseFichier))
+            {
+                return Erreur("Le fichier du SEAO est publié sur un site non autorisé.");
+            }
+
+            using var reponse = await client.GetAsync(adresseFichier, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (!parametres.EstAutorisee(reponse.RequestMessage?.RequestUri ?? adresseFichier))
+            {
+                return Erreur("Le fichier du SEAO a été redirigé vers un site non autorisé.");
+            }
+
             if (!reponse.IsSuccessStatusCode)
             {
                 return Erreur($"Le fichier du SEAO n'a pas pu être téléchargé ({(int)reponse.StatusCode}).");
@@ -98,7 +116,7 @@ public sealed class ServiceContratsPublicsSeao(
             var contrats = LireContrats(OuvrirJson(memoireFichier, tailleMax));
             return new ContratsPublicsRecents(contrats, $"SEAO (Données Québec) : {ressource.Value.Nom}", null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or InvalidDataException or IOException or UriFormatException)
         {
             logger.LogWarning(ex, "Les contrats publics du SEAO n'ont pas pu être lus.");
             return Erreur("Les contrats publics du SEAO sont injoignables pour l'instant.");
@@ -285,21 +303,59 @@ public sealed class ServiceContratsPublicsSeao(
 }
 
 /// <summary>
-/// Contrats publics gardés en mémoire entre les requêtes (service singleton), avec leur date d'expiration.
+/// Contrats publics gardés en mémoire entre les requêtes (service singleton), avec leur date d'expiration, et le
+/// téléchargement en cours s'il y en a un (partagé par toutes les requêtes qui l'attendent).
 /// </summary>
 public sealed class MemoireContratsPublics
 {
+    private readonly Lock _verrou = new();
     private ContratsPublicsRecents? _contrats;
     private DateTimeOffset _expireLe;
+    private Task<ContratsPublicsRecents>? _enCours;
 
-    /// <summary>Un seul téléchargement à la fois.</summary>
-    internal SemaphoreSlim Verrou { get; } = new(1, 1);
+    /// <summary>
+    /// Contrats en mémoire s'ils sont encore valides ; sinon le téléchargement en cours, ou un nouveau téléchargement
+    /// démarré avec <paramref name="telecharger"/>.
+    /// </summary>
+    internal Task<ContratsPublicsRecents> LireOuDemarrer(DateTimeOffset maintenant, Func<Task<ContratsPublicsRecents>> telecharger)
+    {
+        lock (_verrou)
+        {
+            if (_contrats is not null && maintenant < _expireLe)
+            {
+                return Task.FromResult(_contrats);
+            }
 
-    internal ContratsPublicsRecents? Lire(DateTimeOffset maintenant) => _contrats is not null && maintenant < _expireLe ? _contrats : null;
+            if (_enCours is null)
+            {
+                var tache = Task.Run(telecharger);
+                _enCours = tache;
+                _ = tache.ContinueWith(
+                    t =>
+                    {
+                        lock (_verrou)
+                        {
+                            if (ReferenceEquals(_enCours, t))
+                            {
+                                _enCours = null;
+                            }
+                        }
+                    },
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            }
+
+            return _enCours;
+        }
+    }
 
     internal void Ecrire(ContratsPublicsRecents contrats, DateTimeOffset expireLe)
     {
-        _contrats = contrats;
-        _expireLe = expireLe;
+        lock (_verrou)
+        {
+            _contrats = contrats;
+            _expireLe = expireLe;
+        }
     }
 }

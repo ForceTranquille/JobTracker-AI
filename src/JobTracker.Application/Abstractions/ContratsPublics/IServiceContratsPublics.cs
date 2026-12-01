@@ -14,7 +14,12 @@ public interface IServiceContratsPublics
 /// <param name="Contrats">Contrats connus (liste vide si la source est indisponible ou désactivée).</param>
 /// <param name="Source">Description de la source (ex. « SEAO, fichier hebdomadaire du 23 novembre 2026 »).</param>
 /// <param name="Erreur">Message à afficher si la source n'a pas pu être lue ; sinon <c>null</c>.</param>
-public sealed record ContratsPublicsRecents(IReadOnlyList<ContratPublic> Contrats, string? Source, string? Erreur);
+/// <param name="Desactive">Vrai si le signal est désactivé par la configuration (aucun message à afficher).</param>
+public sealed record ContratsPublicsRecents(
+    IReadOnlyList<ContratPublic> Contrats,
+    string? Source,
+    string? Erreur,
+    bool Desactive = false);
 
 /// <summary>Contrat public octroyé.</summary>
 /// <param name="Fournisseur">Entreprise qui a obtenu le contrat.</param>

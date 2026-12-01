@@ -58,6 +58,15 @@ public sealed class ImporterContactsLinkedInCommandHandler(IContactLinkedInRepos
             }
         }
 
+        // Un fichier sans aucune relation valide n'efface pas l'import précédent.
+        if (contacts.Count == 0)
+        {
+            throw new ValidationApplicationException(new Dictionary<string, string[]>
+            {
+                ["fichier"] = ["Aucune relation valide dans ce fichier : vos relations déjà importées sont conservées."],
+            });
+        }
+
         await repository.RemplacerToutesAsync(contacts, cancellationToken);
         await unitOfWork.SauvegarderAsync(cancellationToken);
         return new ImportContactsDto(contacts.Count, ignores);
@@ -122,21 +131,17 @@ public sealed class ContactsDansEntreprisesQueryHandler(IContactLinkedInReposito
     /// <inheritdoc />
     public async Task<IReadOnlyList<ContactsEntrepriseDto>> Handle(ContactsDansEntreprisesQuery request, CancellationToken cancellationToken)
     {
-        var contacts = (await repository.ListerAsync(cancellationToken))
-            .Where(c => c.Entreprise is not null)
-            .Select(c => (Contact: c, Cle: EntrepriseSuivie.Normaliser(c.Entreprise)))
-            .Where(c => c.Cle.Length > 0)
-            .ToList();
+        var index = new IndexNoms<ContactLinkedIn>(
+            (await repository.ListerAsync(cancellationToken)).Where(c => c.Entreprise is not null),
+            c => EntrepriseSuivie.Normaliser(c.Entreprise));
 
         var resultats = new List<ContactsEntrepriseDto>();
         foreach (var nom in request.Noms.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var cle = EntrepriseSuivie.Normaliser(nom);
-            var trouves = contacts
-                .Where(c => CorrespondanceNoms.Correspondent(cle, c.Cle))
-                .OrderBy(c => c.Contact.NomComplet, StringComparer.CurrentCultureIgnoreCase)
+            var trouves = index.Chercher(EntrepriseSuivie.Normaliser(nom))
+                .OrderBy(c => c.NomComplet, StringComparer.CurrentCultureIgnoreCase)
                 .Take(MaxParEntreprise)
-                .Select(c => new ContactLinkedInDto(c.Contact.NomComplet, c.Contact.Poste, c.Contact.Url))
+                .Select(c => new ContactLinkedInDto(c.NomComplet, c.Poste, c.Url, c.Entreprise))
                 .ToList();
             if (trouves.Count > 0)
             {

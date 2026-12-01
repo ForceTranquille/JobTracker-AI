@@ -371,6 +371,8 @@ export interface ContactLinkedIn {
   nomComplet: string;
   poste: string | null;
   url: string | null;
+  /** Entreprise telle qu'écrite sur LinkedIn (peut différer du nom de la carte : « Groupe CGI » pour « CGI »). */
+  entreprise: string | null;
 }
 
 export interface ContactsEntreprise {
@@ -400,6 +402,8 @@ export interface SignalContrats {
   entreprises: { nom: string; contrats: ContratPublic[] }[];
   source: string | null;
   erreur: string | null;
+  /** Signal désactivé par la configuration : aucun message à afficher. */
+  desactive: boolean;
 }
 
 export interface CourrielSpontane {

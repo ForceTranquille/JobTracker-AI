@@ -45,7 +45,7 @@ public sealed class ServiceContratsPublicsSeaoTests
     private static ServiceContratsPublicsSeao Service(GestionnaireSimule gestionnaire, bool active = true) =>
         new(
             new HttpClient(gestionnaire),
-            Options.Create(new OptionsSeao { Active = active, UrlPaquet = UrlPaquet }),
+            Options.Create(new OptionsSeao { Active = active, UrlPaquet = UrlPaquet, HotesAutorises = ["donnees.test"] }),
             new MemoireContratsPublics(),
             TimeProvider.System,
             NullLogger<ServiceContratsPublicsSeao>.Instance);
@@ -118,7 +118,59 @@ public sealed class ServiceContratsPublicsSeaoTests
         var recents = await Service(gestionnaire, active: false).ObtenirAsync();
 
         Assert.Contains("désactivé", recents.Erreur);
+        Assert.True(recents.Desactive);
         Assert.Equal(0, gestionnaire.NombreAppels);
+    }
+
+    [Fact]
+    public async Task Refuse_un_fichier_publie_sur_un_autre_site()
+    {
+        var paquet = Paquet.Replace("https://donnees.test/hebdo-23.json", "https://ailleurs.example/hebdo-23.json", StringComparison.Ordinal)
+            .Replace("\"created\": \"2026-11-24", "\"created\": \"2026-11-30", StringComparison.Ordinal);
+        var gestionnaire = new GestionnaireSimule(new()
+        {
+            [UrlPaquet] = Encoding.UTF8.GetBytes(paquet),
+            ["https://ailleurs.example/hebdo-23.json"] = Encoding.UTF8.GetBytes(Releases),
+        });
+
+        var recents = await Service(gestionnaire).ObtenirAsync();
+
+        Assert.Empty(recents.Contrats);
+        Assert.Contains("non autorisé", recents.Erreur);
+        Assert.Equal(1, gestionnaire.NombreAppels);
+    }
+
+    [Theory]
+    [InlineData("https://donneesquebec.ca/x", true)]
+    [InlineData("https://www.donneesquebec.ca/x", true)]
+    [InlineData("https://donneesquebec.ca.example/x", false)]
+    [InlineData("https://faux-donneesquebec.ca/x", false)]
+    [InlineData("http://www.donneesquebec.ca/x", false)]
+    public void Seuls_les_domaines_autorises_en_https_sont_acceptes(string adresse, bool attendu) =>
+        Assert.Equal(attendu, new OptionsSeao().EstAutorisee(new Uri(adresse)));
+
+    [Fact]
+    public async Task Une_requete_annulee_n_interrompt_pas_le_telechargement_partage()
+    {
+        var gestionnaire = new GestionnaireSimule(new()
+        {
+            [UrlPaquet] = Encoding.UTF8.GetBytes(Paquet),
+            ["https://donnees.test/hebdo-23.json"] = Encoding.UTF8.GetBytes(Releases),
+        })
+        { Retenue = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var service = Service(gestionnaire);
+
+        using var annulation = new CancellationTokenSource();
+        var abandonnee = service.ObtenirAsync(annulation.Token);
+        await annulation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandonnee);
+
+        gestionnaire.Retenue.SetResult();
+        var recents = await service.ObtenirAsync();
+
+        Assert.Null(recents.Erreur);
+        Assert.Equal(3, recents.Contrats.Count);
+        Assert.Equal(2, gestionnaire.NombreAppels);
     }
 
     [Fact]
@@ -133,15 +185,25 @@ public sealed class ServiceContratsPublicsSeaoTests
 
     private sealed class GestionnaireSimule(Dictionary<string, byte[]> reponses) : HttpMessageHandler
     {
-        public int NombreAppels { get; private set; }
+        private int _nombreAppels;
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public int NombreAppels => Volatile.Read(ref _nombreAppels);
+
+        /// <summary>Si renseignée, chaque réponse attend qu'elle soit terminée.</summary>
+        public TaskCompletionSource? Retenue { get; init; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            NombreAppels++;
+            Interlocked.Increment(ref _nombreAppels);
+            if (Retenue is not null)
+            {
+                await Retenue.Task.WaitAsync(cancellationToken);
+            }
+
             var url = request.RequestUri!.ToString();
-            return Task.FromResult(reponses.TryGetValue(url, out var corps)
-                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(corps) }
-                : new HttpResponseMessage(HttpStatusCode.NotFound));
+            return reponses.TryGetValue(url, out var corps)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(corps), RequestMessage = request }
+                : new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request };
         }
     }
 }
