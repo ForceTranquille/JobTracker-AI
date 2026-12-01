@@ -40,7 +40,7 @@ export class ServiceRadar {
     return this.http.put<void>(`${this.url}/favoris/${id}`, requete, { context: contexteOptions(options) });
   }
 
-  supprimerFavori(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.url}/favoris/${id}`);
+  supprimerFavori(id: string, options?: OptionsRequete): Observable<void> {
+    return this.http.delete<void>(`${this.url}/favoris/${id}`, { context: contexteOptions(options) });
   }
 }

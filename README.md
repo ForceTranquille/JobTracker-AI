@@ -467,7 +467,7 @@ npm run check:contrast   # contrastes seulement (node scripts/verifier-contraste
 npm run build            # build de production dans frontend/dist/frontend
 ```
 
-177 tests Vitest couvrent :
+185 tests Vitest couvrent :
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
@@ -611,7 +611,8 @@ Page **Radar d'embauche** : les entreprises qui recrutent dans une région, par 
 - **Recherche** : région (ville, ou vide pour tout le pays), métier par **code CNP** (référentiel des métiers des TI : 21232 développeurs de logiciels, 21234 développeurs Web, 21231 ingénieurs logiciel, 21211 scientifiques des données, 21220 cybersécurité, etc.), secteur ou mots-clés, et pays. Chaque code CNP se traduit en trois intitulés de poste (« développeur logiciel », « programmeur », « software developer »), complétés par le secteur. Les offres des 30 derniers jours (Adzuna, Jooble, ou offres d'exemple sans clé) sont regroupées par employeur et classées par nombre d'offres actives ; les employeurs anonymes (« Confidentiel »…) sont écartés.
 - **Fiche-carte** : initiales, nom, offres actives et tendance, postes ouverts, lieux, statut, puis « Garder sous le radar » ou « Ouvrir la fiche », la recherche du **recruteur sur LinkedIn**, la **page carrières** et la dernière offre. Aucun service payant : les liens LinkedIn ouvrent une recherche de personnes dans votre propre session LinkedIn.
 - **Mes entreprises** : les favoris, filtrés par **statut** (À contacter, Contactée, Candidature envoyée, En discussion, Pas pour moi). La fiche garde la page carrières, le **contact noté à la main** (nom, poste, courriel, profil LinkedIn) et des notes.
-- **Tendance** : chaque recherche enregistre le nombre d'offres des favoris retrouvés ; la carte affiche l'écart avec l'observation précédente (« ↑ +2 »).
+- **Tendance** : chaque recherche enregistre le nombre d'offres des favoris retrouvés (un favori comme « Desjardins » regroupe aussi « Mouvement Desjardins », sans écraser « Desjardins Assurances » s'il est suivi à part) ; la carte affiche l'écart avec l'observation précédente (« ↑ +2 »), seulement entre recherches aux mêmes critères (pays, ville, métier, secteur).
+- **Sources** : une source en panne (quota atteint, clé refusée) n'est interrogée qu'une fois par recherche et son erreur s'affiche une seule fois ; une même annonce publiée sur deux sources n'est comptée qu'une fois.
 
 | Méthode | Route | Rôle | Réponse |
 |---|---|---|---|

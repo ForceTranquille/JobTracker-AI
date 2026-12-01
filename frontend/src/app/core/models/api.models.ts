@@ -332,6 +332,8 @@ export interface RechercheRadar {
   motsCles: string[];
   nombreOffres: number;
   erreurs: string[];
+  /** Clé des critères de la recherche, renvoyée à l'ajout d'un favori (tendance comparable). */
+  criteres: string;
 }
 
 /** Entreprise gardée sous le radar. */
@@ -359,6 +361,7 @@ export interface AjouterFavoriRadarRequete {
   ville: string | null;
   secteur: string | null;
   offresActives: number | null;
+  criteres: string | null;
 }
 
 export interface ModifierFavoriRadarRequete {

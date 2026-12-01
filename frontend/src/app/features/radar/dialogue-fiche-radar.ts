@@ -88,6 +88,10 @@ function ouNull(valeur: string): string | null {
                 [attr.aria-describedby]="invalide('contactLinkedIn') ? 'fiche-linkedin-erreur' : null" />
               @if (invalide('contactLinkedIn')) {
                 <p class="champ__erreur" id="fiche-linkedin-erreur"><app-icone nom="alerte" />Collez l’adresse complète (https://…).</p>
+              } @else if (profilValide()) {
+                <p class="champ__aide">
+                  <a [href]="formulaire.controls.contactLinkedIn.value" target="_blank" rel="noopener noreferrer">Ouvrir le profil<span class="cdk-visually-hidden"> (ouvre un nouvel onglet)</span></a>
+                </p>
               }
             </div>
           </div>
@@ -170,6 +174,12 @@ export class DialogueFicheRadar {
     return lienCarrieres(this.favori.nom, this.formulaire.controls.siteCarrieres.value);
   }
 
+  /** Vrai si le profil LinkedIn saisi est une adresse http(s) complète (lien affiché). */
+  protected profilValide(): boolean {
+    const valeur = this.formulaire.controls.contactLinkedIn.value.trim();
+    return valeur.length > 0 && URL_HTTP.test(valeur) && this.formulaire.controls.contactLinkedIn.valid;
+  }
+
   protected invalide(nom: 'contactCourriel' | 'contactLinkedIn' | 'siteCarrieres'): boolean {
     const c = this.formulaire.controls[nom];
     return c.invalid && (c.touched || this.soumis());
@@ -219,12 +229,16 @@ export class DialogueFicheRadar {
       .subscribe((ok) => {
         if (!ok) return;
         this.envoi.set(true);
+        this.erreur.set(null);
         this.service
-          .supprimerFavori(this.favori.id)
+          .supprimerFavori(this.favori.id, { silencieux: true })
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe({
             next: () => this.reference.close({ action: 'retire', id: this.favori.id }),
-            error: () => this.envoi.set(false),
+            error: (e: unknown) => {
+              this.envoi.set(false);
+              this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'L’entreprise n’a pas pu être retirée.');
+            },
           });
       });
   }

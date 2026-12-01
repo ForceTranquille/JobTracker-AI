@@ -1,6 +1,16 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 
@@ -50,6 +60,10 @@ export class PageRadar {
   private readonly notifications = inject(ServiceNotifications);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injecteur = inject(Injector);
+  /** Numéro de la dernière demande de favoris : une réponse plus ancienne est ignorée. */
+  private demandeFavoris = 0;
 
   protected readonly villes = VILLES_RADAR;
   protected readonly pays = PAYS_RADAR.map((code) => ({ code, libelle: LIBELLES_PAYS[code] ?? code }));
@@ -130,17 +144,43 @@ export class PageRadar {
       }));
   });
 
+  /** Phrase annoncée aux lecteurs d'écran à la fin d'une recherche (seule région vivante de la page). */
+  protected readonly annonce = computed(() => {
+    const r = this.resultat();
+    if (this.etat() === 'recherche') return 'Recherche en cours…';
+    if (this.etat() === 'erreur') return 'La recherche a échoué.';
+    if (this.etat() !== 'resultats' || !r) return '';
+    const n = r.entreprises.length;
+    return n === 0 ? 'Aucune entreprise trouvée.' : `${n} ${n > 1 ? 'entreprises trouvées' : 'entreprise trouvée'}.`;
+  });
+
   constructor() {
     this.service.codesCnp().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((codes) => this.codesCnp.set(codes));
     this.chargerFavoris();
+    // Une ville du Québec n'a pas de sens hors du Canada : elle est retirée quand le pays change.
+    this.formulaire.controls.pays.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pays) => {
+      if (pays !== 'ca' && VILLES_RADAR.includes(this.formulaire.controls.lieu.value.trim())) {
+        this.formulaire.controls.lieu.setValue('');
+      }
+    });
   }
 
-  protected chargerFavoris(): void {
+  protected chargerFavoris(apres?: () => void): void {
+    const demande = ++this.demandeFavoris;
     this.erreurFavoris.set(false);
     this.service
       .favoris()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (favoris) => this.favoris.set(favoris), error: () => this.erreurFavoris.set(true) });
+      .subscribe({
+        next: (favoris) => {
+          if (demande !== this.demandeFavoris) return;
+          this.favoris.set(favoris);
+          apres?.();
+        },
+        error: () => {
+          if (demande === this.demandeFavoris) this.erreurFavoris.set(true);
+        },
+      });
   }
 
   protected rechercher(): void {
@@ -171,18 +211,25 @@ export class PageRadar {
 
   protected garder(resultat: ResultatRadar): void {
     const v = this.formulaire.getRawValue();
+    const ville = (v.lieu.trim() || resultat.lieux[0] || '').slice(0, 100) || null;
+    const secteur = v.secteur.trim().slice(0, 100) || null;
     this.ajoutsEnCours.update((s) => new Set(s).add(resultat.nom));
     this.service
       .ajouterFavori({
         nom: resultat.nom,
-        ville: resultat.lieux[0] ?? (v.lieu.trim() || null),
-        secteur: v.secteur.trim() || null,
+        ville,
+        secteur,
         offresActives: resultat.nombreOffres,
+        criteres: this.resultat()?.criteres ?? null,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ id }) => {
           this.retirerAjout(resultat.nom);
+          // Le favori est ajouté tout de suite à la liste : « Ouvrir la fiche » marche sans attendre le rechargement.
+          if (!this.favoris()?.some((f) => f.id === id)) {
+            this.favoris.update((liste) => [...(liste ?? []), favoriMinimal(id, resultat, ville, secteur)]);
+          }
           this.resultat.update((r) =>
             r && {
               ...r,
@@ -190,16 +237,31 @@ export class PageRadar {
             },
           );
           this.chargerFavoris();
-          this.notifications.succes(`${resultat.nom} est sous votre radar.`);
+          this.notifications.succes(`${resultat.nom} est maintenant sous votre radar.`);
         },
         error: () => this.retirerAjout(resultat.nom),
       });
   }
 
-  /** Ouvre la fiche du favori ; la liste et les résultats suivent ce qui y a été fait. */
+  /** Ouvre la fiche du favori ; s'il manque à la liste (supprimé ailleurs, liste pas chargée), la liste est relue. */
   protected ouvrirFiche(id: string | null): void {
+    if (!id) return;
     const favori = this.favoris()?.find((f) => f.id === id);
-    if (!favori) return;
+    if (favori) {
+      this.afficherFiche(favori);
+      return;
+    }
+    this.chargerFavoris(() => {
+      const retrouve = this.favoris()?.find((f) => f.id === id);
+      if (retrouve) {
+        this.afficherFiche(retrouve);
+      } else {
+        this.notifications.erreur('Cette entreprise n’est plus sous votre radar.');
+      }
+    });
+  }
+
+  private afficherFiche(favori: EntrepriseRadar): void {
     this.dialogue
       .open<ResultatFiche, EntrepriseRadar>(DialogueFicheRadar, {
         data: favori,
@@ -216,12 +278,18 @@ export class PageRadar {
         if (resultat.action === 'enregistre') {
           this.favoris.update((liste) => liste?.map((f) => (f.id === resultat.favori.id ? resultat.favori : f)) ?? null);
           this.notifications.succes('Fiche enregistrée.');
-        } else {
-          this.favoris.update((liste) => liste?.filter((f) => f.id !== resultat.id) ?? null);
-          this.resultat.update((r) =>
-            r && { ...r, entreprises: r.entreprises.map((e) => (e.favoriId === resultat.id ? { ...e, favoriId: null, statut: null, tendance: null } : e)) },
-          );
-          this.notifications.succes(`${favori.nom} est retirée du radar.`);
+          return;
+        }
+        this.favoris.update((liste) => liste?.filter((f) => f.id !== resultat.id) ?? null);
+        this.resultat.update((r) =>
+          r && { ...r, entreprises: r.entreprises.map((e) => (e.favoriId === resultat.id ? { ...e, favoriId: null, statut: null, tendance: null } : e)) },
+        );
+        this.notifications.succes(`${favori.nom} n’est plus sous votre radar.`);
+        // La carte de l'onglet « Mes entreprises » a disparu : le focus va au panneau plutôt que de se perdre.
+        if (this.onglet() === 'favoris') {
+          afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>('#panneau-favoris')?.focus(), {
+            injector: this.injecteur,
+          });
         }
       });
   }
@@ -237,4 +305,26 @@ export class PageRadar {
       return copie;
     });
   }
+}
+
+/** Favori tel qu'il vient d'être créé, en attendant la liste relue depuis l'API. */
+function favoriMinimal(id: string, resultat: ResultatRadar, ville: string | null, secteur: string | null): EntrepriseRadar {
+  return {
+    id,
+    nom: resultat.nom,
+    ville,
+    secteur,
+    siteCarrieres: null,
+    statut: 'AContacter',
+    contactNom: null,
+    contactPoste: null,
+    contactCourriel: null,
+    contactLinkedIn: null,
+    notes: null,
+    offresActives: resultat.nombreOffres,
+    tendance: null,
+    offresVuesLeUtc: null,
+    createdAtUtc: new Date().toISOString(),
+    updatedAtUtc: null,
+  };
 }

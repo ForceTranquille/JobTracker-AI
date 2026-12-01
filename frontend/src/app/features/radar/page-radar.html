@@ -45,7 +45,9 @@
     </button>
   </form>
 
-  <div aria-live="polite" class="annonce">
+  <p class="cdk-visually-hidden" role="status" aria-live="polite">{{ annonce() }}</p>
+
+  <div class="resultats">
     @switch (etat()) {
       @case ('attente') {
         <app-etat-vide
@@ -67,7 +69,7 @@
           <p class="bilan">
             <strong>{{ r.entreprises.length }} {{ r.entreprises.length > 1 ? 'entreprises' : 'entreprise' }}</strong>
             à partir de {{ r.nombreOffres }} {{ r.nombreOffres > 1 ? 'offres' : 'offre' }}.
-            <span class="neutre">Intitulés cherchés : {{ r.motsCles.join(' · ') }}.</span>
+            <span class="neutre">Recherche faite avec : {{ r.motsCles.join(' · ') }}.</span>
           </p>
           @if (r.erreurs.length > 0) {
             <div class="alerte alerte--avertissement">
