@@ -60,6 +60,18 @@ public class JoobleFournisseurOffresTests
         Assert.True((bool)corps["companysearch"]);
     }
 
+    [Theory]
+    [InlineData("ma", "https://ma.jooble.org/api/")]
+    [InlineData(" AE ", "https://ae.jooble.org/api/")]
+    [InlineData("us", "https://jooble.org/api/")]
+    [InlineData("x.y", "https://jooble.org/api/")]
+    public void Chaque_pays_appelle_l_api_de_son_site_jooble(string pays, string attendu) =>
+        Assert.Equal(new Uri(attendu), new OptionsJooble().UrlDuPays(pays));
+
+    [Fact]
+    public void Une_url_configuree_sert_pour_tous_les_pays() =>
+        Assert.Equal(new Uri("https://proxy.test/jooble/"), new OptionsJooble { UrlBase = "https://proxy.test/jooble/" }.UrlDuPays("ma"));
+
     [Fact]
     public void CleDuPays_prefere_la_cle_dediee_puis_la_cle_commune()
     {

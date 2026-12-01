@@ -558,9 +558,9 @@ API REST officielle, gratuite, une clé par pays (demande sur `https://<pays>.jo
 ```bash
 dotnet user-secrets set "Offres:Jooble:Cles:ma" "<clé Maroc>" --project src/JobTracker.Api
 dotnet user-secrets set "Offres:Jooble:Cles:ae" "<clé Émirats>" --project src/JobTracker.Api
-# ou une clé commune pour le Maroc et le Golfe :
-dotnet user-secrets set "Offres:Jooble:Cle" "<clé>" --project src/JobTracker.Api
 ```
+
+Chaque clé ne fonctionne que sur l'API du site où elle a été demandée : l'application appelle donc `https://ma.jooble.org/api/` pour le Maroc, `https://ae.jooble.org/api/` pour les Émirats, et `https://jooble.org/api/` pour les États-Unis. Une clé de jooble.org utilisée pour le Maroc ne donne que des offres américaines ; une clé du Maroc envoyée à jooble.org est refusée (403). `Offres:Jooble:Cle` (clé commune) ne sert donc que si `Offres:Jooble:PaysCle` liste le seul pays de cette clé.
 
 Jooble est activée dès qu'une clé existe, en plus d'Adzuna ou des offres d'exemple. La clé fait partie de l'URL : elle n'est jamais journalisée. Le salaire de Jooble (texte libre) n'est pas repris.
 
