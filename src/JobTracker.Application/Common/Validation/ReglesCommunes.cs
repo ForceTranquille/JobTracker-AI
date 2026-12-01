@@ -6,6 +6,12 @@ namespace JobTracker.Application.Common.Validation;
 public static class ReglesCommunes
 {
     /// <summary>
+    /// Longueur maximale d'un texte long (CV, description d'offre) : bien au-delà d'un vrai document,
+    /// mais assez pour qu'une requête ne remplisse pas la base.
+    /// </summary>
+    public const int LongueurMaxTexteLong = 50_000;
+
+    /// <summary>
     /// Vrai si la valeur est vide, ou si c'est une URL absolue en http ou https
     /// (même règle que le domaine).
     /// </summary>

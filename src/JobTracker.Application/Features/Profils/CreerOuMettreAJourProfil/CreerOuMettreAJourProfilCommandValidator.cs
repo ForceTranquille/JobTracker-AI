@@ -24,7 +24,9 @@ public sealed class CreerOuMettreAJourProfilCommandValidator : AbstractValidator
             .WithMessage($"Le titre professionnel ne doit pas dépasser {Profil.LongueurMaxTexteCourt} caractères.");
 
         RuleFor(x => x.ResumeCv)
-            .NotEmpty().WithMessage("Le texte du CV est obligatoire.");
+            .NotEmpty().WithMessage("Le texte du CV est obligatoire.")
+            .MaximumLength(ReglesCommunes.LongueurMaxTexteLong)
+            .WithMessage($"Le texte du CV ne doit pas dépasser {ReglesCommunes.LongueurMaxTexteLong} caractères.");
 
         RuleFor(x => x.AnneesExperience)
             .GreaterThanOrEqualTo(0).WithMessage("Le nombre d'années d'expérience ne peut pas être négatif.");

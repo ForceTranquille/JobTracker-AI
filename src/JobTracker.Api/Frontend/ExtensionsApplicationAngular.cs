@@ -58,7 +58,9 @@ public static class ExtensionsApplicationAngular
             OnPrepareResponse = contexte => contexte.Context.Response.Headers.CacheControl = "no-cache",
         };
 
-        app.MapFallbackToFile($"{{*chemin:nonfile:{NomContrainteHorsApi}}}", PageEntree, optionsPageEntree);
+        // Anonyme : la page d'accueil doit s'afficher avant la connexion (la politique par défaut exige un jeton).
+        app.MapFallbackToFile($"{{*chemin:nonfile:{NomContrainteHorsApi}}}", PageEntree, optionsPageEntree)
+            .AllowAnonymous();
 
         return true;
     }

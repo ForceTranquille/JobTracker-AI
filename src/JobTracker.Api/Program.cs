@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using JobTracker.Api.Authentification;
 using JobTracker.Api.Erreurs;
 using JobTracker.Api.Frontend;
+using JobTracker.Api.Securite;
 using JobTracker.Application;
 using JobTracker.Infrastructure;
 using JobTracker.Infrastructure.Persistence;
@@ -36,6 +37,7 @@ builder.Services.AddExceptionHandler<GestionnaireExceptions>();
 builder.Services.AddProblemDetails();
 
 builder.Services.AddAuthentificationJwt();
+builder.Services.AddSecuriteApi(builder.Configuration);
 
 var originesAutorisees = builder.Configuration.GetSection("Cors:OriginesAutorisees").Get<string[]>();
 if (originesAutorisees is null || originesAutorisees.Length == 0)
@@ -71,8 +73,9 @@ app.VerifierConfigurationJwt();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference(options => options.WithTitle("JobTracker-AI API"));
+    // Documentation de l'API : anonyme, et en développement seulement.
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference(options => options.WithTitle("JobTracker-AI API")).AllowAnonymous();
 }
 
 // Migrations au démarrage : activées par « Database:AppliquerMigrationsAuDemarrage » (true dans
@@ -93,7 +96,16 @@ if (app.Configuration.GetValue<bool>("Database:AppliquerMigrationsAuDemarrage")
 // En premier : les middlewares suivants (redirection HTTPS, journaux) voient le schéma et l'adresse d'origine.
 app.UseForwardedHeaders();
 
+// En-têtes de sécurité (CSP, nosniff, cadres…) sur toutes les réponses, erreurs comprises.
+app.UseEntetesSecurite();
+
 app.UseExceptionHandler();
+
+// HSTS : le navigateur n'utilisera plus que HTTPS pour ce site (ignoré en HTTP local). Pas en développement.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
 
 // Redirection HTTPS désactivée par défaut : dans un conteneur ou sur Azure App Service, l'application écoute
 // en HTTP (port 8080) et TLS est terminé en amont (App Service impose HTTPS avec « httpsOnly »).
@@ -107,6 +119,7 @@ if (app.Configuration.GetValue<bool>("Https:Rediriger"))
 app.UtiliserApplicationAngular();
 
 app.UseCors(PolitiqueCorsFrontend);
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -2,8 +2,10 @@ using System.Security.Cryptography;
 using System.Text;
 using JobTracker.Api.Authentification;
 using JobTracker.Api.Contracts;
+using JobTracker.Api.Securite;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
 namespace JobTracker.Api.Controllers;
@@ -32,9 +34,12 @@ public sealed class AuthController(
     /// <param name="cancellationToken">Jeton d'annulation.</param>
     /// <response code="200">Connexion réussie.</response>
     /// <response code="401">Identifiants invalides.</response>
+    /// <response code="429">Trop de tentatives (limite par minute, <c>Securite:Connexion:EssaisParMinute</c>).</response>
     [HttpPost("connexion")]
+    [EnableRateLimiting(ExtensionsSecurite.PolitiqueConnexion)]
     [ProducesResponseType(typeof(ReponseConnexion), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     public ActionResult<ReponseConnexion> Connexion(RequeteConnexion requete, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

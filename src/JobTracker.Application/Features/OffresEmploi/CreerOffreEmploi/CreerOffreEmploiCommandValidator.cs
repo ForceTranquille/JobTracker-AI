@@ -19,7 +19,9 @@ public sealed class CreerOffreEmploiCommandValidator : AbstractValidator<CreerOf
             .WithMessage($"Le titre ne doit pas dépasser {OffreEmploi.LongueurMaxTitre} caractères.");
 
         RuleFor(x => x.Description)
-            .NotEmpty().WithMessage("La description de l'offre est obligatoire.");
+            .NotEmpty().WithMessage("La description de l'offre est obligatoire.")
+            .MaximumLength(ReglesCommunes.LongueurMaxTexteLong)
+            .WithMessage($"La description ne doit pas dépasser {ReglesCommunes.LongueurMaxTexteLong} caractères.");
 
         RuleFor(x => x.EntrepriseId)
             .NotEmpty().WithMessage("L'identifiant de l'entreprise est obligatoire.");
