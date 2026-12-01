@@ -113,6 +113,7 @@ export class Coquille {
         nomAccessible: libelleNavigation(nouvelles),
       },
       { chemin: '/veilles', libelle: 'Veilles', icone: 'veilles' },
+      { chemin: '/radar', libelle: 'Radar d’embauche', icone: 'cible' },
       { chemin: '/competences', libelle: 'Compétences à apprendre', icone: 'apprendre' },
       { chemin: '/profil', libelle: 'Profil', icone: 'profil' },
     ];

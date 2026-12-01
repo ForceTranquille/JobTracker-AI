@@ -42,7 +42,7 @@ Avant le premier lancement, configurer la clé JWT et le compte (voir [API et au
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
-> **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
+> **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV, puis `AjoutRadar` pour le radar d'embauche). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
 
 Sans SDK .NET ni SQL Server installés, l'application complète (API, frontend et base) se lance aussi avec Docker : voir [Docker](#docker).
 
@@ -467,7 +467,7 @@ npm run check:contrast   # contrastes seulement (node scripts/verifier-contraste
 npm run build            # build de production dans frontend/dist/frontend
 ```
 
-167 tests Vitest couvrent :
+177 tests Vitest couvrent :
 
 - l'authentification, les intercepteurs, la garde et le regroupement par statut ;
 - l'orchestration de la création en une étape : chemin nominal, échec partiel de l'analyse (503) et du score, puis reprise après un échec bloquant ;
@@ -604,6 +604,26 @@ Chaque balise de boucle (`#…` et `/…`) est seule sur sa ligne : ces lignes d
 
 Versionnée sous le nom `Etape10VeillesEtCv`. Nouvelles tables `Veilles` et `EntreprisesSuivies` ; nouvelles colonnes `Pays`, `NomVeille` et `ModeTravail` dans `OffresSuggerees`, et `CvAdapte` dans `Candidatures`.
 
+## Radar d'embauche
+
+Page **Radar d'embauche** : les entreprises qui recrutent dans une région, par métier et par secteur, puis le suivi de chaque démarche.
+
+- **Recherche** : région (ville, ou vide pour tout le pays), métier par **code CNP** (référentiel des métiers des TI : 21232 développeurs de logiciels, 21234 développeurs Web, 21231 ingénieurs logiciel, 21211 scientifiques des données, 21220 cybersécurité, etc.), secteur ou mots-clés, et pays. Chaque code CNP se traduit en trois intitulés de poste (« développeur logiciel », « programmeur », « software developer »), complétés par le secteur. Les offres des 30 derniers jours (Adzuna, Jooble, ou offres d'exemple sans clé) sont regroupées par employeur et classées par nombre d'offres actives ; les employeurs anonymes (« Confidentiel »…) sont écartés.
+- **Fiche-carte** : initiales, nom, offres actives et tendance, postes ouverts, lieux, statut, puis « Garder sous le radar » ou « Ouvrir la fiche », la recherche du **recruteur sur LinkedIn**, la **page carrières** et la dernière offre. Aucun service payant : les liens LinkedIn ouvrent une recherche de personnes dans votre propre session LinkedIn.
+- **Mes entreprises** : les favoris, filtrés par **statut** (À contacter, Contactée, Candidature envoyée, En discussion, Pas pour moi). La fiche garde la page carrières, le **contact noté à la main** (nom, poste, courriel, profil LinkedIn) et des notes.
+- **Tendance** : chaque recherche enregistre le nombre d'offres des favoris retrouvés ; la carte affiche l'écart avec l'observation précédente (« ↑ +2 »).
+
+| Méthode | Route | Rôle | Réponse |
+|---|---|---|---|
+| `POST` | `/api/radar/recherche` | Chercher `{ lieu, pays, secteur, codeCnp }` (tous facultatifs) | 200 + `{ entreprises, motsCles, nombreOffres, erreurs }` |
+| `GET` | `/api/radar/cnp` | Codes CNP proposés | 200 |
+| `GET` | `/api/radar/favoris` | Entreprises sous le radar | 200 |
+| `POST` | `/api/radar/favoris` | Garder une entreprise `{ nom, ville, secteur, offresActives }` (sans doublon) | 200 + `{ id }` |
+| `PUT` | `/api/radar/favoris/{id}` | Fiche : statut, page carrières, contact, notes | 204 |
+| `DELETE` | `/api/radar/favoris/{id}` | Retirer du radar | 204 |
+
+Migration `AjoutRadar` (table `EntreprisesRadar`). Sources écartées pour l'instant : le Registre des entreprises du Québec (licence CC BY-NC-SA, incompatible avec une version commerciale) et l'endpoint `top_companies` d'Adzuna (cinq employeurs seulement par requête). Prochaine phase : contrats publics (SEAO), croisement avec l'export des contacts LinkedIn, courriel de candidature spontanée et chronologie des démarches.
+
 ## Entrevue, relance et salaire (étape 12)
 
 Trois outils sur le détail d'une candidature, calculés dans le navigateur à partir de l'offre, du profil et du score : ils fonctionnent sans IA et sans appel supplémentaire à l'API.
@@ -703,6 +723,8 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
 - [x] Étape 11 : alertes des offres à 80 % ou plus (courriel et ntfy)
 - [x] Étape 12 : préparation d'entrevue (STAR, entraînement), courriel de relance, salaire à demander
 - [x] Refonte du design dans l'esprit d'Apple
+- [x] Radar d'embauche, phase 1 (recherche par région, CNP et secteur, favoris, statuts, contact, tendance)
+- [ ] Radar d'embauche, phase 2 (SEAO, contacts LinkedIn, candidature spontanée, chronologie)
 - [ ] 11. Portfolio
 
 ## Auteur

@@ -70,6 +70,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/veilles/page-veilles').then((m) => m.PageVeilles),
       },
       {
+        path: 'radar',
+        title: 'Radar d’embauche',
+        loadComponent: () => import('./features/radar/page-radar').then((m) => m.PageRadar),
+      },
+      {
         path: 'competences',
         title: 'Compétences à apprendre',
         loadComponent: () => import('./features/competences/competences').then((m) => m.PageCompetences),
