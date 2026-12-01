@@ -109,7 +109,22 @@ export class PageRadar {
       sansSource: this.sourcesParPays()?.get(code)?.length === 0,
     })),
   );
-  protected readonly paysChoisi = signal(PAYS_RADAR[0]);
+  private readonly regionsParPays = signal<ReadonlyMap<string, string>>(new Map());
+  /** Pays choisi dans le formulaire (initialisé avec sa valeur dans le constructeur). */
+  protected readonly paysChoisi = signal('');
+  /** Pays de la dernière recherche : le message « aucune source » parle de celui-là, pas du pays choisi depuis. */
+  private readonly paysCherche = signal('');
+  /** Explication quand la dernière recherche n'avait aucune source : la source à configurer dépend de la région. */
+  protected readonly messageSansSource = computed(() => {
+    const code = this.paysCherche();
+    const nom = LIBELLES_PAYS[code] ?? code;
+    const region = this.regionsParPays().get(code);
+    const source =
+      region === 'Maghreb' || region === 'Golfe'
+        ? 'Les offres du Maroc et des pays du Golfe viennent de Jooble, qui demande une clé d’API (gratuite) dans la configuration de l’application.'
+        : 'Les offres d’Amérique du Nord et d’Europe viennent d’Adzuna, qui demande ses clés d’API (gratuites) dans la configuration de l’application.';
+    return `Le radar n’a rien pu interroger pour ce pays (${nom}). ${source}`;
+  });
   /** Le pays choisi n'a aucune source d'offres : la recherche ne trouverait rien. */
   protected readonly paysSansSource = computed(() => this.pays().find((p) => p.code === this.paysChoisi())?.sansSource ?? false);
   protected readonly libellesStatut = LIBELLES_STATUT_RADAR;
@@ -222,7 +237,10 @@ export class PageRadar {
       .listerPays()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (liste) => this.sourcesParPays.set(new Map(liste.map((p) => [p.code, p.sources]))),
+        next: (liste) => {
+          this.sourcesParPays.set(new Map(liste.map((p) => [p.code, p.sources])));
+          this.regionsParPays.set(new Map(liste.map((p) => [p.code, p.region])));
+        },
         error: () => undefined,
       });
     // Lien direct vers une fiche (« ?fiche=… », depuis le récapitulatif du tableau de bord).
@@ -240,6 +258,7 @@ export class PageRadar {
     this.chargerResumeContacts();
     // Une ville du Québec n'a pas de sens hors du Canada : elle est retirée quand le pays change.
     // Les villes suggérées suivent le pays ; une ville d'un autre pays est retirée du champ.
+    this.paysChoisi.set(this.formulaire.controls.pays.value);
     this.formulaire.controls.pays.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pays) => {
       this.paysChoisi.set(pays);
       const villes = VILLES_PAR_PAYS[pays] ?? [];
@@ -273,6 +292,7 @@ export class PageRadar {
 
   protected rechercher(): void {
     const v = this.formulaire.getRawValue();
+    this.paysCherche.set(v.pays);
     this.etat.set('recherche');
     this.erreur.set(null);
     this.service

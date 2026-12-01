@@ -88,9 +88,9 @@
           }
           @if (r.aucuneSource) {
             <app-etat-vide
-              icone="horsLigne"
+              icone="info"
               titre="Aucune source d’offres pour ce pays"
-              message="Le radar n’a rien pu interroger. Les offres du Maroc et des pays du Golfe viennent de Jooble, qui demande une clé d’API (gratuite) dans la configuration de l’application."
+              [message]="messageSansSource()"
             />
           } @else if (r.entreprises.length === 0) {
             <app-etat-vide
