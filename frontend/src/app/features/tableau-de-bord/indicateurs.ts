@@ -1,4 +1,4 @@
-import { Candidature } from '../../core/models/api.models';
+import { Candidature, OffreSuggeree } from '../../core/models/api.models';
 import { STATUTS_CANDIDATURE, StatutCandidature } from '../../core/models/enums';
 
 export interface Indicateurs {
@@ -17,6 +17,42 @@ export interface Indicateurs {
 }
 
 const AVEC_REPONSE: readonly StatutCandidature[] = ['Entrevue', 'Offre', 'Acceptee', 'Refusee'];
+
+/** Source sans offre suggérée liée : candidature saisie à la main. */
+export const SOURCE_MANUELLE = 'Ajout manuel';
+
+export interface StatistiqueSource {
+  source: string;
+  envoyees: number;
+  reponses: number;
+  /** En %, ou null tant qu'aucune candidature n'est envoyée. */
+  taux: number | null;
+}
+
+/**
+ * Taux de réponse par source : la source vient de l'offre suggérée ajoutée aux candidatures (Adzuna, Jooble…),
+ * sinon « Ajout manuel ». Les brouillons ne comptent pas. Tri : meilleur taux, puis plus d'envois.
+ */
+export function statistiquesParSource(
+  candidatures: readonly Candidature[],
+  suggereesAjoutees: readonly OffreSuggeree[],
+): StatistiqueSource[] {
+  const sourceDe = new Map(
+    suggereesAjoutees.filter((s) => s.candidatureId).map((s) => [s.candidatureId as string, s.source]),
+  );
+  const parSource = new Map<string, StatistiqueSource>();
+  for (const c of candidatures) {
+    if (c.statut === 'Brouillon') continue;
+    const source = sourceDe.get(c.id) ?? SOURCE_MANUELLE;
+    const stat = parSource.get(source) ?? { source, envoyees: 0, reponses: 0, taux: null };
+    stat.envoyees += 1;
+    if (AVEC_REPONSE.includes(c.statut)) stat.reponses += 1;
+    parSource.set(source, stat);
+  }
+  return [...parSource.values()]
+    .map((s) => ({ ...s, taux: Math.round((s.reponses / s.envoyees) * 100) }))
+    .sort((a, b) => (b.taux ?? 0) - (a.taux ?? 0) || b.envoyees - a.envoyees);
+}
 
 /** Indicateurs du tableau de bord, calculés côté client à partir de GET /api/candidatures. */
 export function calculerIndicateurs(candidatures: readonly Candidature[]): Indicateurs {

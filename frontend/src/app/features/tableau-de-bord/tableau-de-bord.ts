@@ -17,6 +17,7 @@ import {
   CompetenceAApprendre,
   Entreprise,
   OffreEmploi,
+  OffreSuggeree,
   Profil,
 } from '../../core/models/api.models';
 import { STATUTS_CANDIDATURE } from '../../core/models/enums';
@@ -38,7 +39,7 @@ import { Icone } from '../../shared/ui/icone';
 import { PastilleScore } from '../../shared/ui/pastille-score';
 import { PastilleStatut } from '../../shared/ui/pastille-statut';
 import { Squelette } from '../../shared/ui/squelette';
-import { calculerIndicateurs } from './indicateurs';
+import { calculerIndicateurs, statistiquesParSource } from './indicateurs';
 
 type Etat = 'chargement' | 'pret' | 'erreur';
 
@@ -86,12 +87,19 @@ export class PageTableauDeBord {
   private readonly entreprises = signal<Entreprise[]>([]);
   protected readonly competences = signal<CompetenceAApprendre[] | null>(null);
   protected readonly profil = signal<Profil | null | undefined>(undefined);
+  private readonly ajoutees = signal<OffreSuggeree[]>([]);
   /** Résumé des offres suggérées (carte « Offres suggérées ») ; null tant qu'il n'est pas chargé. */
   protected readonly suggestions = this.serviceSuggestions.resume;
 
   protected readonly statuts = STATUTS_CANDIDATURE;
   protected readonly libellesStatut = LIBELLES_STATUT;
   protected readonly indicateurs = computed(() => calculerIndicateurs(this.candidatures()));
+  protected readonly sources = computed(() =>
+    statistiquesParSource(this.candidatures(), this.ajoutees()).map((s) => ({
+      ...s,
+      texte: `${s.taux} % · ${s.reponses} sur ${pluriel(s.envoyees, 'envoi')}`,
+    })),
+  );
   protected readonly total = computed(() => this.candidatures().length);
 
   protected readonly salutation = computed(() => {
@@ -178,6 +186,14 @@ export class PageTableauDeBord {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((liste) => this.competences.set(liste));
+
+    this.serviceSuggestions
+      .lister('Ajoutee')
+      .pipe(
+        catchError(() => of([] as OffreSuggeree[])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((liste) => this.ajoutees.set(liste));
 
     this.serviceProfil
       .obtenir()
