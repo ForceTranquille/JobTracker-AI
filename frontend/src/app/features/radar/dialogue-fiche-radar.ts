@@ -1,6 +1,6 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -25,6 +25,9 @@ export type ResultatFiche =
   | { action: 'retire'; id: string };
 
 const URL_HTTP = /^https?:\/\/\S+$/i;
+
+/** Au-delà, certaines messageries tronquent ou refusent un lien mailto: : le corps est alors à copier. */
+export const LONGUEUR_MAX_MAILTO = 1800;
 
 /** Valeur nettoyée, ou null si vide. */
 function ouNull(valeur: string): string | null {
@@ -128,17 +131,22 @@ function ouNull(valeur: string): string | null {
         <section class="bloc" aria-labelledby="fiche-titre-courriel">
           <h3 id="fiche-titre-courriel">Candidature spontanée</h3>
           @if (courriel(); as c) {
-            <div class="courriel">
+            <div class="courriel" id="fiche-courriel" tabindex="-1" aria-label="Courriel rédigé">
               <p class="courriel__objet"><span class="neutre">Objet :</span> {{ c.objet }}</p>
               <p class="courriel__corps">{{ c.corps }}</p>
             </div>
             <div class="rangee">
               <button appBouton taille="sm" icone="copier" type="button" (click)="copierCourriel(c)">Copier</button>
-              <a appBouton taille="sm" variante="secondaire" icone="lienExterne" [href]="lienMail(c)">Ouvrir dans ma messagerie</a>
+              <a appBouton taille="sm" variante="secondaire" icone="lienExterne" [href]="lienMail(c)">
+                Ouvrir dans ma messagerie
+              </a>
               <button appBouton taille="sm" variante="fantome" type="button" [disabled]="ajoutDemarche()" (click)="noter('Courriel de candidature spontanée envoyé')">
                 Noter « courriel envoyé »
               </button>
             </div>
+            @if (corpsTropLong(c)) {
+              <p class="aide">Le courriel est long : votre messagerie s’ouvrira avec l’objet seulement. Copiez le texte puis collez-le.</p>
+            }
           } @else {
             <p class="aide">L’IA rédige un court courriel à partir de votre profil{{ favori.contactNom ? ', adressé à ' + favori.contactNom : '' }}.</p>
             <button appBouton taille="sm" icone="analyser" type="button" [chargement]="redaction()" [disabled]="redaction()" (click)="rediger()">
@@ -176,6 +184,7 @@ function ouNull(valeur: string): string | null {
         @if (erreur(); as m) {
           <p class="champ__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
         }
+        <p class="cdk-visually-hidden" aria-live="polite">{{ annonce() }}</p>
       </div>
 
       <div class="dialogue__pied pied">
@@ -188,6 +197,11 @@ function ouNull(valeur: string): string | null {
     </form>
   `,
   styles: `
+    /* La fiche ne dépasse pas l'écran : le corps défile, l'en-tête et les boutons restent visibles. */
+    :host { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 48px); }
+    form { display: flex; flex-direction: column; min-height: 0; }
+    .courriel:focus { outline: none; }
+    .courriel:focus-visible { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
     .dialogue__entete p { margin-top: var(--espace-1); color: var(--couleur-texte-secondaire); }
     .dialogue__corps { display: flex; flex-direction: column; gap: var(--espace-4); }
     .groupe { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--espace-3); }
@@ -218,6 +232,8 @@ export class DialogueFicheRadar {
   private readonly confirmation = inject(ServiceConfirmation);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injecteur = inject(Injector);
 
   protected readonly statuts = ORDRE_STATUTS;
   protected readonly libelles = LIBELLES_STATUT_RADAR;
@@ -232,6 +248,8 @@ export class DialogueFicheRadar {
   protected readonly ajoutDemarche = signal(false);
   protected readonly courriel = signal<CourrielSpontane | null>(null);
   protected readonly redaction = signal(false);
+  /** Message lu par les lecteurs d'écran après une action (« Démarche ajoutée »). */
+  protected readonly annonce = signal('');
   /** Vrai dès qu'une démarche a été notée : la liste de la page doit suivre, même si la fiche n'est pas enregistrée. */
   private chronologieModifiee = false;
 
@@ -244,6 +262,19 @@ export class DialogueFicheRadar {
     siteCarrieres: [this.favori.siteCarrieres ?? '', [Validators.pattern(URL_HTTP), Validators.maxLength(2000)]],
     notes: [this.favori.notes ?? '', Validators.maxLength(4000)],
   });
+
+  constructor() {
+    // La fiche s'ouvre avec disableClose : Échap et le clic à côté passent par fermer(), comme « Annuler ».
+    this.reference.keydownEvents.pipe(takeUntilDestroyed()).subscribe((evenement) => {
+      if (evenement.key === 'Escape' && !this.envoi()) {
+        evenement.preventDefault();
+        this.fermer();
+      }
+    });
+    this.reference.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.envoi()) this.fermer();
+    });
+  }
 
   /** Annuler : la fiche n'est pas enregistrée, mais la chronologie complétée est transmise à la page. */
   protected fermer(): void {
@@ -268,6 +299,9 @@ export class DialogueFicheRadar {
           this.evenements.update((liste) => [evenement, ...liste]);
           this.nouvelleDemarche.set('');
           this.chronologieModifiee = true;
+          this.annonce.set('Démarche ajoutée à la chronologie.');
+          // Le bouton « Ajouter » se désactive (champ vidé) : le focus revient au champ pour noter la suivante.
+          this.focaliser('#fiche-demarche');
         },
         error: (e: unknown) => {
           this.ajoutDemarche.set(false);
@@ -286,6 +320,9 @@ export class DialogueFicheRadar {
         next: (courriel) => {
           this.redaction.set(false);
           this.courriel.set(courriel);
+          this.annonce.set('Courriel rédigé.');
+          // Le bouton « Rédiger » disparaît : le focus va au courriel.
+          this.focaliser('#fiche-courriel');
         },
         error: (e: unknown) => {
           this.redaction.set(false);
@@ -294,10 +331,24 @@ export class DialogueFicheRadar {
       });
   }
 
-  /** Lien mailto: vers le contact (s'il a un courriel), avec l'objet et le corps. */
+  private focaliser(selecteur: string): void {
+    afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>(selecteur)?.focus(), { injector: this.injecteur });
+  }
+
+  /** Lien mailto: vers le contact (s'il a un courriel), avec l'objet et, s'il n'est pas trop long, le corps. */
   protected lienMail(c: CourrielSpontane): string {
-    const destinataire = c.destinataire ? encodeURIComponent(c.destinataire) : '';
-    return `mailto:${destinataire}?subject=${encodeURIComponent(c.objet)}&body=${encodeURIComponent(c.corps)}`;
+    const debut = this.debutMail(c);
+    return this.corpsTropLong(c) ? debut : `${debut}&body=${encodeURIComponent(c.corps)}`;
+  }
+
+  protected corpsTropLong(c: CourrielSpontane): boolean {
+    return this.debutMail(c).length + encodeURIComponent(c.corps).length + 6 > LONGUEUR_MAX_MAILTO;
+  }
+
+  private debutMail(c: CourrielSpontane): string {
+    // « @ » reste lisible : certaines messageries ne décodent pas %40 dans l'adresse.
+    const destinataire = c.destinataire ? encodeURIComponent(c.destinataire).replace(/%40/g, '@') : '';
+    return `mailto:${destinataire}?subject=${encodeURIComponent(c.objet)}`;
   }
 
   protected async copierCourriel(c: CourrielSpontane): Promise<void> {

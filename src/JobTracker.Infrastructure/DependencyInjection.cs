@@ -133,7 +133,8 @@ public static class DependencyInjection
         services.AddSingleton<MemoireContratsPublics>();
         services.AddHttpClient<IServiceContratsPublics, ServiceContratsPublicsSeao>(client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(90);
+            // Le délai est celui du service (OptionsSeao.DelaiMaxSecondes), propre au téléchargement.
+            client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.UserAgent.ParseAdd("JobTracker-AI/1.0");
         });
     }

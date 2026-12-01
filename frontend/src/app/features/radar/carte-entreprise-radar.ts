@@ -195,10 +195,10 @@ export class CarteEntrepriseRadar {
   protected readonly evolution = computed(() => tendance(this.entreprise().tendance));
   protected readonly recruteur = computed(() => lienRecruteur(this.entreprise().nom));
   protected readonly carrieres = computed(() => lienCarrieres(this.entreprise().nom, this.entreprise().siteCarrieres));
-  protected readonly texteContacts = computed(() => libelleContacts(this.contacts()));
+  protected readonly texteContacts = computed(() => libelleContacts(this.contacts(), this.entreprise().nom));
   protected readonly texteContrat = computed(() => {
     const c = this.contrat();
-    return c ? libelleContrat(c) : '';
+    return c ? libelleContrat(c, this.entreprise().nom) : '';
   });
 
   protected libelleStatut(statut: StatutRadar): string {

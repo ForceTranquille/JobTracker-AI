@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Runtime.CompilerServices;
 using JobTracker.Application.Abstractions.ContratsPublics;
 using JobTracker.Application.Dtos;
 using JobTracker.Domain.Entities;
@@ -34,25 +35,26 @@ public sealed class SignalerContratsPublicsQueryHandler(IServiceContratsPublics 
     /// <summary>Contrats renvoyés au plus par entreprise.</summary>
     public const int MaxParEntreprise = 3;
 
+    /// <summary>
+    /// Index des fournisseurs par lot de contrats : construit une seule fois tant que le service garde le même lot
+    /// en mémoire (la normalisation de milliers de noms ne se refait pas à chaque requête).
+    /// </summary>
+    private static readonly ConditionalWeakTable<ContratsPublicsRecents, IndexNoms<ContratPublic>> _index = [];
+
     /// <inheritdoc />
     public async Task<SignalContratsDto> Handle(SignalerContratsPublicsQuery request, CancellationToken cancellationToken)
     {
         var recents = await service.ObtenirAsync(cancellationToken);
-        var contrats = recents.Contrats
-            .Select(c => (Contrat: c, Cle: EntrepriseSuivie.Normaliser(c.Fournisseur)))
-            .Where(c => c.Cle.Length > 0)
-            .ToList();
+        var index = _index.GetValue(recents, r => new IndexNoms<ContratPublic>(r.Contrats, c => EntrepriseSuivie.Normaliser(c.Fournisseur)));
 
         var entreprises = new List<ContratsEntrepriseDto>();
         foreach (var nom in request.Noms.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var cle = EntrepriseSuivie.Normaliser(nom);
-            var trouves = contrats
-                .Where(c => CorrespondanceNoms.Correspondent(cle, c.Cle))
-                .OrderByDescending(c => c.Contrat.Date ?? DateOnly.MinValue)
-                .ThenByDescending(c => c.Contrat.Montant ?? 0)
+            var trouves = index.Chercher(EntrepriseSuivie.Normaliser(nom))
+                .OrderByDescending(c => c.Date ?? DateOnly.MinValue)
+                .ThenByDescending(c => c.Montant ?? 0)
                 .Take(MaxParEntreprise)
-                .Select(c => new ContratPublicDto(c.Contrat.Fournisseur, c.Contrat.Acheteur, c.Contrat.Titre, c.Contrat.Montant, c.Contrat.Date))
+                .Select(c => new ContratPublicDto(c.Fournisseur, c.Acheteur, c.Titre, c.Montant, c.Date))
                 .ToList();
             if (trouves.Count > 0)
             {
@@ -60,6 +62,6 @@ public sealed class SignalerContratsPublicsQueryHandler(IServiceContratsPublics 
             }
         }
 
-        return new SignalContratsDto(entreprises, recents.Source, recents.Erreur);
+        return new SignalContratsDto(entreprises, recents.Source, recents.Erreur, recents.Desactive);
     }
 }

@@ -72,9 +72,7 @@
             <span class="neutre">Recherche faite avec : {{ r.motsCles.join(' · ') }}.</span>
           </p>
           @if (erreurContrats(); as m) {
-            @if (!m.includes('désactivé')) {
-              <p class="neutre note-source"><app-icone nom="info" />Contrats publics : {{ m }}</p>
-            }
+            <p class="neutre note-source"><app-icone nom="info" />Contrats publics : {{ m }}</p>
           }
           @if (r.erreurs.length > 0) {
             <div class="alerte alerte--avertissement">
@@ -117,7 +115,7 @@
     <div class="relations__texte">
       <h2 id="titre-relations">Relations LinkedIn</h2>
       @if (resumeContacts()?.nombre; as n) {
-        <p>{{ n }} relations importées{{ resumeContacts()?.importeLeUtc ? ' ' + quand(resumeContacts()!.importeLeUtc!) : '' }}. Les cartes indiquent qui vous connaissez dans chaque entreprise.</p>
+        <p>{{ n }} {{ n > 1 ? 'relations importées' : 'relation importée' }}{{ resumeContacts()?.importeLeUtc ? ' ' + quand(resumeContacts()!.importeLeUtc!) : '' }}. Les cartes indiquent qui vous connaissez dans chaque entreprise.</p>
       } @else {
         <p>Importez vos relations pour voir, sur chaque carte, qui vous connaissez déjà dans l’entreprise.</p>
       }

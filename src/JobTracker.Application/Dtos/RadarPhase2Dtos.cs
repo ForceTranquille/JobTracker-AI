@@ -11,8 +11,8 @@ public sealed record ImportContactsDto(int NombreImportes, int NombreIgnores);
 /// <summary>Relations LinkedIn importées : nombre et date du dernier import.</summary>
 public sealed record ResumeContactsDto(int Nombre, DateTime? ImporteLeUtc);
 
-/// <summary>Relation LinkedIn qui travaille dans une entreprise.</summary>
-public sealed record ContactLinkedInDto(string NomComplet, string? Poste, string? Url);
+/// <summary>Relation LinkedIn qui travaille dans une entreprise (avec le nom d'entreprise tel qu'écrit sur LinkedIn).</summary>
+public sealed record ContactLinkedInDto(string NomComplet, string? Poste, string? Url, string? Entreprise);
 
 /// <summary>Relations connues dans une entreprise.</summary>
 public sealed record ContactsEntrepriseDto(string Nom, IReadOnlyList<ContactLinkedInDto> Contacts);
@@ -27,7 +27,8 @@ public sealed record ContratsEntrepriseDto(string Nom, IReadOnlyList<ContratPubl
 /// <param name="Entreprises">Entreprises qui ont au moins un contrat récent.</param>
 /// <param name="Source">Description de la source lue.</param>
 /// <param name="Erreur">Message si la source n'a pas pu être lue.</param>
-public sealed record SignalContratsDto(IReadOnlyList<ContratsEntrepriseDto> Entreprises, string? Source, string? Erreur);
+/// <param name="Desactive">Vrai si le signal est désactivé par la configuration.</param>
+public sealed record SignalContratsDto(IReadOnlyList<ContratsEntrepriseDto> Entreprises, string? Source, string? Erreur, bool Desactive);
 
 /// <summary>Courriel de candidature spontanée rédigé pour une entreprise.</summary>
 public sealed record CourrielSpontaneDto(string Objet, string Corps, string? Destinataire);

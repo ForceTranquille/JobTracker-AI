@@ -93,6 +93,55 @@ public class RadarSuiviTests
     }
 
     [Fact]
+    public async Task Un_fichier_sans_relation_valide_est_refuse_et_garde_l_import_precedent()
+    {
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Ancien", "Contact", "X", null, null, null));
+        const string SansNom = """
+            First Name,Last Name,URL,Email Address,Company,Position,Connected On
+            ,,,,Anonyme,,
+            """;
+
+        await Assert.ThrowsAsync<ValidationApplicationException>(() => new ImporterContactsLinkedInCommandHandler(_contacts, _unitOfWork)
+            .Handle(new ImporterContactsLinkedInCommand(SansNom), CancellationToken.None));
+
+        Assert.Contains(_contacts.Contacts, c => c.Prenom == "Ancien");
+        Assert.Equal(0, _unitOfWork.NombreSauvegardes);
+    }
+
+    [Fact]
+    public void Le_lecteur_gere_les_fins_de_ligne_windows_le_bom_et_un_retour_a_la_ligne_entre_guillemets()
+    {
+        var contenu = "\uFEFFFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\r\n"
+            + "Julie,Roy,,,CGI,\"Recruteuse\r\nTI\",\r\n"
+            + "Marc,O\"Neil,,,Desjardins,Analyste,\r\n";
+
+        var lignes = LecteurConnectionsLinkedIn.Lire(contenu)!;
+
+        Assert.Equal(2, lignes.Count);
+        Assert.Equal("Recruteuse\r\nTI", lignes[0].Poste);
+        Assert.Equal("CGI", lignes[0].Entreprise);
+        Assert.Equal("O\"Neil", lignes[1].Nom);
+        Assert.Equal("Analyste", lignes[1].Poste);
+    }
+
+    [Fact]
+    public async Task Un_nom_d_entreprise_generique_d_un_seul_mot_ne_correspond_pas_a_tout()
+    {
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Paul", "Generique", "Canada", null, null, null));
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Lea", "Cgi", "Groupe CGI", null, null, null));
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Ali", "Banque", "Banque Nationale", null, null, null));
+
+        var resultat = await new ContactsDansEntreprisesQueryHandler(_contacts)
+            .Handle(new ContactsDansEntreprisesQuery(["Banque Nationale du Canada", "CGI"]), CancellationToken.None);
+
+        Assert.Equal(["Banque Nationale du Canada", "CGI"], resultat.Select(r => r.Nom));
+        Assert.Equal("Ali Banque", Assert.Single(resultat[0].Contacts).NomComplet);
+        var lea = Assert.Single(resultat[1].Contacts);
+        Assert.Equal("Lea Cgi", lea.NomComplet);
+        Assert.Equal("Groupe CGI", lea.Entreprise);
+    }
+
+    [Fact]
     public async Task Les_contrats_publics_sont_croises_avec_les_entreprises()
     {
         var service = new FakeServiceContrats(new ContratsPublicsRecents(

@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { EntrepriseRadar } from '../../core/models/api.models';
 import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
@@ -20,6 +20,8 @@ describe('DialogueFicheRadar', () => {
   let racine: HTMLElement;
   let fermer: ReturnType<typeof vi.fn>;
   let confirmer: ReturnType<typeof vi.fn>;
+  let touches: Subject<KeyboardEvent>;
+  let clicFond: Subject<MouseEvent>;
 
   const champ = (id: string) => racine.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`#${id}`)!;
   const saisir = (id: string, valeur: string) => {
@@ -32,13 +34,15 @@ describe('DialogueFicheRadar', () => {
   beforeEach(async () => {
     fermer = vi.fn();
     confirmer = vi.fn(() => of(true));
+    touches = new Subject<KeyboardEvent>();
+    clicFond = new Subject<MouseEvent>();
     TestBed.configureTestingModule({
       imports: [DialogueFicheRadar],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: DIALOG_DATA, useValue: FAVORI },
-        { provide: DialogRef, useValue: { close: fermer } },
+        { provide: DialogRef, useValue: { close: fermer, keydownEvents: touches, backdropClick: clicFond } },
         { provide: ServiceConfirmation, useValue: { confirmer } },
         { provide: Dialog, useValue: {} },
       ],
@@ -135,8 +139,39 @@ describe('DialogueFicheRadar', () => {
     expect(racine.querySelector('.courriel__objet')?.textContent).toContain('Candidature spontanée – Développeur .NET');
     const lien = [...racine.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Ouvrir dans ma messagerie'))!;
     expect(lien.getAttribute('href')).toBe(
-      'mailto:julie%40exemple.test?subject=Candidature%20spontan%C3%A9e%20%E2%80%93%20D%C3%A9veloppeur%20.NET&body=Bonjour%2C%0A%0AMerci.',
+      'mailto:julie@exemple.test?subject=Candidature%20spontan%C3%A9e%20%E2%80%93%20D%C3%A9veloppeur%20.NET&body=Bonjour%2C%0A%0AMerci.',
     );
+  });
+
+  it('annonce le courriel rédigé et n’en met que l’objet dans un lien trop long', async () => {
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Rédiger un courriel'))!.click();
+    http.expectOne('/api/radar/favoris/f1/courriel').flush({ objet: 'Candidature', corps: 'é'.repeat(400), destinataire: null });
+    await fixture.whenStable();
+
+    const lien = [...racine.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Ouvrir dans ma messagerie'))!;
+    expect(lien.getAttribute('href')).toBe('mailto:?subject=Candidature');
+    expect(racine.textContent).toContain('Copiez le texte puis collez-le');
+    expect(racine.querySelector('[aria-live="polite"]')?.textContent).toContain('Courriel rédigé');
+  });
+
+  it('Échap après une démarche notée la transmet quand même à la page', async () => {
+    const champ = racine.querySelector<HTMLInputElement>('#fiche-demarche')!;
+    champ.value = 'Relance envoyée';
+    champ.dispatchEvent(new Event('input'));
+    champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ id: 'e2', description: 'Relance envoyée', automatique: false, survenuLeUtc: new Date().toISOString() });
+    await fixture.whenStable();
+    expect(racine.querySelector('[aria-live="polite"]')?.textContent).toContain('Démarche ajoutée');
+
+    touches.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(fermer).toHaveBeenCalledWith(expect.objectContaining({ action: 'actualise' }));
+  });
+
+  it('un clic à côté ferme la fiche comme « Annuler »', () => {
+    clicFond.next(new MouseEvent('click'));
+
+    expect(fermer).toHaveBeenCalledWith(undefined);
   });
 
   it('fermer sans rien changer ne transmet rien', () => {

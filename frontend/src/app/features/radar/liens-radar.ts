@@ -61,24 +61,44 @@ export function tendance(
 /** Ordre d'affichage des statuts : les démarches actives d'abord. */
 export const ORDRE_STATUTS: readonly StatutRadar[] = ['AContacter', 'Contactee', 'CandidatureEnvoyee', 'EnDiscussion', 'PasPourMoi'];
 
-/** « Vous connaissez Julie Roy », « … Julie Roy et Marc Tremblay », « … Julie Roy, Marc Tremblay et 2 autres ». */
-export function libelleContacts(contacts: readonly ContactLinkedIn[]): string | null {
+/** Vrai si deux noms d'entreprise s'écrivent pareil (sans tenir compte de la casse, des accents ni des espaces). */
+function memeNom(a: string, b: string): boolean {
+  const simple = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return simple(a) === simple(b);
+}
+
+/**
+ * « Vous connaissez Julie Roy », « … Julie Roy et Marc Tremblay », « … Julie Roy, Marc Tremblay et 2 autres ».
+ * Si l'entreprise notée sur LinkedIn s'écrit autrement que celle de la carte, elle est précisée (« chez Groupe
+ * CGI ») pour que la correspondance puisse être vérifiée d'un coup d'œil.
+ */
+export function libelleContacts(contacts: readonly ContactLinkedIn[], nomEntreprise = ''): string | null {
   if (contacts.length === 0) return null;
   const noms = contacts.map((c) => c.nomComplet);
-  if (noms.length === 1) return `Vous connaissez ${noms[0]}`;
-  if (noms.length === 2) return `Vous connaissez ${noms[0]} et ${noms[1]}`;
   const autres = noms.length - 2;
-  return `Vous connaissez ${noms[0]}, ${noms[1]} et ${autres} ${autres > 1 ? 'autres' : 'autre'}`;
+  const qui =
+    noms.length === 1
+      ? noms[0]
+      : noms.length === 2
+        ? `${noms[0]} et ${noms[1]}`
+        : `${noms[0]}, ${noms[1]} et ${autres} ${autres > 1 ? 'autres' : 'autre'}`;
+  const ecrite = contacts[0].entreprise;
+  const chez = ecrite && nomEntreprise && !memeNom(ecrite, nomEntreprise) ? ` (chez ${ecrite})` : '';
+  return `Vous connaissez ${qui}${chez}`;
 }
 
 const MONTANT = new Intl.NumberFormat('fr-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
 
-/** « Contrat public de 450 000 $ avec Hydro-Québec, le 20 nov. » (les parties inconnues sont omises). */
-export function libelleContrat(contrat: ContratPublic): string {
+/**
+ * « Contrat public de 450 000 $ avec Hydro-Québec, le 20 nov. » (les parties inconnues sont omises). Si le
+ * fournisseur s'écrit autrement que l'entreprise de la carte, il est précisé (« attribué à CGI inc. »).
+ */
+export function libelleContrat(contrat: ContratPublic, nomEntreprise = ''): string {
   const montant = contrat.montant !== null ? ` de ${MONTANT.format(contrat.montant)}` : '';
   const acheteur = contrat.acheteur ? ` avec ${contrat.acheteur}` : '';
   const date = contrat.date
     ? `, le ${new Date(`${contrat.date}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' })}`
     : '';
-  return `Contrat public${montant}${acheteur}${date}`;
+  const fournisseur = nomEntreprise && !memeNom(contrat.fournisseur, nomEntreprise) ? ` (attribué à ${contrat.fournisseur})` : '';
+  return `Contrat public${montant}${acheteur}${date}${fournisseur}`;
 }
