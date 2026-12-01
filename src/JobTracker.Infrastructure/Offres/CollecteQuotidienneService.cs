@@ -1,6 +1,7 @@
 using System.Globalization;
 using JobTracker.Application.Common.Options;
 using JobTracker.Application.Features.OffresSuggerees.CollecterOffres;
+using JobTracker.Application.Features.Recapitulatif;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -173,6 +174,16 @@ public sealed class CollecteQuotidienneService(
                 "Collecte quotidienne terminée ({Fournisseur}) : {Nouvelles} nouvelles offres sur {Trouvees} trouvées, "
                 + "{Erreurs} erreurs.",
                 resultat.Fournisseur, resultat.Nouvelles, resultat.Trouvees, resultat.Erreurs.Count);
+
+            // Juste après la collecte : le récapitulatif de ce qui attend une action, avec les offres du jour.
+            if (scope.ServiceProvider.GetRequiredService<IOptions<OptionsRecapitulatif>>().Value.Active)
+            {
+                var envoi = await sender.Send(new EnvoyerRecapitulatifCommand(), stoppingToken);
+                logger.LogInformation(
+                    "Récapitulatif quotidien : {Etat}{Erreurs}",
+                    envoi.Envoye ? "envoyé" : envoi.Raison ?? "non envoyé",
+                    envoi.Erreurs.Count > 0 ? " (" + string.Join(" ; ", envoi.Erreurs) + ")" : string.Empty);
+            }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

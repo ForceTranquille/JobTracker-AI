@@ -1,4 +1,5 @@
 using JobTracker.Application.Abstractions.Alertes;
+using JobTracker.Application.Dtos;
 
 namespace JobTracker.Application.Tests.Fakes;
 
@@ -13,6 +14,16 @@ public sealed class FakeServiceAlertes : IServiceAlertes
 
     /// <inheritdoc />
     public IReadOnlyList<string> Canaux { get; set; } = ["Faux canal"];
+
+    /// <summary>Récapitulatifs reçus, dans l'ordre.</summary>
+    public List<RecapitulatifDto> Recapitulatifs { get; } = [];
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> EnvoyerRecapitulatifAsync(RecapitulatifDto recapitulatif, CancellationToken cancellationToken = default)
+    {
+        Recapitulatifs.Add(recapitulatif);
+        return Task.FromResult<IReadOnlyList<string>>(EchecsRetournes.ToList());
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<string>> EnvoyerAsync(

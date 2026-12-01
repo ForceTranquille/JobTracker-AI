@@ -1,4 +1,5 @@
 using JobTracker.Application.Abstractions.Alertes;
+using JobTracker.Application.Dtos;
 using Microsoft.Extensions.Logging;
 
 namespace JobTracker.Infrastructure.Alertes;
@@ -33,13 +34,41 @@ public sealed class ServiceAlertes(IEnumerable<ICanalAlerte> canaux, ILogger<Ser
             return [];
         }
 
+        return await EnvoyerPartoutAsync(c => c.EnvoyerAsync(offres, seuil, cancellationToken), "Alerte envoyée", "Alerte non envoyée", offres.Count, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> EnvoyerRecapitulatifAsync(
+        RecapitulatifDto recapitulatif,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(recapitulatif);
+        if (_canaux.Count == 0)
+        {
+            logger.LogInformation("Récapitulatif prêt, mais aucun canal d'alerte n'est configuré (Alertes:Courriel, Alertes:Ntfy).");
+            return [];
+        }
+
+        var elements = recapitulatif.RelancesDues.Count + recapitulatif.EtapesRadar.Count
+            + recapitulatif.CandidaturesAEnvoyer.Count + recapitulatif.OffresAPostuler.Count;
+        return await EnvoyerPartoutAsync(c => c.EnvoyerRecapitulatifAsync(recapitulatif, cancellationToken), "Récapitulatif envoyé", "Récapitulatif non envoyé", elements, cancellationToken);
+    }
+
+    /// <summary>Envoie sur chaque canal ; un canal en panne est journalisé et retourné sous forme de message.</summary>
+    private async Task<IReadOnlyList<string>> EnvoyerPartoutAsync(
+        Func<ICanalAlerte, Task> envoyer,
+        string reussite,
+        string echec,
+        int elements,
+        CancellationToken cancellationToken)
+    {
         var erreurs = new List<string>();
         foreach (var canal in _canaux)
         {
             try
             {
-                await canal.EnvoyerAsync(offres, seuil, cancellationToken);
-                logger.LogInformation("Alerte envoyée par {Canal} ({Nombre} offres).", canal.Nom, offres.Count);
+                await envoyer(canal);
+                logger.LogInformation("{Reussite} par {Canal} ({Nombre} éléments).", reussite, canal.Nom, elements);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -47,8 +76,8 @@ public sealed class ServiceAlertes(IEnumerable<ICanalAlerte> canaux, ILogger<Ser
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Alerte non envoyée par {Canal}.", canal.Nom);
-                erreurs.Add($"Alerte non envoyée par {canal.Nom} : {ex.Message}");
+                logger.LogWarning(ex, "{Echec} par {Canal}.", echec, canal.Nom);
+                erreurs.Add($"{echec} par {canal.Nom} : {ex.Message}");
             }
         }
 
