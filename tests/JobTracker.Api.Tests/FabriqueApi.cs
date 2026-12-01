@@ -33,6 +33,9 @@ public class FabriqueApi : WebApplicationFactory<Program>
     /// <summary>Clé de signature JWT de test (48 caractères, aucune valeur réelle).</summary>
     private const string CleJwt = "cle-de-test-jobtracker-ai-0123456789abcdefghijkl";
 
+    /// <summary>Tentatives de connexion permises par minute pendant les tests (élevé par défaut).</summary>
+    protected virtual int EssaisConnexionParMinute => 10_000;
+
     private readonly SqliteConnection _connexion = new("DataSource=:memory:");
 
     /// <summary>Ouvre la connexion SQLite partagée.</summary>
@@ -79,6 +82,9 @@ public class FabriqueApi : WebApplicationFactory<Program>
             "Compte:MotDePasseHache",
             new PasswordHasher<string>().HashPassword("compte", MotDePasse));
         builder.UseSetting("Ia:Fournisseur", "Fake");
+
+        // Les tests se connectent souvent : la limite de tentatives est relevée (testée à part, voir SecuriteTests).
+        builder.UseSetting("Securite:Connexion:EssaisParMinute", EssaisConnexionParMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         // Offres suggérées : offres d'exemple (aucune clé Adzuna, même si la machine en définit) et aucune
         // collecte automatique pendant les tests.
