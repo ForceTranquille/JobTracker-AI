@@ -18,7 +18,6 @@ namespace JobTracker.Api.Controllers;
 /// <param name="logger">Journal.</param>
 [ApiController]
 [Route("api/auth")]
-[AllowAnonymous]
 public sealed class AuthController(
     ServiceJeton serviceJeton,
     IOptions<OptionsCompteUnique> compte,
@@ -36,6 +35,7 @@ public sealed class AuthController(
     /// <response code="401">Identifiants invalides.</response>
     /// <response code="429">Trop de tentatives (limite par minute, <c>Securite:Connexion:EssaisParMinute</c>).</response>
     [HttpPost("connexion")]
+    [AllowAnonymous]
     [EnableRateLimiting(ExtensionsSecurite.PolitiqueConnexion)]
     [ProducesResponseType(typeof(ReponseConnexion), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

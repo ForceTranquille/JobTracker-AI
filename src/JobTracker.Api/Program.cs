@@ -95,7 +95,7 @@ if (app.Configuration.GetValue<bool>("Database:AppliquerMigrationsAuDemarrage")
 // En premier : les middlewares suivants (redirection HTTPS, journaux) voient le schéma et l'adresse d'origine.
 app.UseForwardedHeaders();
 
-// En-têtes de sécurité (CSP, nosniff, cadres…) sur toutes les réponses, erreurs comprises.
+// En-têtes de sécurité (CSP, nosniff, cadres…) sur toutes les réponses, posés à l'envoi (erreurs 500 comprises).
 app.UseEntetesSecurite();
 
 app.UseExceptionHandler();
