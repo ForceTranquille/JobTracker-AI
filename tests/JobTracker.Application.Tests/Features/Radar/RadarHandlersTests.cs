@@ -230,7 +230,7 @@ public class RadarHandlersTests
 
         Assert.Equal(StatutRadar.CandidatureEnvoyee, favori.Statut);
         Assert.Equal("Julie Roy", favori.ContactNom);
-        Assert.Equal("Statut : À contacter → Candidature envoyée", Assert.Single(favori.Evenements).Description);
+        Assert.Equal("À contacter → Candidature envoyée", Assert.Single(favori.Evenements).Description);
         Assert.Equal(1, _unitOfWork.NombreSauvegardes);
     }
 

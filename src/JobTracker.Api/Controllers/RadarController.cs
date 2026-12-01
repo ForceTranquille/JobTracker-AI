@@ -124,12 +124,14 @@ public sealed class RadarController(ISender sender) : ControllerBase
     /// <param name="requete">Étape, détail et date.</param>
     /// <param name="cancellationToken">Jeton d'annulation.</param>
     /// <response code="200">Étape ajoutée ; favori à jour.</response>
-    /// <response code="400">Étape inconnue, note vide, détail trop long ou date dans le futur.</response>
+    /// <response code="400">Étape inconnue, note vide ou détail trop long.</response>
+    /// <response code="422">Étape datée dans le futur.</response>
     /// <response code="404">Favori introuvable.</response>
     [HttpPost("favoris/{id:guid}/demarches")]
     [ProducesResponseType(typeof(EntrepriseRadarDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<EntrepriseRadarDto>> NoterDemarche(
         Guid id,
         NoterDemarcheRadarRequete requete,
@@ -141,11 +143,11 @@ public sealed class RadarController(ISender sender) : ControllerBase
     /// <param name="evenementId">Identifiant de l'étape.</param>
     /// <param name="cancellationToken">Jeton d'annulation.</param>
     /// <response code="204">Étape retirée.</response>
-    /// <response code="400">L'étape est un changement de statut.</response>
     /// <response code="404">Favori ou étape introuvable.</response>
+    /// <response code="422">L'étape est un changement de statut.</response>
     [HttpDelete("favoris/{id:guid}/demarches/{evenementId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RetirerDemarche(Guid id, Guid evenementId, CancellationToken cancellationToken)
     {

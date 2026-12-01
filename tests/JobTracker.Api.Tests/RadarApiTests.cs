@@ -114,7 +114,8 @@ public sealed class RadarSuiviApiTests
         var demarche = await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Note", description = "Appel avec Julie" });
         Assert.Equal(HttpStatusCode.OK, demarche.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Note", description = "" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Entretien", survenuLeUtc = DateTime.UtcNow.AddDays(2) })).StatusCode);
+        // Date dans le futur : refusée par le domaine (règle métier, 422).
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Entretien", survenuLeUtc = DateTime.UtcNow.AddDays(2) })).StatusCode);
 
         var favori = (await client.GetFromJsonAsync<JsonElement>("/api/radar/favoris")).EnumerateArray().Single();
         var evenements = favori.GetProperty("evenements").EnumerateArray().Select(e => e.GetProperty("description").GetString()).ToList();
