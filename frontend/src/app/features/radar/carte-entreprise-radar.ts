@@ -7,7 +7,7 @@ import { Avatar } from '../../shared/ui/avatar';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 import { dateCourte, echeance } from './etapes-radar';
-import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, libelleOffres, tendance } from './liens-radar';
+import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, lienRelations, libelleOffres, tendance } from './liens-radar';
 
 let compteurCartes = 0;
 
@@ -125,8 +125,11 @@ export interface CarteRadar {
         >
           {{ entreprise().statut ? 'Ouvrir la fiche' : 'Garder sous le radar' }}
         </button>
+        <a class="lien" [href]="relations()" target="_blank" rel="noopener noreferrer">
+          <app-icone nom="relations" [taille]="14" />Mes relations<span class="cdk-visually-hidden"> liées à {{ entreprise().nom }} sur LinkedIn (ouvre un nouvel onglet)</span>
+        </a>
         <a class="lien" [href]="recruteur()" target="_blank" rel="noopener noreferrer">
-          <app-icone nom="profil" [taille]="14" />Recruteur sur LinkedIn<span class="cdk-visually-hidden"> (ouvre un nouvel onglet)</span>
+          <app-icone nom="profil" [taille]="14" />Recruteur sur LinkedIn<span class="cdk-visually-hidden"> chez {{ entreprise().nom }} (ouvre un nouvel onglet)</span>
         </a>
         <a class="lien" [href]="carrieres()" target="_blank" rel="noopener noreferrer">
           <app-icone nom="entreprise" [taille]="14" />Page carrières<span class="cdk-visually-hidden"> (ouvre un nouvel onglet)</span>
@@ -219,6 +222,7 @@ export class CarteEntrepriseRadar {
   protected readonly offres = computed(() => libelleOffres(this.entreprise().nombreOffres));
   protected readonly evolution = computed(() => tendance(this.entreprise().tendance));
   protected readonly recruteur = computed(() => lienRecruteur(this.entreprise().nom));
+  protected readonly relations = computed(() => lienRelations(this.entreprise().nom));
   protected readonly carrieres = computed(() => lienCarrieres(this.entreprise().nom, this.entreprise().siteCarrieres));
   protected readonly texteContacts = computed(() => libelleContacts(this.contacts(), this.entreprise().nom));
   protected readonly texteContrat = computed(() => {

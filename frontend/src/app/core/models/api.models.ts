@@ -334,6 +334,8 @@ export interface RechercheRadar {
   erreurs: string[];
   /** Clé des critères de la recherche, renvoyée à l'ajout d'un favori (tendance comparable). */
   criteres: string;
+  /** Aucune source d'offres ne couvre le pays : rien n'a pu être cherché. */
+  aucuneSource?: boolean;
 }
 
 /** Entreprise gardée sous le radar. */
@@ -446,4 +448,51 @@ export interface ModifierFavoriRadarRequete {
   contactCourriel: string | null;
   contactLinkedIn: string | null;
   notes: string | null;
+}
+
+/** Récapitulatif du jour : ce qui attend une action, du plus urgent au moins urgent. */
+export interface Recapitulatif {
+  jour: DateIso;
+  relancesDues: CandidatureRecap[];
+  etapesRadar: EtapeRadarRecap[];
+  candidaturesAEnvoyer: CandidatureRecap[];
+  offresAPostuler: OffreRecap[];
+  nombreOffresAPostuler: number;
+  scoreMin: number;
+  estVide: boolean;
+}
+
+export interface CandidatureRecap {
+  id: string;
+  titre: string;
+  entreprise: string;
+  url: string | null;
+  depuis: DateIso;
+  jours: number;
+}
+
+export interface EtapeRadarRecap {
+  favoriId: string;
+  entreprise: string;
+  action: string;
+  le: DateIso;
+  joursDeRetard: number;
+}
+
+export interface OffreRecap {
+  id: string;
+  titre: string;
+  entreprise: string;
+  lieu: string | null;
+  score: number;
+  url: string;
+  modeTravail: ModeTravail | null;
+  joursEnAttente: number;
+}
+
+export interface EnvoiRecapitulatif {
+  envoye: boolean;
+  raison: string | null;
+  erreurs: string[];
+  recapitulatif: Recapitulatif;
 }

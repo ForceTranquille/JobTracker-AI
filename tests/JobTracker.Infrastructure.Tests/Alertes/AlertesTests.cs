@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using JobTracker.Application.Abstractions.Alertes;
+using JobTracker.Application.Dtos;
 using JobTracker.Domain.Enums;
 using JobTracker.Infrastructure.Alertes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -128,6 +129,64 @@ public class AlertesTests
         Assert.Equal(0, canal.Envois);
     }
 
+    private static readonly RecapitulatifDto Recap = new(
+        new DateOnly(2026, 12, 1),
+        [new CandidatureRecapDto(Guid.NewGuid(), "Développeur .NET", "Desjardins", null, new DateOnly(2026, 11, 28), 3)],
+        [new EtapeRadarRecapDto(Guid.NewGuid(), "CGI", "Relancer Julie", new DateOnly(2026, 12, 1), 0)],
+        [],
+        [
+            new OffreRecapDto(Guid.NewGuid(), "Développeur <Angular>", "Mirego", "Québec", 88, "https://exemple.test/1", ModeTravail.Hybride, 2),
+            new OffreRecapDto(Guid.NewGuid(), "Développeur C#", "Coveo", null, 75, "https://exemple.test/2", null, 0),
+        ],
+        5,
+        70);
+
+    [Fact]
+    public void MessageRecapitulatif_resume_le_plus_urgent_d_abord()
+    {
+        Assert.Equal("Récapitulatif du 1er décembre : 1 relance, 1 étape du radar, 5 offres à postuler", MessageRecapitulatif.Titre(Recap));
+
+        var texte = MessageRecapitulatif.CorpsTexte(Recap);
+        Assert.True(texte.IndexOf("Relancer Desjardins", StringComparison.Ordinal) < texte.IndexOf("CGI : Relancer Julie", StringComparison.Ordinal));
+        Assert.Contains("prévue il y a 3 jours", texte);
+        Assert.Contains("2 meilleures sur 5", texte);
+        Assert.Contains("Québec, hybride, trouvée il y a 2 jours", texte);
+
+        var html = MessageRecapitulatif.CorpsHtml(Recap);
+        // WebUtility.HtmlEncode code aussi les accents (&#233;) : on vérifie seulement le balisage neutralisé.
+        Assert.Contains("&lt;Angular&gt;", html);
+        Assert.DoesNotContain("<Angular>", html);
+    }
+
+    [Fact]
+    public void MessageRecapitulatif_vide_le_dit_simplement()
+    {
+        var vide = Recap with { RelancesDues = [], EtapesRadar = [], OffresAPostuler = [], NombreOffresAPostuler = 0 };
+
+        Assert.Equal("Récapitulatif du 1er décembre : rien à faire aujourd'hui", MessageRecapitulatif.Titre(vide));
+        Assert.Contains("Rien n'attend", MessageRecapitulatif.CorpsTexte(vide));
+    }
+
+    [Fact]
+    public void CanalNtfy_recapitulatif_ouvre_la_meilleure_offre()
+    {
+        var charge = CanalNtfy.ConstruireChargeRecapitulatif(Recap, " jobtracker ");
+
+        Assert.Equal("jobtracker", charge["topic"]);
+        Assert.Equal("https://exemple.test/1", charge["click"]);
+        Assert.StartsWith("Relancer Desjardins", (string)charge["message"]);
+    }
+
+    [Fact]
+    public async Task ServiceAlertes_recapitulatif_signale_un_canal_en_panne()
+    {
+        var service = new ServiceAlertes([new CanalFactice("Courriel", echouer: true), new CanalFactice("ntfy", echouer: false)], NullLogger<ServiceAlertes>.Instance);
+
+        var erreur = Assert.Single(await service.EnvoyerRecapitulatifAsync(Recap));
+
+        Assert.StartsWith("Récapitulatif non envoyé par Courriel", erreur);
+    }
+
     private sealed class CanalFactice(string nom, bool echouer) : ICanalAlerte
     {
         public int Envois { get; private set; }
@@ -144,6 +203,9 @@ public class AlertesTests
             Envois++;
             return Task.CompletedTask;
         }
+
+        public Task EnvoyerRecapitulatifAsync(RecapitulatifDto recapitulatif, CancellationToken cancellationToken) =>
+            EnvoyerAsync([], 0, cancellationToken);
     }
 
     private sealed class GestionnaireHttpFactice(HttpStatusCode statut) : HttpMessageHandler

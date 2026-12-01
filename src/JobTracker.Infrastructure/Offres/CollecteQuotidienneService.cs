@@ -1,6 +1,7 @@
 using System.Globalization;
 using JobTracker.Application.Common.Options;
 using JobTracker.Application.Features.OffresSuggerees.CollecterOffres;
+using JobTracker.Application.Features.Recapitulatif;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -177,11 +178,41 @@ public sealed class CollecteQuotidienneService(
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // Arrêt de l'application pendant la collecte.
+            return;
         }
         catch (Exception ex)
         {
             // Ne jamais arrêter l'hôte : base indisponible, migration manquante, etc.
             logger.LogError(ex, "La collecte quotidienne des offres suggérées a échoué ; nouvel essai demain.");
+        }
+
+        // Juste après la collecte, même si elle a échoué : relances et étapes du radar n'en dépendent pas.
+        await EnvoyerRecapitulatifAsync(stoppingToken);
+    }
+
+    private async Task EnvoyerRecapitulatifAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            if (!scope.ServiceProvider.GetRequiredService<IOptions<OptionsRecapitulatif>>().Value.Active)
+            {
+                return;
+            }
+
+            var envoi = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new EnvoyerRecapitulatifCommand(), stoppingToken);
+            logger.LogInformation(
+                "Récapitulatif quotidien : {Etat}{Erreurs}",
+                envoi.Envoye ? "envoyé" : envoi.Raison ?? "non envoyé",
+                envoi.Erreurs.Count > 0 ? " (" + string.Join(" ; ", envoi.Erreurs) + ")" : string.Empty);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Arrêt de l'application pendant l'envoi.
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Le récapitulatif quotidien n'a pas pu être envoyé ; nouvel essai demain.");
         }
     }
 }

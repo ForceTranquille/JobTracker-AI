@@ -72,7 +72,17 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
         // lien (la même annonce sur deux sources).
         var offres = new Dictionary<(string Source, string Id), (string Source, OffreExterne Offre)>();
         var liens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var fournisseur in fournisseurs.Where(f => f.PrendEnCharge(pays)))
+        var sources = fournisseurs.Where(f => f.PrendEnCharge(pays)).ToList();
+        if (sources.Count == 0)
+        {
+            // Rien à interroger : la page l'explique au lieu d'afficher une recherche vide. La piste de configuration
+            // reste dans le journal (Adzuna pour l'Amérique du Nord et l'Europe, Jooble pour le Maroc et le Golfe).
+            logger.LogWarning(
+                "Radar : aucune source d'offres ne couvre le pays « {Pays} » (clés Adzuna ou Jooble à configurer).", pays);
+            return new RechercheRadarDto([], motsCles, 0, [], criteres, AucuneSource: true);
+        }
+
+        foreach (var fournisseur in sources)
         {
             foreach (var motCle in motsCles)
             {

@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 
 import { messageErreur } from '../../core/http/message-erreur';
@@ -30,6 +31,7 @@ import {
 import { StatutRadar } from '../../core/models/enums';
 import { ServiceNotifications } from '../../core/notifications/service-notifications';
 import { ServiceRadar } from '../../core/services/radar.service';
+import { ServiceVeilles } from '../../core/services/veilles.service';
 import { dateRelative } from '../../shared/dates';
 import { LIBELLES_STATUT_RADAR } from '../../shared/libelles';
 import { Bouton } from '../../shared/ui/bouton';
@@ -83,9 +85,12 @@ type Etat = 'attente' | 'recherche' | 'resultats' | 'erreur';
 })
 export class PageRadar {
   private readonly service = inject(ServiceRadar);
+  private readonly veilles = inject(ServiceVeilles);
   private readonly dialogue = inject(Dialog);
   private readonly notifications = inject(ServiceNotifications);
   private readonly confirmation = inject(ServiceConfirmation);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -95,7 +100,33 @@ export class PageRadar {
 
   /** Villes suggérées pour le pays choisi. */
   protected readonly villes = signal<readonly string[]>(VILLES_PAR_PAYS['ca']);
-  protected readonly pays = PAYS_RADAR.map((code) => ({ code, libelle: LIBELLES_PAYS[code] ?? code }));
+  /** Sources d'offres par pays (null tant qu'elles ne sont pas connues : aucun pays n'est alors signalé). */
+  private readonly sourcesParPays = signal<ReadonlyMap<string, readonly string[]> | null>(null);
+  protected readonly pays = computed(() =>
+    PAYS_RADAR.map((code) => ({
+      code,
+      libelle: LIBELLES_PAYS[code] ?? code,
+      sansSource: this.sourcesParPays()?.get(code)?.length === 0,
+    })),
+  );
+  private readonly regionsParPays = signal<ReadonlyMap<string, string>>(new Map());
+  /** Pays choisi dans le formulaire (initialisé avec sa valeur dans le constructeur). */
+  protected readonly paysChoisi = signal('');
+  /** Pays de la dernière recherche : le message « aucune source » parle de celui-là, pas du pays choisi depuis. */
+  private readonly paysCherche = signal('');
+  /** Explication quand la dernière recherche n'avait aucune source : la source à configurer dépend de la région. */
+  protected readonly messageSansSource = computed(() => {
+    const code = this.paysCherche();
+    const nom = LIBELLES_PAYS[code] ?? code;
+    const region = this.regionsParPays().get(code);
+    const source =
+      region === 'Maghreb' || region === 'Golfe'
+        ? 'Les offres du Maroc et des pays du Golfe viennent de Jooble, qui demande une clé d’API (gratuite) dans la configuration de l’application.'
+        : 'Les offres d’Amérique du Nord et d’Europe viennent d’Adzuna, qui demande ses clés d’API (gratuites) dans la configuration de l’application.';
+    return `Le radar n’a rien pu interroger pour ce pays (${nom}). ${source}`;
+  });
+  /** Le pays choisi n'a aucune source d'offres : la recherche ne trouverait rien. */
+  protected readonly paysSansSource = computed(() => this.pays().find((p) => p.code === this.paysChoisi())?.sansSource ?? false);
   protected readonly libellesStatut = LIBELLES_STATUT_RADAR;
 
   /** Onglet affiché : « recherche » ou « favoris ». */
@@ -194,17 +225,42 @@ export class PageRadar {
     if (this.etat() === 'recherche') return 'Recherche en cours…';
     if (this.etat() === 'erreur') return 'La recherche a échoué.';
     if (this.etat() !== 'resultats' || !r) return '';
+    if (r.aucuneSource) return 'Aucune source d’offres pour ce pays.';
     const n = r.entreprises.length;
     return n === 0 ? 'Aucune entreprise trouvée.' : `${n} ${n > 1 ? 'entreprises trouvées' : 'entreprise trouvée'}.`;
   });
 
   constructor() {
     this.service.codesCnp().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((codes) => this.codesCnp.set(codes));
-    this.chargerFavoris();
+    // Pays sans source (Maroc et Golfe sans clé Jooble…) : signalés dans la liste plutôt qu'après une recherche vide.
+    this.veilles
+      .listerPays()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (liste) => {
+          this.sourcesParPays.set(new Map(liste.map((p) => [p.code, p.sources])));
+          this.regionsParPays.set(new Map(liste.map((p) => [p.code, p.region])));
+        },
+        error: () => undefined,
+      });
+    // Lien direct vers une fiche (« ?fiche=… », depuis le récapitulatif du tableau de bord).
+    const fiche = this.route.snapshot.queryParamMap.get('fiche');
+    this.chargerFavoris(
+      fiche
+        ? () => {
+            this.onglet.set('favoris');
+            // Le lien a servi : il est retiré de l'adresse, pour qu'un rechargement ne rouvre pas la fiche.
+            void this.router.navigate([], { relativeTo: this.route, queryParams: { fiche: null }, queryParamsHandling: 'merge', replaceUrl: true });
+            this.ouvrirFiche(fiche);
+          }
+        : undefined,
+    );
     this.chargerResumeContacts();
     // Une ville du Québec n'a pas de sens hors du Canada : elle est retirée quand le pays change.
     // Les villes suggérées suivent le pays ; une ville d'un autre pays est retirée du champ.
+    this.paysChoisi.set(this.formulaire.controls.pays.value);
     this.formulaire.controls.pays.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pays) => {
+      this.paysChoisi.set(pays);
       const villes = VILLES_PAR_PAYS[pays] ?? [];
       this.villes.set(villes);
       const lieu = this.formulaire.controls.lieu.value.trim();
@@ -236,6 +292,7 @@ export class PageRadar {
 
   protected rechercher(): void {
     const v = this.formulaire.getRawValue();
+    this.paysCherche.set(v.pays);
     this.etat.set('recherche');
     this.erreur.set(null);
     this.service

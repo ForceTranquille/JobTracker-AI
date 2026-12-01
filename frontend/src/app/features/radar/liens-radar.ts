@@ -21,6 +21,14 @@ export function lienRh(entreprise: string): string {
   return recherchePersonnes(`ressources humaines ${entreprise.trim()}`);
 }
 
+/**
+ * Vos relations directes (1er niveau) dont le profil mentionne l'entreprise : la recherche est faite par LinkedIn,
+ * donc toujours à jour, même quand l'export LinkedIn ne contiendra plus l'entreprise des relations.
+ */
+export function lienRelations(entreprise: string): string {
+  return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(entreprise.trim())}&network=%5B%22F%22%5D`;
+}
+
 /** Page de l'entreprise sur LinkedIn (recherche d'entreprises). */
 export function lienPageLinkedIn(entreprise: string): string {
   return `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(entreprise.trim())}`;

@@ -45,8 +45,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 # HTTP seulement : TLS est terminé en amont (Azure App Service, proxy inverse).
+# TZ : « aujourd'hui » (relances dues, récapitulatif) est la date du Québec, pas la date UTC du conteneur.
 ENV ASPNETCORE_HTTP_PORTS=8080 \
-    DOTNET_NOLOGO=true
+    DOTNET_NOLOGO=true \
+    TZ=America/Toronto
 
 COPY --from=backend /app/publish ./
 COPY --from=frontend /src/frontend/dist/frontend/browser ./wwwroot/
