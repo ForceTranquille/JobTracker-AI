@@ -14,6 +14,9 @@ import { Icone } from '../../shared/ui/icone';
 import { NomIcone } from '../../shared/ui/icones';
 import { PastilleScore } from '../../shared/ui/pastille-score';
 
+/** Offres détaillées sur le tableau de bord (le courriel peut en montrer plus). */
+const MAX_OFFRES_AFFICHEES = 5;
+
 /** Une chose à faire : ce qu'il faut faire, pourquoi maintenant, et où le faire dans l'application. */
 interface ChoseAFaire {
   cle: string;
@@ -27,6 +30,7 @@ interface ChoseAFaire {
 }
 
 interface Groupe {
+  cle: string;
   titre: string;
   elements: ChoseAFaire[];
 }
@@ -50,22 +54,22 @@ const jours = (n: number) => (n > 1 ? `${n} jours` : '1 jour');
       </button>
 
       @if (erreur()) {
-        <p class="message">Le récapitulatif n’a pas pu être chargé. <button type="button" class="lien" (click)="charger()">Réessayer</button></p>
+        <p class="message" role="alert">Le récapitulatif n’a pas pu être chargé. <button type="button" class="lien" (click)="charger()">Réessayer</button></p>
       } @else if (!recapitulatif()) {
-        <p class="message neutre">Chargement…</p>
+        <p class="message neutre" role="status">Chargement…</p>
       } @else if (groupes().length === 0) {
         <p class="message vide"><app-icone nom="reussi" [taille]="20" />Rien n’attend de réponse aujourd’hui. Un bon moment pour noter une démarche dans le radar.</p>
       } @else {
-        @for (g of groupes(); track g.titre) {
-          <section class="groupe" [attr.aria-label]="g.titre">
-            <h3 class="groupe__titre">{{ g.titre }}</h3>
+        @for (g of groupes(); track g.cle) {
+          <section class="groupe" [attr.aria-labelledby]="'recap-' + g.cle">
+            <h3 class="groupe__titre" [id]="'recap-' + g.cle">{{ g.titre }}</h3>
             <ul class="lignes">
               @for (e of g.elements; track e.cle) {
                 <li>
                   <a class="ligne" [routerLink]="e.lien" [queryParams]="e.parametres ?? null" [class.ligne--urgente]="e.urgent">
                     <span class="ligne__icone" aria-hidden="true"><app-icone [nom]="e.icone" [taille]="16" /></span>
                     <span class="ligne__textes">
-                      <span class="ligne__texte">{{ e.texte }}</span>
+                      <span class="ligne__texte" [attr.title]="e.texte">{{ e.texte }}</span>
                       <span class="ligne__detail">{{ e.detail }}</span>
                     </span>
                     @if (e.score !== undefined) {
@@ -132,8 +136,10 @@ export class RecapitulatifDuJour {
   protected readonly groupes = computed<Groupe[]>(() => {
     const r = this.recapitulatif();
     if (!r) return [];
+    const affichees = r.offresAPostuler.slice(0, MAX_OFFRES_AFFICHEES);
     const groupes: Groupe[] = [
       {
+        cle: 'relances',
         titre: 'Relances',
         elements: r.relancesDues.map((c) => ({
           cle: `relance-${c.id}`,
@@ -145,6 +151,7 @@ export class RecapitulatifDuJour {
         })),
       },
       {
+        cle: 'radar',
         titre: 'Radar d’embauche',
         elements: r.etapesRadar.map((e) => ({
           cle: `radar-${e.favoriId}`,
@@ -157,6 +164,7 @@ export class RecapitulatifDuJour {
         })),
       },
       {
+        cle: 'brouillons',
         titre: 'Candidatures préparées, pas encore envoyées',
         elements: r.candidaturesAEnvoyer.map((c) => ({
           cle: `brouillon-${c.id}`,
@@ -168,11 +176,12 @@ export class RecapitulatifDuJour {
         })),
       },
       {
+        cle: 'offres',
         titre:
-          r.nombreOffresAPostuler > r.offresAPostuler.length
-            ? `Offres à ${r.scoreMin} % ou plus sans candidature (${r.offresAPostuler.length} sur ${r.nombreOffresAPostuler})`
+          r.nombreOffresAPostuler > affichees.length
+            ? `Offres à ${r.scoreMin} % ou plus sans candidature (${affichees.length > 1 ? `${affichees.length} meilleures` : 'la meilleure'} sur ${r.nombreOffresAPostuler})`
             : `Offres à ${r.scoreMin} % ou plus sans candidature`,
-        elements: r.offresAPostuler.slice(0, 5).map((o) => ({
+        elements: affichees.map((o) => ({
           cle: `offre-${o.id}`,
           icone: 'offres',
           texte: `${o.titre} chez ${o.entreprise}`,
@@ -210,12 +219,12 @@ export class RecapitulatifDuJour {
         next: (resultat) => {
           this.envoi.set(false);
           this.recapitulatif.set(resultat.recapitulatif);
-          if (resultat.envoye) {
-            this.notifications.succes(
-              resultat.erreurs.length > 0 ? `Récapitulatif envoyé, sauf : ${resultat.erreurs.join(' ; ')}` : 'Récapitulatif envoyé.',
-            );
+          if (resultat.envoye && resultat.erreurs.length === 0) {
+            this.notifications.succes('Récapitulatif envoyé.');
+          } else if (resultat.envoye) {
+            this.notifications.avertissement(`Récapitulatif envoyé, sauf par : ${resultat.erreurs.join(' ; ')}`);
           } else {
-            this.notifications.erreur(resultat.raison ?? resultat.erreurs.join(' ; ') ?? 'Le récapitulatif n’a pas été envoyé.');
+            this.notifications.erreur(resultat.raison || resultat.erreurs.join(' ; ') || 'Le récapitulatif n’a pas été envoyé.');
           }
         },
         error: (e: unknown) => {

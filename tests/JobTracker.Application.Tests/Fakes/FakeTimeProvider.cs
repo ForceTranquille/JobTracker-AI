@@ -11,8 +11,11 @@ public sealed class FakeTimeProvider(DateTimeOffset maintenantUtc) : TimeProvide
     {
     }
 
+    /// <summary>Fuseau « local » simulé (UTC par défaut).</summary>
+    public TimeZoneInfo Fuseau { get; init; } = TimeZoneInfo.Utc;
+
     /// <inheritdoc />
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    public override TimeZoneInfo LocalTimeZone => Fuseau;
 
     /// <inheritdoc />
     public override DateTimeOffset GetUtcNow() => maintenantUtc;

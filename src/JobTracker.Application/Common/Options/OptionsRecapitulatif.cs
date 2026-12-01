@@ -9,7 +9,11 @@ public sealed class OptionsRecapitulatif
     /// <summary>Nom de la section de configuration.</summary>
     public const string Section = "Recapitulatif";
 
-    /// <summary>Si faux, le récapitulatif n'est pas envoyé après la collecte (il reste consultable dans l'application).</summary>
+    /// <summary>
+    /// Si faux, le récapitulatif n'est pas envoyé après la collecte (il reste consultable dans l'application).
+    /// L'envoi automatique suit l'heure de la collecte quotidienne (« Offres:Collecte ») : sans collecte planifiée,
+    /// il n'y a pas d'envoi automatique ; il est aussi coupé par « Alertes:Active » à false.
+    /// </summary>
     public bool Active { get; set; } = true;
 
     /// <summary>Score minimal (0 à 100) d'une offre suggérée pour figurer parmi les offres à ne pas laisser passer.</summary>

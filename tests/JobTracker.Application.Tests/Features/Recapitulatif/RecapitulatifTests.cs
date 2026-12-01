@@ -23,6 +23,11 @@ public class RecapitulatifTests
     private readonly FakeTimeProvider _temps = new(Maintenant);
     private readonly OptionsRecapitulatif _options = new() { ScoreMin = 70, JoursMax = 21, MaxOffres = 2 };
 
+    private readonly OptionsAlertes _optionsAlertes = new() { Active = true };
+
+    private EnvoyerRecapitulatifCommandHandler Envoyeur() =>
+        new(Constructeur(), _alertes, Options.Create(_options), Options.Create(_optionsAlertes));
+
     private ConstructeurRecapitulatif Constructeur() =>
         new(_candidatures, _offres, _entreprises, _suggestions, _radar, Options.Create(_options), _temps);
 
@@ -87,7 +92,7 @@ public class RecapitulatifTests
     [Fact]
     public async Task Un_jour_sans_rien_a_faire_n_envoie_rien_sauf_si_force()
     {
-        var handler = new EnvoyerRecapitulatifCommandHandler(Constructeur(), _alertes, Options.Create(_options));
+        var handler = Envoyeur();
 
         var resultat = await handler.Handle(new EnvoyerRecapitulatifCommand(), CancellationToken.None);
         Assert.False(resultat.Envoye);
@@ -105,7 +110,7 @@ public class RecapitulatifTests
         Suggestion("A", 92, 0);
         _alertes.Canaux = [];
 
-        var resultat = await new EnvoyerRecapitulatifCommandHandler(Constructeur(), _alertes, Options.Create(_options))
+        var resultat = await Envoyeur()
             .Handle(new EnvoyerRecapitulatifCommand(), CancellationToken.None);
 
         Assert.False(resultat.Envoye);
@@ -118,10 +123,43 @@ public class RecapitulatifTests
         Suggestion("A", 92, 0);
         _alertes.EchecsRetournes.Add("Récapitulatif non envoyé par Faux canal : panne.");
 
-        var resultat = await new EnvoyerRecapitulatifCommandHandler(Constructeur(), _alertes, Options.Create(_options))
+        var resultat = await Envoyeur()
             .Handle(new EnvoyerRecapitulatifCommand(), CancellationToken.None);
 
         Assert.False(resultat.Envoye);
         Assert.Single(resultat.Erreurs);
+    }
+
+    [Fact]
+    public async Task Les_jours_se_comptent_en_date_locale_et_jamais_negatifs()
+    {
+        // 22 h à Montréal le 1er décembre, déjà le 2 décembre en UTC.
+        var est = TimeZoneInfo.CreateCustomTimeZone("Est", TimeSpan.FromHours(-5), "Est", "Est");
+        var soir = new DateTimeOffset(2026, 12, 2, 3, 0, 0, TimeSpan.Zero);
+        var temps = new FakeTimeProvider(soir) { Fuseau = est };
+        var offre = OffreSuggeree.Creer("Adzuna", "1", "Développeur", "Mirego", "https://exemple.test/1", "Extrait",
+            soir.UtcDateTime.AddHours(-2), lieu: "Québec");
+        offre.EnregistrerScore(ScoreCorrespondance.Creer(90, [], [], soir.UtcDateTime));
+        _suggestions.Offres.Add(offre);
+
+        var recap = await new ConstructeurRecapitulatif(_candidatures, _offres, _entreprises, _suggestions, _radar, Options.Create(_options), temps)
+            .ConstruireAsync(CancellationToken.None);
+
+        Assert.Equal(new DateOnly(2026, 12, 1), recap.Jour);
+        Assert.Equal(0, Assert.Single(recap.OffresAPostuler).JoursEnAttente);
+    }
+
+    [Fact]
+    public async Task Les_alertes_coupees_coupent_l_envoi_automatique_mais_pas_l_envoi_demande()
+    {
+        Suggestion("Développeur", 90, 0);
+        _optionsAlertes.Active = false;
+
+        var automatique = await Envoyeur().Handle(new EnvoyerRecapitulatifCommand(), CancellationToken.None);
+        Assert.False(automatique.Envoye);
+        Assert.Empty(_alertes.Recapitulatifs);
+
+        var demande = await Envoyeur().Handle(new EnvoyerRecapitulatifCommand(Force: true), CancellationToken.None);
+        Assert.True(demande.Envoye);
     }
 }

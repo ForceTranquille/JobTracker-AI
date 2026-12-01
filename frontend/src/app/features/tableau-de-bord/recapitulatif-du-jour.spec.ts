@@ -25,11 +25,12 @@ describe('RecapitulatifDuJour', () => {
   let fixture: ComponentFixture<RecapitulatifDuJour>;
   let http: HttpTestingController;
   let racine: HTMLElement;
-  const notifications = { succes: vi.fn(), erreur: vi.fn() };
+  const notifications = { succes: vi.fn(), erreur: vi.fn(), avertissement: vi.fn() };
 
   beforeEach(async () => {
     notifications.succes.mockReset();
     notifications.erreur.mockReset();
+    notifications.avertissement.mockReset();
     TestBed.configureTestingModule({
       imports: [RecapitulatifDuJour],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: ServiceNotifications, useValue: notifications }],
@@ -49,7 +50,7 @@ describe('RecapitulatifDuJour', () => {
     expect([...racine.querySelectorAll('.groupe__titre')].map((t) => t.textContent?.trim())).toEqual([
       'Relances',
       'Radar d’embauche',
-      'Offres à 70 % ou plus sans candidature (1 sur 7)',
+      'Offres à 70 % ou plus sans candidature (la meilleure sur 7)',
     ]);
     const liens = [...racine.querySelectorAll<HTMLAnchorElement>('a.ligne')];
     expect(liens[0].getAttribute('href')).toBe('/candidatures/c1');
@@ -81,6 +82,32 @@ describe('RecapitulatifDuJour', () => {
     bouton.click();
     http.expectOne('/api/recapitulatif/envoyer').flush({ envoye: true, raison: null, erreurs: [], recapitulatif: RECAP });
     expect(notifications.succes).toHaveBeenCalledWith('Récapitulatif envoyé.');
+
+    bouton.click();
+    await fixture.whenStable();
+    expect(bouton.disabled).toBe(true);
+    http.expectOne('/api/recapitulatif/envoyer').flush({ envoye: true, raison: null, erreurs: ['ntfy : 500'], recapitulatif: RECAP });
+    expect(notifications.avertissement).toHaveBeenCalledWith('Récapitulatif envoyé, sauf par : ntfy : 500');
+  });
+
+  it('annonce combien d’offres sont montrées sur le total', async () => {
+    const offre = RECAP.offresAPostuler[0];
+    const huit = Array.from({ length: 8 }, (_, i) => ({ ...offre, id: `o${i}` }));
+    http.expectOne('/api/recapitulatif').flush({ ...RECAP, offresAPostuler: huit, nombreOffresAPostuler: 23 });
+    await fixture.whenStable();
+
+    const offres = racine.querySelector('#recap-offres')!.closest('section')!;
+    expect(offres.querySelector('h3')?.textContent).toContain('5 meilleures sur 23');
+    expect(offres.querySelectorAll('li').length).toBe(5);
+  });
+
+  it('dit aussi le total quand l’API renvoie plus d’offres que la carte n’en montre', async () => {
+    const offre = RECAP.offresAPostuler[0];
+    const huit = Array.from({ length: 8 }, (_, i) => ({ ...offre, id: `o${i}` }));
+    http.expectOne('/api/recapitulatif').flush({ ...RECAP, offresAPostuler: huit, nombreOffresAPostuler: 8 });
+    await fixture.whenStable();
+
+    expect(racine.querySelector('#recap-offres')?.textContent).toContain('5 meilleures sur 8');
   });
 
   it('propose de réessayer si le chargement échoue', async () => {
