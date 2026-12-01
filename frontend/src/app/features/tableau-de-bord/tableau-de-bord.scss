@@ -113,6 +113,10 @@
   }
 }
 
+.recapitulatif {
+  margin-bottom: var(--espace-5);
+}
+
 .grille {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
