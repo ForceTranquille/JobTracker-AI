@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
+  linkedSignal,
   DestroyRef,
   ElementRef,
   Injector,
@@ -45,11 +47,12 @@ export interface ChangementChronologie {
   template: `
     <fieldset class="ajout" [disabled]="ajoutEnCours()">
       <legend class="ajout__titre">Ajouter une étape</legend>
-      <div class="pastilles">
+      <div class="pastilles" role="radiogroup" aria-label="Type d’étape">
         @for (e of etapes; track e) {
           <label class="pastille" [attr.data-famille]="definition(e).famille">
-            <input type="radio" name="chronologie-etape" [value]="e" [checked]="etape() === e" (change)="choisir(e)" />
-            <app-icone [nom]="definition(e).icone" [taille]="14" />{{ definition(e).court }}
+            <input type="radio" name="chronologie-etape" [value]="e" [checked]="etape() === e" (change)="choisir(e)"
+              [attr.aria-label]="definition(e).libelle" />
+            <app-icone [nom]="definition(e).icone" [taille]="14" /><span aria-hidden="true">{{ definition(e).court }}</span>
           </label>
         }
       </div>
@@ -66,7 +69,11 @@ export interface ChangementChronologie {
         <div class="champ">
           <label class="champ__libelle" for="chronologie-date">Date</label>
           <input id="chronologie-date" class="saisie" type="date" [max]="aujourdhui" [value]="jour()"
-            (change)="jour.set($any($event.target).value || aujourdhui)" />
+            [attr.aria-invalid]="dateFuture() ? 'true' : null" [attr.aria-describedby]="dateFuture() ? 'chronologie-date-erreur' : null"
+            (change)="changerJour($any($event.target))" (keydown.enter)="$event.preventDefault(); ajouter()" />
+          @if (dateFuture()) {
+            <p class="champ__erreur" id="chronologie-date-erreur"><app-icone nom="alerte" />Une étape faite ne peut pas être dans le futur.</p>
+          }
         </div>
         <button appBouton variante="primaire" icone="ajouter" type="button" class="ajout__bouton"
           [chargement]="ajoutEnCours()" [disabled]="!peutAjouter()" (click)="ajouter()">
@@ -86,12 +93,14 @@ export interface ChangementChronologie {
                 <label class="champ__libelle" for="chronologie-prochaine-action">Prochaine étape</label>
                 <input id="chronologie-prochaine-action" class="saisie" type="text" maxlength="200" autocomplete="off"
                   placeholder="Relancer Julie, préparer l’entretien…" [value]="actionSaisie()"
-                  (input)="actionSaisie.set($any($event.target).value)" />
+                  (input)="actionSaisie.set($any($event.target).value)"
+                  (keydown.enter)="$event.preventDefault(); prevoir(actionSaisie(), dateSaisie() || null)" />
               </div>
               <div class="champ">
                 <label class="champ__libelle" for="chronologie-prochaine-date">Pour le <span class="champ__facultatif">facultatif</span></label>
                 <input id="chronologie-prochaine-date" class="saisie" type="date" [min]="aujourdhui" [value]="dateSaisie()"
-                  (change)="dateSaisie.set($any($event.target).value)" />
+                  (change)="dateSaisie.set($any($event.target).value)"
+                  (keydown.enter)="$event.preventDefault(); prevoir(actionSaisie(), dateSaisie() || null)" />
               </div>
               <div class="prochaine__boutons">
                 <button appBouton taille="sm" variante="primaire" type="button" [chargement]="prevision()" [disabled]="prevision()"
@@ -118,7 +127,7 @@ export interface ChangementChronologie {
             <div class="jalon__actions">
               <button appBouton taille="sm" variante="secondaire" icone="calendrier" type="button" [disabled]="prevision()"
                 (click)="prevoir(s.action, s.le)">Prévoir</button>
-              <button appBouton taille="sm" variante="fantome" type="button" (click)="suggestion.set(null)">Ignorer</button>
+              <button appBouton taille="sm" variante="fantome" type="button" (click)="ignorerSuggestion()">Ignorer</button>
             </div>
           } @else {
             <button appBouton taille="sm" variante="fantome" icone="calendrier" type="button" class="prochaine__vide" (click)="modifier()">
@@ -172,6 +181,8 @@ export interface ChangementChronologie {
       --colonne-date: 4.75rem;
       --noeud: 30px;
       --ecart: var(--espace-3);
+      /* Fond du panneau de la fiche : l'anneau qui détache chaque jalon du rail se confond avec lui. */
+      --fond-fil: var(--couleur-surface-superposee);
       display: flex; flex-direction: column; gap: var(--espace-4);
     }
 
@@ -208,11 +219,11 @@ export interface ChangementChronologie {
     .jalon:only-child::before { display: none; }
     .jalon__date {
       padding-top: 6px; text-align: right; font-size: var(--texte-sm); font-weight: var(--graisse-demi);
-      font-variant-numeric: tabular-nums; color: var(--couleur-texte); white-space: nowrap;
+      font-variant-numeric: tabular-nums; color: var(--couleur-texte); overflow-wrap: anywhere; line-height: 1.3;
     }
     .jalon__noeud {
       position: relative; z-index: 1; display: grid; place-items: center; width: var(--noeud); height: var(--noeud);
-      border-radius: 50%; background: var(--fond); color: var(--texte); box-shadow: 0 0 0 4px var(--couleur-surface);
+      border-radius: 50%; background: var(--fond); color: var(--texte); box-shadow: 0 0 0 4px var(--fond-fil);
     }
     .jalon__contenu { position: relative; min-width: 0; padding-top: 5px; padding-right: var(--espace-6); }
     .jalon__contenu:focus { outline: none; }
@@ -227,9 +238,9 @@ export interface ChangementChronologie {
     .jalon__retirer:focus-visible { outline: 2px solid var(--couleur-focus); outline-offset: 1px; }
 
     /* Le jalon à venir : anneau en pointillé, rail en pointillé jusqu'au premier jalon passé. */
-    .jalon--avenir { --fond: var(--couleur-surface); --texte: var(--couleur-accent-texte); }
+    .jalon--avenir { --fond: var(--fond-fil); --texte: var(--couleur-accent-texte); }
     .jalon--avenir::before { background: repeating-linear-gradient(to bottom, var(--couleur-bordure-forte) 0 4px, transparent 4px 8px); }
-    .jalon--avenir .jalon__noeud { box-shadow: 0 0 0 4px var(--couleur-surface), inset 0 0 0 2px var(--couleur-accent-bordure); }
+    .jalon--avenir .jalon__noeud { box-shadow: 0 0 0 4px var(--fond-fil), inset 0 0 0 2px var(--couleur-accent-bordure); }
     .jalon--avenir .jalon__date { color: var(--couleur-accent-texte); }
     .en-retard { display: inline-flex; align-items: center; gap: var(--espace-1); color: var(--avertissement-texte); font-weight: var(--graisse-moyenne); }
     .prochaine__vide { margin-left: calc(-1 * var(--espace-2)); }
@@ -253,7 +264,7 @@ export interface ChangementChronologie {
 
     /* Les moments forts ressortent : jalon plus grand pour un entretien ou une offre. */
     .jalon[data-famille='entretien'] .jalon__noeud, .jalon[data-famille='offre'] .jalon__noeud {
-      box-shadow: 0 0 0 4px var(--couleur-surface), 0 0 0 6px var(--point);
+      box-shadow: 0 0 0 4px var(--fond-fil), 0 0 0 6px var(--point);
     }
 
     @media (max-width: 560px) {
@@ -271,6 +282,8 @@ export class ChronologieRadar {
   readonly favori = input.required<EntrepriseRadar>();
   /** Statut et chronologie à jour, après chaque action. */
   readonly change = output<ChangementChronologie>();
+  /** Vrai pendant un enregistrement : la fiche attend avant d'enregistrer ou de se fermer. */
+  readonly occupe = output<boolean>();
 
   private readonly service = inject(ServiceRadar);
   private readonly confirmation = inject(ServiceConfirmation);
@@ -281,17 +294,13 @@ export class ChronologieRadar {
   protected readonly etapes = ETAPES_RADAR;
   protected readonly aujourdhui = versDateIso(new Date());
 
-  /** État local initialisé depuis le favori, puis tenu à jour par les réponses de l'API. */
-  private readonly etat = signal<ChangementChronologie | null>(null);
-  private readonly courant = computed<ChangementChronologie>(
-    () =>
-      this.etat() ?? {
-        evenements: this.favori().evenements ?? [],
-        statut: this.favori().statut,
-        prochaineAction: this.favori().prochaineAction ?? null,
-        prochaineActionLe: this.favori().prochaineActionLe ?? null,
-      },
-  );
+  /** État local : repart du favori quand il change, puis suit les réponses de l'API. */
+  private readonly courant = linkedSignal<ChangementChronologie>(() => ({
+    evenements: this.favori().evenements ?? [],
+    statut: this.favori().statut,
+    prochaineAction: this.favori().prochaineAction ?? null,
+    prochaineActionLe: this.favori().prochaineActionLe ?? null,
+  }));
   protected readonly jours = computed(() => grouperParJour(this.courant().evenements));
   protected readonly prochaineAction = computed(() => this.courant().prochaineAction);
   protected readonly prochaineLe = computed(() => this.courant().prochaineActionLe);
@@ -301,8 +310,13 @@ export class ChronologieRadar {
   protected readonly detail = signal('');
   protected readonly jour = signal<DateIso>(this.aujourdhui);
   protected readonly ajoutEnCours = signal(false);
+  protected readonly dateFuture = computed(() => this.jour() > this.aujourdhui);
   protected readonly peutAjouter = computed(
-    () => !this.ajoutEnCours() && this.etape() !== null && (this.etape() !== 'Note' || this.detail().trim().length > 0),
+    () =>
+      !this.ajoutEnCours() &&
+      !this.dateFuture() &&
+      this.etape() !== null &&
+      (this.etape() !== 'Note' || this.detail().trim().length > 0),
   );
 
   protected readonly suggestion = signal<Suggestion | null>(null);
@@ -315,6 +329,10 @@ export class ChronologieRadar {
   protected readonly annonce = signal('');
   /** Dernière étape ajoutée : son jalon apparaît avec une courte animation (sauf mouvement réduit). */
   protected readonly dernierAjout = signal<string | null>(null);
+
+  constructor() {
+    effect(() => this.occupe.emit(this.ajoutEnCours() || this.prevision() || this.retraitEnCours() !== null));
+  }
 
   protected definition(etape: EtapeRadar) {
     return ETAPES[etape];
@@ -335,6 +353,18 @@ export class ChronologieRadar {
   protected dateCourteIso(iso: DateIso): string {
     const [a, m, j] = iso.split('-').map(Number);
     return dateCourte(new Date(a, m - 1, j));
+  }
+
+  /** Date vidée : retour à aujourd'hui, réaffiché même si la valeur ne change pas. */
+  protected changerJour(champ: HTMLInputElement): void {
+    const valeur = champ.value || this.aujourdhui;
+    champ.value = valeur;
+    this.jour.set(valeur);
+  }
+
+  protected ignorerSuggestion(): void {
+    this.suggestion.set(null);
+    this.focaliser('#chronologie-prochaine');
   }
 
   protected choisir(etape: EtapeRadar): void {
@@ -375,6 +405,8 @@ export class ChronologieRadar {
         error: (e: unknown) => {
           this.ajoutEnCours.set(false);
           this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'L’étape n’a pas pu être ajoutée.');
+          // Le bouton était désactivé pendant l'envoi : le focus revient dessus plutôt que de se perdre.
+          this.focaliser('.ajout__bouton');
         },
       });
   }
@@ -447,7 +479,7 @@ export class ChronologieRadar {
   }
 
   private publier(etat: ChangementChronologie): void {
-    this.etat.set(etat);
+    this.courant.set(etat);
     this.change.emit(etat);
   }
 

@@ -136,10 +136,15 @@ public sealed class RadarSuiviApiTests
 
         var prevue = await client.PutAsJsonAsync($"/api/radar/favoris/{id}/prochaine-etape", new { action = "Envoyer un remerciement", le = "2026-12-08" });
         Assert.Equal(HttpStatusCode.NoContent, prevue.StatusCode);
+        var statut = favori.GetProperty("evenements").EnumerateArray().Single(e => e.GetProperty("automatique").GetBoolean());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.DeleteAsync($"/api/radar/favoris/{id}/demarches/{statut.GetProperty("id").GetGuid()}")).StatusCode);
         var retrait = await client.DeleteAsync($"/api/radar/favoris/{id}/demarches/{entretien.GetProperty("id").GetGuid()}");
         Assert.Equal(HttpStatusCode.NoContent, retrait.StatusCode);
 
         var relu = (await client.GetFromJsonAsync<JsonElement>("/api/radar/favoris")).EnumerateArray().Single();
+        // Les dates relues de la base sont en UTC (« Z ») : le navigateur ne les prend pas pour l'heure locale.
+        Assert.All(relu.GetProperty("evenements").EnumerateArray(), e => Assert.EndsWith("Z", e.GetProperty("survenuLeUtc").GetString()));
+        Assert.EndsWith("Z", relu.GetProperty("createdAtUtc").GetString());
         Assert.Equal("Envoyer un remerciement", relu.GetProperty("prochaineAction").GetString());
         Assert.Equal("2026-12-08", relu.GetProperty("prochaineActionLe").GetString());
         Assert.DoesNotContain(relu.GetProperty("evenements").EnumerateArray(), e => e.GetProperty("etape").GetString() == "Entretien");
