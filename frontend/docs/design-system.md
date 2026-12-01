@@ -1,6 +1,6 @@
 # Système de conception de JobTracker
 
-Direction : **sobre et professionnelle**, dans l’esprit de Linear et de Notion. Beaucoup d’espace, une typographie nette, **une seule couleur d’accent** (indigo), des bordures fines plutôt que des ombres marquées, peu de mouvement. La couleur sert à porter une information (statut, score, alerte), jamais à décorer.
+Direction : **sobre et élégante**, dans l’esprit des interfaces d’Apple (apple.com, Réglages de macOS et d’iOS). Beaucoup d’espace, de grands titres serrés, **une seule couleur d’accent** (bleu système), des boutons en pilule, des cartes blanches aux coins généreux sur un fond gris très clair, des barres en verre dépoli et un mouvement doux. La couleur sert à porter une information (statut, score, alerte), jamais à décorer.
 
 Sources :
 
@@ -19,7 +19,7 @@ Les composants n’utilisent **que** des variables CSS. Aucune couleur en dur da
 ### Couleurs
 
 - **Neutres** : échelle de 12 paliers (`--neutre-1` à `--neutre-12`), gris zinc légèrement froid. Ils couvrent environ 90 % de l’interface.
-- **Accent** : indigo `#4F46E5` en clair, `#5B5BD6` en sombre (`--indigo-*`). Rôles : `--couleur-accent` (bouton principal, sélection), `--couleur-accent-texte` (liens), `--couleur-accent-discret` (fonds de puces), `--couleur-focus`.
+- **Accent** : bleu système `#0071E3` pour les boutons dans les deux thèmes ; texte accent `#0062C4` en clair, `#5EAEFF` en sombre (`--bleu-*`). Rôles : `--couleur-accent` (bouton principal, sélection), `--couleur-accent-texte` (liens), `--couleur-accent-discret` (fonds de puces), `--couleur-focus`.
 - **Rôles sémantiques** : `--couleur-fond`, `--couleur-surface`, `--couleur-surface-discrete`, `--couleur-surface-survol`, `--couleur-surface-superposee` (menus, dialogues), `--couleur-bordure-discrete`, `--couleur-bordure`, `--couleur-bordure-forte` (contour des champs, au moins 3:1), `--couleur-texte`, `--couleur-texte-secondaire`.
 - **Sémantique** : `succes`, `avertissement`, `danger`, `info`, chacune en trois jetons : `-fond` (discret), `-texte` (fort, au moins 4,5:1 sur son fond) et `-plein` (graphiques, icônes, au moins 3:1 sur la surface).
 - **Statuts de candidature** : `--statut-<statut>-fond / -texte / -point`. Brouillon neutre, Postulée bleu, Entrevue violet, Offre ambre, Acceptée vert, Refusée rouge, Abandonnée gris. La classe `.statut--<statut>` expose `--fond`, `--texte` et `--point`.
@@ -32,7 +32,7 @@ Le thème clair est la valeur par défaut. Le thème sombre s’applique avec `p
 
 ### Typographie
 
-Inter Variable (`@fontsource-variable/inter`, servie par npm, sans CDN).
+Police système d’Apple (SF Pro Text et Display) sur iPhone, iPad et Mac ; Inter Variable (`@fontsource-variable/inter`, servie par npm, sans CDN) sur Windows et Android, qui en est la plus proche. Les titres utilisent `--police-titre`.
 
 | Jeton | Taille | Usage |
 |---|---|---|
@@ -44,13 +44,14 @@ Inter Variable (`@fontsource-variable/inter`, servie par npm, sans CDN).
 | `--texte-xl` | 24 px | Titres de page |
 | `--texte-2xl` | 30 px | Titres de détail, chiffres clés |
 
-Graisses : 400, 500, 600. Interlignes : 1,25 (titres), 1,5 (interface), 1,65 (lecture). Les nombres utilisent des chiffres tabulaires (classe `.chiffres`). Les champs passent à 16 px sous 640 px, ce qui empêche le zoom automatique d’iOS.
+Graisses : 400, 500, 600 et 700 (grands titres). Interlignes : 1,25 (titres), 1,5 (interface), 1,65 (lecture). Les nombres utilisent des chiffres tabulaires (classe `.chiffres`). Les champs passent à 16 px sous 640 px, ce qui empêche le zoom automatique d’iOS.
 
 ### Espacements, rayons, élévation
 
 - Espacements sur une base de 4 px : `--espace-1` (4) à `--espace-16` (64).
-- Rayons : `--rayon-sm` 6 px (puces, petits boutons), `--rayon-md` 8 px (boutons, champs, cartes du Kanban), `--rayon-lg` 12 px (cartes, dialogues).
-- Élévation : une bordure fine et une ombre très douce (`--ombre-xs` à `--ombre-md`). `--ombre-superposition` est réservée aux menus, aux dialogues et aux notifications.
+- Rayons : `--rayon-sm` 8 px (éléments de menu), `--rayon-md` 10 px (champs, liens de navigation, cartes du Kanban), `--rayon-lg` 18 px (cartes, menus, notifications), `--rayon-xl` 22 px (dialogues). Boutons, puces et champ de recherche sont en pilule (`--rayon-plein`).
+- Élévation : un filet presque invisible (`--couleur-bordure-discrete`) et des ombres larges et diffuses (`--ombre-xs` à `--ombre-md`). `--ombre-superposition` est réservée aux menus, aux dialogues et aux notifications.
+- Verre dépoli : `--couleur-verre` + `backdrop-filter` pour la barre haute et le tiroir mobile ; menus et notifications le reprennent. Les boutons secondaires et le champ de recherche utilisent le remplissage gris translucide d’Apple (`--couleur-remplissage`).
 
 ### Mouvement
 
@@ -75,7 +76,7 @@ Durées `--duree-rapide` (120 ms), `--duree` (180 ms) et `--duree-lente` (260 ms
 | `ServiceConfirmation` | Confirmation (`alertdialog`). Le focus initial est sur « Annuler » ; le bouton est rouge si l’action est destructive |
 | `ServiceNotifications` | Notifications (MatSnackBar stylée) : succès, info, avertissement, erreur. Annoncées en `aria-live` poli |
 
-Page Offres suggérées (`features/offres-suggerees/`) : cartes `app-carte-offre-suggeree` (pastille de score ou badge « Non noté », titre-lien vers l’annonce d’origine avec « (ouvre un nouvel onglet) » masqué, étiquettes vertes des points forts et neutres des compétences à travailler, extrait limité à 3 lignes avec « Voir plus » en `aria-expanded`, source et actions nommées par le titre de l’offre). Le compteur de la navigation (`.compteur-nav`) reprend le fond accent discret ; en barre repliée, il devient un point `--couleur-accent-texte` et le nombre reste dans le nom accessible (« Offres suggérées, 6 nouvelles »).
+Page Offres suggérées (`features/offres-suggerees/`) : cartes `app-carte-offre-suggeree` (pastille de score ou badge « Non noté », titre-lien vers l’annonce d’origine avec « (ouvre un nouvel onglet) » masqué, étiquettes vertes des points forts et neutres des compétences à travailler, extrait limité à 3 lignes avec « Voir plus » en `aria-expanded`, source et actions nommées par le titre de l’offre). Le compteur de la navigation (`.compteur-nav`) reprend le fond accent discret (accent plein sur le lien actif) ; en barre repliée, il devient un point `--couleur-accent-texte` et le nombre reste dans le nom accessible (« Offres suggérées, 6 nouvelles »).
 
 Composants applicatifs notables : la palette de commandes (`core/palette`), le champ « Entreprise » en combobox (`features/candidatures/creation/champ-entreprise.ts`) et la page Candidatures (voir plus bas).
 

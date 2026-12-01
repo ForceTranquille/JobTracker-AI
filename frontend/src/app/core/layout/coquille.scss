@@ -19,10 +19,10 @@
   top: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--espace-4);
+  gap: var(--espace-5);
   height: 100vh;
-  padding: var(--espace-3) var(--espace-2);
-  border-right: 1px solid var(--couleur-bordure-discrete);
+  padding: var(--espace-4) var(--espace-2-5);
+  border-right: 1px solid var(--couleur-separateur);
   background: var(--couleur-fond);
   overflow: hidden auto;
 }
@@ -43,8 +43,9 @@
   padding: 0 var(--espace-1);
   border-radius: var(--rayon-sm);
   color: var(--couleur-texte);
-  font-size: var(--texte-md);
-  font-weight: var(--graisse-demi);
+  font-family: var(--police-titre);
+  font-size: 1.0625rem;
+  font-weight: var(--graisse-forte);
   letter-spacing: var(--approche-grand-titre);
   text-decoration: none;
 }
@@ -63,10 +64,10 @@
   align-items: center;
   gap: var(--espace-2-5);
   width: 100%;
-  min-height: 32px;
-  padding: 0 var(--espace-2);
+  min-height: 36px;
+  padding: 0 var(--espace-2-5);
   border: 0;
-  border-radius: var(--rayon-sm);
+  border-radius: var(--rayon-md);
   background: transparent;
   color: var(--couleur-texte-secondaire);
   font-size: var(--texte-base);
@@ -88,16 +89,22 @@
   }
 
   &:hover {
-    background: var(--couleur-surface-survol);
+    background: var(--couleur-remplissage);
     color: var(--couleur-texte);
   }
 
   &.actif {
-    background: var(--couleur-surface-active);
-    color: var(--couleur-texte);
+    background: var(--couleur-accent-discret);
+    color: var(--couleur-accent-texte);
+    font-weight: var(--graisse-demi);
 
     app-icone {
       color: var(--couleur-accent-texte);
+    }
+
+    .compteur-nav {
+      background: var(--couleur-accent);
+      color: var(--couleur-sur-accent);
     }
   }
 }
@@ -125,9 +132,8 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--couleur-bordure-discrete);
   border-radius: var(--rayon-md);
-  background: var(--couleur-surface-discrete);
+  background: var(--couleur-remplissage);
 }
 
 .theme__option {
@@ -144,9 +150,9 @@
   }
 
   &:has(input:checked) {
-    background: var(--couleur-surface);
+    background: var(--couleur-surface-superposee);
     color: var(--couleur-texte);
-    box-shadow: var(--ombre-xs);
+    box-shadow: var(--ombre-sm);
   }
 
   &:has(input:focus-visible) {
@@ -200,9 +206,12 @@
     position: fixed;
     inset: 0 auto 0 0;
     z-index: var(--z-tiroir);
-    width: min(280px, 86vw);
-    background: var(--couleur-surface);
+    width: min(300px, 86vw);
+    border-right: 0;
+    border-radius: 0 var(--rayon-xl) var(--rayon-xl) 0;
+    background: var(--couleur-verre);
     box-shadow: var(--ombre-superposition);
+    backdrop-filter: saturate(1.8) blur(30px);
     transform: translateX(-100%);
     visibility: hidden;
     transition:
@@ -240,9 +249,9 @@
   gap: var(--espace-3);
   height: var(--hauteur-barre-haute);
   padding: 0 var(--espace-6);
-  border-bottom: 1px solid var(--couleur-bordure-discrete);
-  background: color-mix(in srgb, var(--couleur-fond) 88%, transparent);
-  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--couleur-separateur);
+  background: var(--couleur-verre);
+  backdrop-filter: saturate(1.8) blur(20px);
 }
 
 .fil {
@@ -285,7 +294,7 @@
 
   [aria-current='page'] {
     overflow: hidden;
-    font-weight: var(--graisse-moyenne);
+    font-weight: var(--graisse-demi);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -302,18 +311,17 @@
   align-items: center;
   gap: var(--espace-2);
   width: 240px;
-  height: 32px;
-  padding: 0 var(--espace-1-5) 0 var(--espace-2-5);
-  border: 1px solid var(--couleur-bordure);
-  border-radius: var(--rayon-md);
-  background: var(--couleur-surface);
+  height: 34px;
+  padding: 0 var(--espace-2) 0 var(--espace-3);
+  border: 0;
+  border-radius: var(--rayon-plein);
+  background: var(--couleur-remplissage);
   color: var(--couleur-texte-secondaire);
   font-size: var(--texte-base);
-  transition: border-color var(--duree-rapide) var(--courbe-standard);
+  transition: background-color var(--duree-rapide) var(--courbe-standard);
 
   &:hover {
-    border-color: var(--couleur-bordure-forte);
-    color: var(--couleur-texte);
+    background: var(--couleur-remplissage-survol);
   }
 }
 
@@ -364,7 +372,7 @@
   }
 
   .declencheur-palette {
-    width: 32px;
+    width: 34px;
     justify-content: center;
     padding: 0;
   }

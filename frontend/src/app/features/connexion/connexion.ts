@@ -29,8 +29,14 @@ import { Icone } from '../../shared/ui/icone';
     <main class="page" id="contenu">
       <div class="carte">
         <div class="marque">
-          <svg viewBox="0 0 20 20" width="28" height="28" aria-hidden="true" focusable="false">
-            <rect width="20" height="20" rx="5" fill="var(--couleur-accent)" />
+          <svg viewBox="0 0 20 20" width="30" height="30" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="degrade-embleme-connexion" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#2b9bff" />
+                <stop offset="1" stop-color="#0066d6" />
+              </linearGradient>
+            </defs>
+            <rect width="20" height="20" rx="5.5" fill="url(#degrade-embleme-connexion)" />
             <rect x="4.5" y="5" width="3" height="10" rx="1.2" fill="var(--couleur-sur-accent)" />
             <rect
               x="8.5"

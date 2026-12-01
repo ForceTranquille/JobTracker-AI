@@ -6,11 +6,11 @@
 // Boutons
 // ---------------------------------------------------------------------------
 .btn {
-  --btn-hauteur: 32px;
-  --btn-fond: var(--couleur-surface);
-  --btn-fond-survol: var(--couleur-surface-survol);
+  --btn-hauteur: 34px;
+  --btn-fond: var(--couleur-remplissage);
+  --btn-fond-survol: var(--couleur-remplissage-survol);
   --btn-texte: var(--couleur-texte);
-  --btn-bordure: var(--couleur-bordure);
+  --btn-bordure: transparent;
 
   position: relative;
   display: inline-flex;
@@ -20,9 +20,9 @@
   gap: var(--espace-1-5);
   min-width: var(--cible-min);
   height: var(--btn-hauteur);
-  padding: 0 var(--espace-3);
+  padding: 0 var(--espace-4);
   border: 1px solid var(--btn-bordure);
-  border-radius: var(--rayon-md);
+  border-radius: var(--rayon-plein);
   background: var(--btn-fond);
   color: var(--btn-texte);
   font-size: var(--texte-base);
@@ -30,23 +30,23 @@
   line-height: 1;
   white-space: nowrap;
   text-decoration: none;
-  box-shadow: var(--ombre-xs);
   user-select: none;
   transition:
     background-color var(--duree-rapide) var(--courbe-standard),
     border-color var(--duree-rapide) var(--courbe-standard),
-    color var(--duree-rapide) var(--courbe-standard);
+    color var(--duree-rapide) var(--courbe-standard),
+    transform var(--duree-rapide) var(--courbe-standard);
 
   &:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--btn-fond-survol);
   }
 
   &:active:not(:disabled, [aria-disabled='true']) {
-    transform: translateY(0.5px);
+    transform: scale(0.97);
   }
 
   &:focus-visible {
-    border-radius: var(--rayon-md);
+    border-radius: var(--rayon-plein);
   }
 
   &:disabled,
@@ -69,16 +69,14 @@
   --btn-fond-survol: var(--couleur-accent-survol);
   --btn-texte: var(--couleur-sur-accent);
   --btn-bordure: transparent;
-  box-shadow:
-    var(--ombre-xs),
-    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  font-weight: var(--graisse-demi);
 }
 
 .btn--fantome {
   --btn-fond: transparent;
   --btn-bordure: transparent;
+  --btn-fond-survol: var(--couleur-remplissage);
   --btn-texte: var(--couleur-texte-secondaire);
-  box-shadow: none;
 
   &:hover:not(:disabled) {
     color: var(--couleur-texte);
@@ -94,14 +92,14 @@
 
 .btn--sm {
   --btn-hauteur: 28px;
-  padding: 0 var(--espace-2);
+  padding: 0 var(--espace-3);
   font-size: var(--texte-sm);
-  border-radius: var(--rayon-sm);
 }
 
 .btn--lg {
-  --btn-hauteur: 40px;
-  padding: 0 var(--espace-4);
+  --btn-hauteur: 44px;
+  padding: 0 var(--espace-5);
+  font-size: var(--texte-md);
 }
 
 .btn--icone {
@@ -154,8 +152,8 @@
 .saisie {
   display: block;
   width: 100%;
-  min-height: 32px;
-  padding: 5px var(--espace-3);
+  min-height: 36px;
+  padding: 7px var(--espace-3);
   border: 1px solid var(--couleur-bordure-forte);
   border-radius: var(--rayon-md);
   background: var(--couleur-surface);
@@ -179,14 +177,14 @@
   &:focus {
     outline: none;
     border-color: var(--couleur-focus);
-    box-shadow: 0 0 0 1px var(--couleur-focus);
+    box-shadow: 0 0 0 4px var(--couleur-halo-focus);
   }
 
   &[aria-invalid='true'] {
     border-color: var(--danger-plein);
 
     &:focus {
-      box-shadow: 0 0 0 1px var(--danger-plein);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger-plein) 22%, transparent);
     }
   }
 
@@ -258,7 +256,7 @@ input[type='radio'] {
 
   > app-icone {
     position: absolute;
-    left: 10px;
+    left: 11px;
     color: var(--couleur-texte-secondaire);
     pointer-events: none;
   }
@@ -292,9 +290,9 @@ fieldset {
   align-items: center;
   gap: var(--espace-1);
   min-height: 24px;
-  padding: 2px var(--espace-2);
+  padding: 2px var(--espace-2-5);
   border: 1px solid var(--couleur-bordure);
-  border-radius: var(--rayon-sm);
+  border-radius: var(--rayon-plein);
   background: var(--couleur-surface);
   color: var(--couleur-texte);
   font-size: var(--texte-sm);
@@ -375,11 +373,12 @@ fieldset {
   flex-direction: column;
   min-width: 200px;
   max-width: 320px;
-  padding: var(--espace-1);
-  border: 1px solid var(--couleur-bordure);
-  border-radius: var(--rayon-md);
-  background: var(--couleur-surface-superposee);
+  padding: var(--espace-1-5);
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-lg);
+  background: color-mix(in srgb, var(--couleur-surface-superposee) 86%, transparent);
   box-shadow: var(--ombre-superposition);
+  backdrop-filter: saturate(1.8) blur(24px);
   animation: apparition-menu var(--duree) var(--courbe-sortie);
 }
 
@@ -396,7 +395,7 @@ fieldset {
   gap: var(--espace-2);
   width: 100%;
   min-height: 32px;
-  padding: 0 var(--espace-2);
+  padding: 0 var(--espace-2-5);
   border: 0;
   border-radius: var(--rayon-sm);
   background: transparent;
@@ -431,7 +430,7 @@ fieldset {
 @keyframes apparition-menu {
   from {
     opacity: 0;
-    transform: translateY(-2px) scale(0.99);
+    transform: scale(0.96);
   }
 }
 
@@ -440,7 +439,7 @@ fieldset {
 // ---------------------------------------------------------------------------
 .dialogue-fond {
   background: var(--couleur-fond-modal);
-  backdrop-filter: blur(1px);
+  backdrop-filter: blur(6px);
 }
 
 .dialogue-panneau {
@@ -452,8 +451,8 @@ fieldset {
     width: 100%;
     max-height: calc(100vh - 48px);
     overflow: hidden;
-    border: 1px solid var(--couleur-bordure);
-    border-radius: var(--rayon-lg);
+    border: 1px solid var(--couleur-bordure-discrete);
+    border-radius: var(--rayon-xl);
     background: var(--couleur-surface-superposee);
     box-shadow: var(--ombre-superposition);
     animation: apparition-dialogue var(--duree-lente) var(--courbe-sortie);
@@ -480,7 +479,7 @@ fieldset {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    border-left: 1px solid var(--couleur-bordure);
+    border-left: 1px solid var(--couleur-bordure-discrete);
     background: var(--couleur-surface);
     box-shadow: var(--ombre-superposition);
     animation: glissement-panneau var(--duree-lente) var(--courbe-sortie);
@@ -512,7 +511,7 @@ fieldset {
 @keyframes apparition-dialogue {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.985);
+    transform: translateY(8px) scale(0.97);
   }
 }
 
@@ -521,10 +520,12 @@ fieldset {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--espace-4);
-  padding: var(--espace-5) var(--espace-6) var(--espace-4);
+  padding: var(--espace-6) var(--espace-6) var(--espace-4);
 
   h2 {
     font-size: var(--texte-lg);
+    font-weight: var(--graisse-forte);
+    letter-spacing: var(--approche-grand-titre);
   }
 
   p {
@@ -546,9 +547,9 @@ fieldset {
   align-items: center;
   justify-content: flex-end;
   gap: var(--espace-2);
-  padding: var(--espace-3) var(--espace-6);
+  padding: var(--espace-4) var(--espace-6);
   border-top: 1px solid var(--couleur-bordure-discrete);
-  background: var(--couleur-surface);
+  background: var(--couleur-surface-superposee);
 }
 
 @media (max-width: 640px) {
@@ -599,7 +600,7 @@ fieldset {
   --mat-snack-bar-container-color: var(--couleur-surface-superposee);
   --mat-snack-bar-supporting-text-color: var(--couleur-texte);
   --mat-snack-bar-button-color: var(--couleur-accent-texte);
-  --mat-snack-bar-container-shape: var(--rayon-md);
+  --mat-snack-bar-container-shape: var(--rayon-lg);
   --mat-snack-bar-supporting-text-font: var(--police);
   --mat-snack-bar-supporting-text-size: var(--texte-base);
   --mat-snack-bar-supporting-text-line-height: 20px;
@@ -617,8 +618,9 @@ fieldset {
     position: relative;
     min-width: min(360px, calc(100vw - 32px)) !important;
     padding-left: var(--espace-1);
-    border: 1px solid var(--couleur-bordure);
+    border: 1px solid var(--couleur-bordure-discrete);
     box-shadow: var(--ombre-superposition) !important;
+    backdrop-filter: saturate(1.8) blur(24px);
     overflow: hidden;
 
     &::before {
@@ -658,7 +660,7 @@ fieldset {
 // ---------------------------------------------------------------------------
 .cdk-drag-preview {
   box-sizing: border-box;
-  border-radius: var(--rayon-md);
+  border-radius: var(--rayon-lg);
   box-shadow: var(--ombre-superposition);
   rotate: 1.5deg;
   cursor: grabbing;

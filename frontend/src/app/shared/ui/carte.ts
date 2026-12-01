@@ -33,16 +33,16 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       border: 1px solid var(--couleur-bordure-discrete);
       border-radius: var(--rayon-lg);
       background: var(--couleur-surface);
-      box-shadow: var(--ombre-xs);
+      box-shadow: var(--ombre-sm);
     }
     .entete {
       display: flex; align-items: center; justify-content: space-between; gap: var(--espace-3);
-      min-height: 48px; padding: var(--espace-3) var(--espace-4) 0;
+      min-height: 52px; padding: var(--espace-4) var(--espace-5) 0;
     }
     .titres { min-width: 0; }
-    .titre { font-size: var(--texte-base); font-weight: var(--graisse-demi); }
+    .titre { font-size: var(--texte-md); font-weight: var(--graisse-demi); letter-spacing: var(--approche-titre); }
     .description { margin-top: 2px; font-size: var(--texte-sm); color: var(--couleur-texte-secondaire); }
-    .corps { padding: var(--espace-3) var(--espace-4) var(--espace-4); }
+    .corps { padding: var(--espace-3) var(--espace-5) var(--espace-5); }
     .corps.sans-marge { padding: var(--espace-1) 0 var(--espace-1); }
   `,
 })
