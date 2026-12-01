@@ -353,7 +353,7 @@ Par défaut (`Ia:Fournisseur=Fake`), le service factice est utilisé : extractio
 
 ## Frontend Angular
 
-Le dossier `frontend/` contient l'interface web : **Angular 21** (composants autonomes, signaux, zoneless, `OnPush`), le **CDK** (glisser-déposer, dialogues, menus, superpositions, accessibilité) et un **système de conception maison**, sobre et professionnel dans l'esprit de Linear et de Notion. Angular Material ne sert plus qu'aux notifications (MatSnackBar stylée). Toute l'interface est en français du Québec, avec la locale `fr-CA`.
+Le dossier `frontend/` contient l'interface web : **Angular 21** (composants autonomes, signaux, zoneless, `OnPush`), le **CDK** (glisser-déposer, dialogues, menus, superpositions, accessibilité) et un **système de conception maison** dans l'esprit des interfaces d'Apple : sobre, aéré, avec des surfaces translucides. Angular Material ne sert plus qu'aux notifications (MatSnackBar stylée). Toute l'interface est en français du Québec, avec la locale `fr-CA`.
 
 ### Prérequis et lancement
 
@@ -375,9 +375,9 @@ Ouvrir <http://localhost:4200> et se connecter avec le compte configuré (voir [
 
 Le détail est dans [`frontend/docs/design-system.md`](frontend/docs/design-system.md).
 
-- **Jetons CSS** (`frontend/src/styles/_tokens.scss`) : 12 paliers de neutres, **un seul accent** (indigo `#4F46E5`), couleurs sémantiques (succès, avertissement, danger, info) et une paire fond discret + texte fort par statut de candidature. S'y ajoutent l'échelle typographique 12/13/14/16/20/24/30 px, les espacements sur une base de 4 px, les rayons 6/8/12 px, une élévation faite d'une bordure et d'une ombre très douce, l'anneau de focus et les durées d'animation.
+- **Jetons CSS** (`frontend/src/styles/_tokens.scss`) : 12 paliers de gris Apple, **un seul accent** (bleu système `#0071E3`), couleurs sémantiques (succès, avertissement, danger, info) et une paire fond discret + texte fort par statut de candidature. S'y ajoutent l'échelle typographique 12/13/14/16/20/24/32 px, les espacements sur une base de 4 px, les rayons 8/10/18/22 px, des ombres larges et diffuses, les surfaces en verre dépoli (barre haute, menus, notifications), l'anneau de focus et les durées d'animation (courbe de ressort d'iOS).
 - **Thèmes clair et sombre** : suivent `prefers-color-scheme` par défaut, peuvent être forcés par `data-theme`, avec un choix Système, Clair ou Sombre mémorisé dans `localStorage`.
-- **Typographie** : Inter Variable (`@fontsource-variable/inter`) avec des chiffres tabulaires pour les scores et les compteurs. **Icônes** : Lucide (`lucide-angular`) en 16 ou 20 px, rendues par un composant `app-icone` en SVG en ligne. Seules les icônes utilisées entrent dans le bundle.
+- **Typographie** : la police système d'Apple (SF Pro) sur iPhone et Mac, Inter Variable (`@fontsource-variable/inter`) ailleurs, avec des chiffres tabulaires pour les scores et les compteurs. **Icônes** : Lucide (`lucide-angular`) en 16 ou 20 px, rendues par un composant `app-icone` en SVG en ligne. Seules les icônes utilisées entrent dans le bundle.
 - **Composants de présentation** (`shared/ui`) : bouton, badge, avatar d'entreprise (initiales sur une teinte déterministe), carte, en-tête de page, état vide ou d'erreur, squelette, anneau de score, pastilles de score et de statut, onglets et dialogue de confirmation.
 
 ### Accessibilité (WCAG 2.2 AA)
