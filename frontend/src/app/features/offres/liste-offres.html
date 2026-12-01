@@ -88,10 +88,7 @@
                   <div class="cellule-titre">
                     <a [routerLink]="['/offres', l.id]" class="lien-ligne">{{ l.titre }}</a>
                     <span class="sous-texte">
-                      {{ l.modeTravail | libelle: 'modeTravail' }}
-                      @if (l.localisation) {
-                        <span>, {{ l.localisation }}</span>
-                      }
+                      {{ l.modeTravail | libelle: 'modeTravail' }}@if (l.localisation) {<span>, {{ l.localisation }}</span>}
                     </span>
                   </div>
                 </td>
