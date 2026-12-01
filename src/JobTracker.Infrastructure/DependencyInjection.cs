@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<IOffreSuggereeRepository, OffreSuggereeRepository>();
         services.AddScoped<IVeilleRepository, VeilleRepository>();
         services.AddScoped<IEntrepriseSuivieRepository, EntrepriseSuivieRepository>();
+        services.AddScoped<IGabaritCvRepository, GabaritCvRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         AjouterServiceIa(services, configuration);
