@@ -141,6 +141,42 @@ public sealed class ServiceContratsPublicsSeaoTests
     }
 
     [Fact]
+    public async Task Un_fichier_trop_gros_laisse_la_place_au_plus_recent_suivant()
+    {
+        // Le plus récent annonce 900 Mo (cumul) ; le suivant dépasse la limite sans l'annoncer ; le troisième convient.
+        const string paquet = """
+            {
+              "result": {
+                "resources": [
+                  { "name": "Cumul 2026", "format": "JSON", "url": "https://donnees.test/cumul.json", "created": "2026-11-30T00:00:00", "size": 943718400 },
+                  { "name": "Hebdo 2026-11-23", "format": "JSON", "url": "https://donnees.test/gros.json", "created": "2026-11-24T00:00:00" },
+                  { "name": "Hebdo 2026-11-16", "format": "JSON", "url": "https://donnees.test/hebdo-16.json", "created": "2026-11-17T00:00:00" }
+                ]
+              }
+            }
+            """;
+        var gestionnaire = new GestionnaireSimule(new()
+        {
+            [UrlPaquet] = Encoding.UTF8.GetBytes(paquet),
+            ["https://donnees.test/gros.json"] = new byte[(1024 * 1024) + 10],
+            ["https://donnees.test/hebdo-16.json"] = Encoding.UTF8.GetBytes(Releases),
+        });
+        var service = new ServiceContratsPublicsSeao(
+            new HttpClient(gestionnaire),
+            Options.Create(new OptionsSeao { Active = true, UrlPaquet = UrlPaquet, HotesAutorises = ["donnees.test"], TailleMaxMo = 1 }),
+            new MemoireContratsPublics(),
+            TimeProvider.System,
+            NullLogger<ServiceContratsPublicsSeao>.Instance);
+
+        var recents = await service.ObtenirAsync();
+
+        Assert.Null(recents.Erreur);
+        Assert.Equal(3, recents.Contrats.Count);
+        Assert.Contains("Hebdo 2026-11-16", recents.Source);
+        Assert.Equal(3, gestionnaire.NombreAppels);
+    }
+
+    [Fact]
     public async Task Ne_suit_pas_une_redirection_vers_un_autre_site()
     {
         var gestionnaire = new GestionnaireSimule(new())
