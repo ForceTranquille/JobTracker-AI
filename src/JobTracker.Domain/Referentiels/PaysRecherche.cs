@@ -43,6 +43,19 @@ public static class PaysRecherche
     public static string Normaliser(string? code) =>
         string.IsNullOrWhiteSpace(code) ? ParDefaut : code.Trim().ToLowerInvariant();
 
+    /// <summary>Pays où les offres des TI sont surtout rédigées en français (sinon, en anglais).</summary>
+    private static readonly HashSet<string> _francophones = new(StringComparer.OrdinalIgnoreCase) { "fr", "be", "ch", "lu", "ma" };
+
+    /// <summary>
+    /// Langue des intitulés à chercher : « fr » pour la France, la Belgique, la Suisse, le Luxembourg et le Maroc,
+    /// « mixte » pour le Canada (français et anglais), « en » ailleurs (États-Unis, Royaume-Uni, Golfe, Allemagne…).
+    /// </summary>
+    public static string LangueOffres(string? code)
+    {
+        var pays = Normaliser(code);
+        return pays == "ca" ? "mixte" : _francophones.Contains(pays) ? "fr" : "en";
+    }
+
     /// <summary>Nom anglais du pays (utilisé comme lieu par les API quand aucune ville n'est donnée).</summary>
     public static string NomAnglais(string code) =>
         Tous.TryGetValue(code.Trim(), out var info) ? info.NomAnglais : code;

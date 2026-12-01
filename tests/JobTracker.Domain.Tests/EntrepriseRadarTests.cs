@@ -241,6 +241,7 @@ public class EntrepriseRadarTests
     {
         Assert.Equal(CodesCnp.Tous.Count, CodesCnp.Tous.Select(c => c.Code).Distinct().Count());
         Assert.All(CodesCnp.Tous, c => Assert.NotEmpty(c.MotsCles));
+        Assert.All(CodesCnp.Tous, c => Assert.Equal(3, c.MotsClesAnglais.Count));
         Assert.Equal("Développeurs et programmeurs de logiciels", CodesCnp.Trouver(" 21232 ")?.Titre);
         Assert.Null(CodesCnp.Trouver("99999"));
     }

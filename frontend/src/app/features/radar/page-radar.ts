@@ -125,6 +125,11 @@ export class PageRadar {
         : 'Les offres d’Amérique du Nord et d’Europe viennent d’Adzuna, qui demande ses clés d’API (gratuites) dans la configuration de l’application.';
     return `Le radar n’a rien pu interroger pour ce pays (${nom}). ${source}`;
   });
+  /** La CNP est canadienne : ailleurs, le métier est cherché avec les intitulés du pays, sans code. */
+  protected readonly auCanada = computed(() => this.paysChoisi() === 'ca');
+  protected readonly langueOffres = computed(() =>
+    ['fr', 'be', 'ch', 'lu', 'ma'].includes(this.paysChoisi()) ? 'en français' : 'en anglais',
+  );
   /** Le pays choisi n'a aucune source d'offres : la recherche ne trouverait rien. */
   protected readonly paysSansSource = computed(() => this.pays().find((p) => p.code === this.paysChoisi())?.sansSource ?? false);
   protected readonly libellesStatut = LIBELLES_STATUT_RADAR;
