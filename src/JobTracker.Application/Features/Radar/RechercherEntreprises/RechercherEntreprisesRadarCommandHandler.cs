@@ -72,7 +72,15 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
         // lien (la même annonce sur deux sources).
         var offres = new Dictionary<(string Source, string Id), (string Source, OffreExterne Offre)>();
         var liens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var fournisseur in fournisseurs.Where(f => f.PrendEnCharge(pays)))
+        var sources = fournisseurs.Where(f => f.PrendEnCharge(pays)).ToList();
+        if (sources.Count == 0)
+        {
+            // Sans source, la recherche ne trouverait rien sans dire pourquoi : le Maroc et le Golfe passent par Jooble.
+            var nom = PaysRecherche.Tous.TryGetValue(pays, out var info) ? info.Libelle : pays;
+            erreurs.Add($"aucune source d'offres n'est configurée pour {nom}. Ajoutez une clé Jooble (« Offres:Jooble:Cle ») dans les secrets de l'API.");
+        }
+
+        foreach (var fournisseur in sources)
         {
             foreach (var motCle in motsCles)
             {

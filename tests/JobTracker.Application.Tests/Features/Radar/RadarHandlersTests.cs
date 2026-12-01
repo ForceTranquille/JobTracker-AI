@@ -181,6 +181,10 @@ public class RadarHandlersTests
 
         Assert.Empty(_fournisseur.Criteres);
         Assert.Empty(resultat.Entreprises);
+        // La recherche vide dit pourquoi : aucune source pour ce pays, et comment en ajouter une.
+        var erreur = Assert.Single(resultat.Erreurs);
+        Assert.Contains("Maroc", erreur);
+        Assert.Contains("Offres:Jooble:Cle", erreur);
     }
 
     [Theory]
