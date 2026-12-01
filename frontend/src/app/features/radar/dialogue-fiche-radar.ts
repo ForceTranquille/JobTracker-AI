@@ -1,19 +1,22 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { messageErreur } from '../../core/http/message-erreur';
-import { CourrielSpontane, EntrepriseRadar, EvenementRadar } from '../../core/models/api.models';
+import { CourrielSpontane, DateIso, EntrepriseRadar, EvenementRadar } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 import { ServiceRadar } from '../../core/services/radar.service';
-import { dateRelative } from '../../shared/dates';
 import { LIBELLES_STATUT_RADAR } from '../../shared/libelles';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
-import { ORDRE_STATUTS, lienCarrieres, lienPageLinkedIn, lienRecruteur, lienRh } from './liens-radar';
+import { ChangementChronologie, ChronologieRadar } from './chronologie-radar';
+import { lienCarrieres, lienPageLinkedIn, lienRecruteur, lienRh } from './liens-radar';
+
+/** Statuts d'une démarche active, dans l'ordre du parcours ; « Pas pour moi » est à part. */
+const PARCOURS: readonly StatutRadar[] = ['AContacter', 'Contactee', 'CandidatureEnvoyee', 'EnDiscussion'];
 
 /**
  * Résultat de la fiche : favori enregistré, chronologie complétée sans enregistrer la fiche (« actualise »),
@@ -41,7 +44,7 @@ function ouNull(valeur: string): string | null {
  */
 @Component({
   selector: 'app-dialogue-fiche-radar',
-  imports: [Bouton, Icone, ReactiveFormsModule],
+  imports: [Bouton, ChronologieRadar, Icone, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="formulaire" (ngSubmit)="enregistrer()" novalidate>
@@ -53,14 +56,26 @@ function ouNull(valeur: string): string | null {
       </div>
 
       <div class="dialogue__corps">
-        <div class="champ">
-          <label class="champ__libelle" for="fiche-statut">Statut</label>
-          <select id="fiche-statut" class="saisie" formControlName="statut">
-            @for (s of statuts; track s) {
-              <option [value]="s">{{ libelles[s] }}</option>
+        <fieldset class="parcours" [class.parcours--ecartee]="statutChoisi() === 'PasPourMoi'">
+          <legend class="champ__libelle">Statut</legend>
+          <div class="parcours__etapes">
+            @for (s of parcours; track s; let i = $index) {
+              <label class="parcours__etape" [class.parcours__etape--atteinte]="i <= rangChoisi()">
+                <input type="radio" formControlName="statut" [value]="s" [attr.value]="s" />
+                <span class="parcours__libelle">{{ libelles[s] }}</span>
+              </label>
             }
-          </select>
-        </div>
+          </div>
+          <label class="parcours__ecarter">
+            <input type="radio" formControlName="statut" value="PasPourMoi" />
+            <span>Pas pour moi</span>
+          </label>
+        </fieldset>
+
+        <section class="bloc bloc--parcours" aria-labelledby="fiche-titre-chronologie">
+          <h3 id="fiche-titre-chronologie">Parcours</h3>
+          <app-chronologie-radar [favori]="favori" (change)="chronologieChangee($event)" />
+        </section>
 
         <fieldset class="groupe">
           <legend>Contact</legend>
@@ -131,7 +146,7 @@ function ouNull(valeur: string): string | null {
         <section class="bloc" aria-labelledby="fiche-titre-courriel">
           <h3 id="fiche-titre-courriel">Candidature spontanée</h3>
           @if (courriel(); as c) {
-            <div class="courriel" id="fiche-courriel" tabindex="-1" aria-label="Courriel rédigé">
+            <div class="courriel" id="fiche-courriel" tabindex="-1" role="region" aria-label="Courriel rédigé">
               <p class="courriel__objet"><span class="neutre">Objet :</span> {{ c.objet }}</p>
               <p class="courriel__corps">{{ c.corps }}</p>
             </div>
@@ -140,10 +155,8 @@ function ouNull(valeur: string): string | null {
               <a appBouton taille="sm" variante="secondaire" icone="lienExterne" [href]="lienMail(c)">
                 Ouvrir dans ma messagerie
               </a>
-              <button appBouton taille="sm" variante="fantome" type="button" [disabled]="ajoutDemarche()" (click)="noter('Courriel de candidature spontanée envoyé')">
-                Noter « courriel envoyé »
-              </button>
             </div>
+            <p class="aide">Une fois envoyé, ajoutez « Courriel » au parcours : une relance vous sera proposée.</p>
             @if (corpsTropLong(c)) {
               <p class="aide">Le courriel est long : votre messagerie s’ouvrira avec l’objet seulement. Copiez le texte puis collez-le.</p>
             }
@@ -155,36 +168,10 @@ function ouNull(valeur: string): string | null {
           }
         </section>
 
-        <section class="bloc" aria-labelledby="fiche-titre-chronologie">
-          <h3 id="fiche-titre-chronologie">Chronologie</h3>
-          <div class="rangee rangee--saisie">
-            <label class="cdk-visually-hidden" for="fiche-demarche">Noter une démarche</label>
-            <input id="fiche-demarche" class="saisie" type="text" [value]="nouvelleDemarche()" maxlength="1000"
-              placeholder="Appel avec la recruteuse, relance envoyée…" autocomplete="off"
-              (input)="nouvelleDemarche.set($any($event.target).value)" (keydown.enter)="$event.preventDefault(); noter(nouvelleDemarche())" />
-            <button appBouton taille="sm" icone="ajouter" type="button" [chargement]="ajoutDemarche()"
-              [disabled]="ajoutDemarche() || !nouvelleDemarche().trim()" (click)="noter(nouvelleDemarche())">
-              Ajouter
-            </button>
-          </div>
-          @if (evenements().length === 0) {
-            <p class="aide">Aucune démarche pour l’instant. Les changements de statut s’ajoutent ici automatiquement.</p>
-          } @else {
-            <ol class="chronologie">
-              @for (e of evenements(); track e.id) {
-                <li [class.automatique]="e.automatique">
-                  <span class="chronologie__quand">{{ quand(e.survenuLeUtc) }}</span>
-                  <span>{{ e.description }}</span>
-                </li>
-              }
-            </ol>
-          }
-        </section>
-
         @if (erreur(); as m) {
           <p class="champ__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
         }
-        <p class="cdk-visually-hidden" aria-live="polite">{{ annonce() }}</p>
+        <p class="cdk-visually-hidden" id="fiche-annonce" aria-live="polite">{{ annonce() }}</p>
       </div>
 
       <div class="dialogue__pied pied">
@@ -198,7 +185,7 @@ function ouNull(valeur: string): string | null {
   `,
   styles: `
     /* La fiche ne dépasse pas l'écran : le corps défile, l'en-tête et les boutons restent visibles. */
-    :host { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 48px); }
+    :host { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); }
     form { display: flex; flex-direction: column; min-height: 0; }
     .courriel:focus { outline: none; }
     .courriel:focus-visible { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
@@ -218,10 +205,30 @@ function ouNull(valeur: string): string | null {
     .courriel { padding: var(--espace-3); border: 1px solid var(--couleur-bordure-discrete); border-radius: var(--rayon-md); background: var(--couleur-surface-creuse); }
     .courriel__objet { font-weight: var(--graisse-moyenne); margin-bottom: var(--espace-2); }
     .courriel__corps { white-space: pre-line; font-size: var(--texte-sm); }
-    .chronologie { display: grid; gap: var(--espace-1-5); margin: 0; padding: 0; list-style: none; font-size: var(--texte-sm); }
-    .chronologie li { display: grid; grid-template-columns: 110px 1fr; gap: var(--espace-2); }
-    .chronologie li.automatique { color: var(--couleur-texte-secondaire); }
-    .chronologie__quand { color: var(--couleur-texte-secondaire); }
+    .bloc > button { align-self: flex-start; }
+    .bloc--parcours { gap: var(--espace-3); }
+
+    /* Statut : le parcours en quatre segments qui se remplissent ; « Pas pour moi » à part. */
+    .parcours { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--espace-2) var(--espace-4); }
+    .parcours legend { padding: 0; margin-bottom: var(--espace-1-5); }
+    .parcours__etapes { flex: 1 1 22rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espace-1); }
+    .parcours__etape {
+      position: relative; display: flex; flex-direction: column; gap: var(--espace-1-5); padding-top: 4px; cursor: pointer;
+      font-size: var(--texte-sm); color: var(--couleur-texte-secondaire);
+    }
+    .parcours__etape::before { content: ''; height: 6px; border-radius: var(--rayon-plein); background: var(--couleur-surface-active); }
+    .parcours__etape--atteinte::before { background: var(--couleur-accent); }
+    .parcours__etape--atteinte { color: var(--couleur-texte); }
+    .parcours__etape:has(input:checked) .parcours__libelle { font-weight: var(--graisse-demi); }
+    .parcours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    .parcours__etape:has(input:focus-visible)::before, .parcours__ecarter:has(input:focus-visible) { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
+    .parcours__libelle { line-height: 1.25; }
+    .parcours__ecarter {
+      position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--espace-3);
+      border: 1px solid var(--couleur-bordure); border-radius: var(--rayon-plein); font-size: var(--texte-sm); cursor: pointer;
+    }
+    .parcours__ecarter:has(input:checked) { background: var(--statut-abandonnee-fond); color: var(--statut-abandonnee-texte); border-color: var(--couleur-bordure-forte); font-weight: var(--graisse-demi); }
+    .parcours--ecartee .parcours__etape--atteinte::before { background: var(--couleur-bordure-forte); }
     @media (max-width: 560px) { .grille { grid-template-columns: 1fr; } }
   `,
 })
@@ -235,7 +242,7 @@ export class DialogueFicheRadar {
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injecteur = inject(Injector);
 
-  protected readonly statuts = ORDRE_STATUTS;
+  protected readonly parcours = PARCOURS;
   protected readonly libelles = LIBELLES_STATUT_RADAR;
   protected readonly recruteur = lienRecruteur(this.favori.nom);
   protected readonly rh = lienRh(this.favori.nom);
@@ -243,15 +250,14 @@ export class DialogueFicheRadar {
   protected readonly envoi = signal(false);
   protected readonly erreur = signal<string | null>(null);
   protected readonly soumis = signal(false);
-  protected readonly evenements = signal<EvenementRadar[]>(this.favori.evenements ?? []);
-  protected readonly nouvelleDemarche = signal('');
-  protected readonly ajoutDemarche = signal(false);
   protected readonly courriel = signal<CourrielSpontane | null>(null);
   protected readonly redaction = signal(false);
-  /** Message lu par les lecteurs d'écran après une action (« Démarche ajoutée »). */
+  /** Message lu par les lecteurs d'écran après une action (« Courriel rédigé »). */
   protected readonly annonce = signal('');
-  /** Vrai dès qu'une démarche a été notée : la liste de la page doit suivre, même si la fiche n'est pas enregistrée. */
-  private chronologieModifiee = false;
+  /** Ce que la timeline a enregistré (étapes, statut suivi, prochaine étape) ; null tant qu'elle n'a rien changé. */
+  private readonly chronologie = signal<ChangementChronologie | null>(null);
+  /** Statut tel qu'enregistré dans l'API (la timeline peut le faire avancer). */
+  private statutEnregistre: StatutRadar = this.favori.statut;
 
   protected readonly formulaire = this.fb.group({
     statut: this.fb.control<StatutRadar>(this.favori.statut),
@@ -261,6 +267,12 @@ export class DialogueFicheRadar {
     contactLinkedIn: [this.favori.contactLinkedIn ?? '', [Validators.pattern(URL_HTTP), Validators.maxLength(2000)]],
     siteCarrieres: [this.favori.siteCarrieres ?? '', [Validators.pattern(URL_HTTP), Validators.maxLength(2000)]],
     notes: [this.favori.notes ?? '', Validators.maxLength(4000)],
+  });
+
+  protected readonly statutChoisi = toSignal(this.formulaire.controls.statut.valueChanges, { initialValue: this.favori.statut });
+  protected readonly rangChoisi = computed(() => {
+    const statut = this.statutChoisi();
+    return statut === 'PasPourMoi' ? PARCOURS.length - 1 : PARCOURS.indexOf(statut);
   });
 
   constructor() {
@@ -276,38 +288,23 @@ export class DialogueFicheRadar {
     });
   }
 
-  /** Annuler : la fiche n'est pas enregistrée, mais la chronologie complétée est transmise à la page. */
+  /** Annuler : la fiche n'est pas enregistrée, mais ce que la timeline a enregistré est transmis à la page. */
   protected fermer(): void {
-    this.reference.close(this.chronologieModifiee ? { action: 'actualise', favori: { ...this.favori, evenements: this.evenements() } } : undefined);
+    const c = this.chronologie();
+    this.reference.close(c ? { action: 'actualise', favori: { ...this.favori, ...c } } : undefined);
   }
 
-  protected quand(date: string): string {
-    return dateRelative(date);
-  }
-
-  protected noter(description: string): void {
-    const texte = description.trim();
-    if (!texte || this.ajoutDemarche()) return;
-    this.ajoutDemarche.set(true);
-    this.erreur.set(null);
-    this.service
-      .noterDemarche(this.favori.id, texte, { silencieux: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (evenement) => {
-          this.ajoutDemarche.set(false);
-          this.evenements.update((liste) => [evenement, ...liste]);
-          this.nouvelleDemarche.set('');
-          this.chronologieModifiee = true;
-          this.annonce.set('Démarche ajoutée à la chronologie.');
-          // Le bouton « Ajouter » se désactive (champ vidé) : le focus revient au champ pour noter la suivante.
-          this.focaliser('#fiche-demarche');
-        },
-        error: (e: unknown) => {
-          this.ajoutDemarche.set(false);
-          this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'La démarche n’a pas pu être notée.');
-        },
-      });
+  /**
+   * La timeline a enregistré quelque chose. Si le statut a suivi (CV envoyé → « Candidature envoyée ») et que
+   * l'utilisateur n'avait pas déjà choisi un autre statut, le parcours affiché suit aussi.
+   */
+  protected chronologieChangee(c: ChangementChronologie): void {
+    const statutControle = this.formulaire.controls.statut;
+    if (c.statut !== this.statutEnregistre && statutControle.value === this.statutEnregistre) {
+      statutControle.setValue(c.statut);
+    }
+    this.statutEnregistre = c.statut;
+    this.chronologie.set(c);
   }
 
   protected rediger(): void {
@@ -320,7 +317,7 @@ export class DialogueFicheRadar {
         next: (courriel) => {
           this.redaction.set(false);
           this.courriel.set(courriel);
-          this.annonce.set('Courriel rédigé.');
+          this.annoncer('Courriel rédigé.');
           // Le bouton « Rédiger » disparaît : le focus va au courriel.
           this.focaliser('#fiche-courriel');
         },
@@ -329,6 +326,12 @@ export class DialogueFicheRadar {
           this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'Le courriel n’a pas pu être rédigé.');
         },
       });
+  }
+
+  /** Vide puis remplit la région vivante : le même message, répété, est quand même lu. */
+  private annoncer(message: string): void {
+    this.annonce.set('');
+    afterNextRender(() => this.annonce.set(message), { injector: this.injecteur });
   }
 
   private focaliser(selecteur: string): void {
@@ -362,14 +365,24 @@ export class DialogueFicheRadar {
 
   /** Chronologie affichée après un enregistrement : le changement de statut y apparaît tout de suite. */
   private evenementsApresEnregistrement(statut: StatutRadar): EvenementRadar[] {
-    if (statut === this.favori.statut) return this.evenements();
+    const evenements = this.chronologie()?.evenements ?? this.favori.evenements ?? [];
+    if (statut === this.statutEnregistre) return evenements;
     const changement: EvenementRadar = {
       id: `local-${Date.now()}`,
-      description: `Statut : ${LIBELLES_STATUT_RADAR[this.favori.statut]} → ${LIBELLES_STATUT_RADAR[statut]}`,
+      etape: 'ChangementStatut',
+      description: `${LIBELLES_STATUT_RADAR[this.statutEnregistre]} → ${LIBELLES_STATUT_RADAR[statut]}`,
       automatique: true,
       survenuLeUtc: new Date().toISOString(),
     };
-    return [changement, ...this.evenements()];
+    return [changement, ...evenements];
+  }
+
+  /** Prochaine étape à garder dans la page après un enregistrement de la fiche. */
+  private prochaine(): { prochaineAction: string | null; prochaineActionLe: DateIso | null } {
+    const c = this.chronologie();
+    return c
+      ? { prochaineAction: c.prochaineAction, prochaineActionLe: c.prochaineActionLe }
+      : { prochaineAction: this.favori.prochaineAction ?? null, prochaineActionLe: this.favori.prochaineActionLe ?? null };
   }
 
   protected carrieres(): string {
@@ -411,7 +424,11 @@ export class DialogueFicheRadar {
       .modifierFavori(this.favori.id, requete, { silencieux: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.reference.close({ action: 'enregistre', favori: { ...this.favori, ...requete, evenements: this.evenementsApresEnregistrement(v.statut) } }),
+        next: () =>
+          this.reference.close({
+            action: 'enregistre',
+            favori: { ...this.favori, ...requete, ...this.prochaine(), evenements: this.evenementsApresEnregistrement(v.statut) },
+          }),
         error: (e: unknown) => {
           this.envoi.set(false);
           this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'La fiche n’a pas pu être enregistrée.');

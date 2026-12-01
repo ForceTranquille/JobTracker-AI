@@ -4,6 +4,13 @@
  */
 import {
   ArrowDown,
+  CircleX,
+  Handshake,
+  Mail,
+  MessageSquareReply,
+  Phone,
+  Send,
+  StickyNote,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
@@ -133,6 +140,14 @@ export const ICONES = {
   tableauDeBord: icone(LayoutDashboard),
   trier: icone(ArrowUpDown),
   vide: icone(Inbox),
+  // Étapes de la chronologie du radar
+  appel: icone(Phone),
+  courriel: icone(Mail),
+  envoi: icone(Send),
+  note: icone(StickyNote),
+  offreRecue: icone(Handshake),
+  refus: icone(CircleX),
+  reponse: icone(MessageSquareReply),
   voir: icone(Eye),
 } as const;
 

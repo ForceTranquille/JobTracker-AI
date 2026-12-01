@@ -1,4 +1,4 @@
-import { ImportanceCompetence, ModeTravail, StatutCandidature, StatutRadar, StatutSuggestion, TypeEmploi } from './enums';
+import { EtapeRadar, ImportanceCompetence, ModeTravail, StatutCandidature, StatutRadar, StatutSuggestion, TypeEmploi } from './enums';
 
 /** Date sans heure (DateOnly côté API) au format « yyyy-MM-dd ». */
 export type DateIso = string;
@@ -356,14 +356,30 @@ export interface EntrepriseRadar {
   updatedAtUtc: DateHeureUtc | null;
   /** Chronologie, la plus récente d'abord (absente d'un favori pas encore relu). */
   evenements?: EvenementRadar[];
+  /** Prochaine étape prévue (« Relancer Julie ») et sa date. */
+  prochaineAction?: string | null;
+  prochaineActionLe?: DateIso | null;
 }
 
 /** Étape de la chronologie d'un favori. */
 export interface EvenementRadar {
   id: string;
-  description: string;
+  etape: EtapeRadar;
+  /** Détail facultatif (obligatoire pour une note) ; pour un changement de statut : « À contacter → Contactée ». */
+  description: string | null;
   automatique: boolean;
   survenuLeUtc: DateHeureUtc;
+}
+
+export interface NoterEtapeRadarRequete {
+  etape: EtapeRadar;
+  description: string | null;
+  survenuLeUtc: DateHeureUtc | null;
+}
+
+export interface ProchaineEtapeRadar {
+  action: string | null;
+  le: DateIso | null;
 }
 
 /** Relation LinkedIn qui travaille dans une entreprise. */
