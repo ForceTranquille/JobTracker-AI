@@ -49,7 +49,8 @@ describe('calculerIndicateurs', () => {
 });
 
 describe('statistiques par source', () => {
-  const c = (id: string, statut: Candidature['statut']) => ({ id, statut }) as Candidature;
+  const c = (id: string, statut: Candidature['statut'], dateCandidature: string | null = '2026-11-20') =>
+    ({ id, statut, dateCandidature }) as Candidature;
   const s = (candidatureId: string, source: string) => ({ candidatureId, source }) as OffreSuggeree;
 
   it('compte les envois et les réponses par source, brouillons exclus', () => {
@@ -61,5 +62,15 @@ describe('statistiques par source', () => {
       { source: 'Adzuna', envoyees: 2, reponses: 1, taux: 50 },
       { source: SOURCE_MANUELLE, envoyees: 2, reponses: 1, taux: 50 },
     ]);
+  });
+});
+
+describe('statistiques par source : abandons', () => {
+  it('ignore un brouillon abandonné sans date de candidature', () => {
+    const stats = statistiquesParSource(
+      [{ id: 'a', statut: 'Postulee', dateCandidature: '2026-11-20' } as Candidature, { id: 'b', statut: 'Abandonnee', dateCandidature: null } as Candidature],
+      [],
+    );
+    expect(stats).toEqual([{ source: SOURCE_MANUELLE, envoyees: 1, reponses: 0, taux: 0 }]);
   });
 });

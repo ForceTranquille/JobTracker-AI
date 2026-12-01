@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable, catchError, forkJoin, of, switchMap, tap } from 'rxjs';
+import { Observable, of, switchMap, tap } from 'rxjs';
 
 import { ServiceEntete } from '../../../core/layout/service-entete';
 import { Candidature, DateIso, Entreprise, OffreEmploi, Profil } from '../../../core/models/api.models';
@@ -23,8 +23,6 @@ import { ServiceNotifications } from '../../../core/notifications/service-notifi
 import { ServiceCandidatures } from '../../../core/services/candidatures.service';
 import { ServiceEntreprises } from '../../../core/services/entreprises.service';
 import { ServiceOffresEmploi } from '../../../core/services/offres-emploi.service';
-import { ServiceOffresSuggerees } from '../../../core/services/offres-suggerees.service';
-import { ServiceProfil } from '../../../core/services/profil.service';
 import { dateIsoDans } from '../../../shared/dates';
 import { LIBELLES_STATUT } from '../../../shared/libelles';
 import { STATUTS_TERMINAUX, transitionsPossibles } from '../../../shared/transitions';
@@ -43,6 +41,7 @@ import { OngletEntrevue } from './onglet-entrevue';
 import { PanneauSalaire } from './panneau-salaire';
 import { preparerEntrevue } from './preparation-entrevue';
 import { OffreComparable, estimerSalaire, formaterMontant } from './salaires';
+import { ServiceContexteCandidature } from './service-contexte-candidature';
 import { OngletCv } from './onglet-cv';
 import { OngletLettre } from './onglet-lettre';
 import { PanneauScore } from './panneau-score';
@@ -98,8 +97,7 @@ export class DetailCandidature {
   private readonly serviceCandidatures = inject(ServiceCandidatures);
   private readonly serviceOffres = inject(ServiceOffresEmploi);
   private readonly serviceEntreprises = inject(ServiceEntreprises);
-  private readonly serviceProfil = inject(ServiceProfil);
-  private readonly serviceSuggerees = inject(ServiceOffresSuggerees);
+  private readonly contexte = inject(ServiceContexteCandidature);
   private readonly notifications = inject(ServiceNotifications);
   private readonly confirmation = inject(ServiceConfirmation);
   private readonly entete = inject(ServiceEntete);
@@ -184,7 +182,7 @@ export class DetailCandidature {
     const c = this.candidature();
     if (!c || !STATUTS_RELANCE.includes(c.statut)) return null;
     return redigerCourrielRelance({
-      poste: this.offre()?.titre ?? 'le poste',
+      poste: this.offre()?.titre ?? null,
       entreprise: this.entreprise()?.nom ?? null,
       nomComplet: this.profil()?.nomComplet ?? null,
       statut: c.statut,
@@ -200,19 +198,14 @@ export class DetailCandidature {
     });
   }
 
-  /** Profil et offres connues : facultatifs, un échec laisse simplement ces sections plus pauvres. */
+  /** Profil et offres connues (en cache) : facultatifs, un échec laisse simplement ces sections plus pauvres. */
   private chargerContexte(): void {
-    const vide = <T>(source: Observable<T[]>) => source.pipe(catchError(() => of([] as T[])));
-    forkJoin({
-      profil: this.serviceProfil.obtenir().pipe(catchError(() => of(null))),
-      offres: vide(this.serviceOffres.lister()),
-      nouvelles: vide(this.serviceSuggerees.lister('Nouvelle')),
-      ajoutees: vide(this.serviceSuggerees.lister('Ajoutee')),
-    })
+    this.contexte
+      .obtenir()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ profil, offres, nouvelles, ajoutees }) => {
+      .subscribe(({ profil, offres }) => {
         this.profil.set(profil);
-        this.offresConnues.set([...offres, ...nouvelles, ...ajoutees].map(({ id, titre, salaire }) => ({ id, titre, salaire })));
+        this.offresConnues.set(offres);
       });
   }
 

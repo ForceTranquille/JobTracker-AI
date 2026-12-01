@@ -39,7 +39,7 @@ import { Icone } from '../../shared/ui/icone';
 import { PastilleScore } from '../../shared/ui/pastille-score';
 import { PastilleStatut } from '../../shared/ui/pastille-statut';
 import { Squelette } from '../../shared/ui/squelette';
-import { calculerIndicateurs, statistiquesParSource } from './indicateurs';
+import { MINIMUM_ENVOIS_FIABLE, calculerIndicateurs, statistiquesParSource } from './indicateurs';
 
 type Etat = 'chargement' | 'pret' | 'erreur';
 
@@ -97,7 +97,9 @@ export class PageTableauDeBord {
   protected readonly sources = computed(() =>
     statistiquesParSource(this.candidatures(), this.ajoutees()).map((s) => ({
       ...s,
-      texte: `${s.taux} % · ${s.reponses} sur ${pluriel(s.envoyees, 'envoi')}`,
+      texte:
+        `${s.taux} % · ${s.reponses} sur ${pluriel(s.envoyees, 'envoi')}` +
+        (s.envoyees < MINIMUM_ENVOIS_FIABLE ? ' (encore peu de données)' : ''),
     })),
   );
   protected readonly total = computed(() => this.candidatures().length);

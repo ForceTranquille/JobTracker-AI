@@ -10,6 +10,8 @@ import { CourrielRelance, lienMailto } from './courriel-relance';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (courriel(); as c) {
+      <details class="repli" [open]="ouvert()">
+        <summary>{{ ouvert() ? 'Relance à faire : brouillon prêt' : 'Voir le brouillon' }}</summary>
       <div class="brouillon">
         <p class="objet"><span class="libelle">Objet</span>{{ c.objet }}</p>
         <p class="corps">{{ c.corps }}</p>
@@ -21,9 +23,21 @@ import { CourrielRelance, lienMailto } from './courriel-relance';
         </button>
       </div>
       <p class="aide">Ajoutez l’adresse de la personne qui recrute, relisez, puis envoyez.</p>
+      </details>
     }
   `,
   styles: `
+    summary {
+      margin-bottom: var(--espace-3);
+      color: var(--couleur-accent-texte);
+      font-weight: var(--graisse-moyenne);
+      cursor: pointer;
+    }
+    summary:focus-visible {
+      outline: var(--focus-anneau);
+      outline-offset: var(--focus-decalage);
+      border-radius: var(--rayon-sm);
+    }
     .brouillon {
       padding: var(--espace-4);
       border: 1px solid var(--couleur-bordure-discrete);
@@ -63,6 +77,8 @@ import { CourrielRelance, lienMailto } from './courriel-relance';
 })
 export class BrouillonRelance {
   readonly courriel = input<CourrielRelance | null>(null);
+  /** Ouvert d'office quand la relance est due ; replié sinon, pour ne pas encombrer l'Aperçu. */
+  readonly ouvert = input(false);
   readonly echecCopie = output<void>();
 
   protected readonly copie = signal(false);

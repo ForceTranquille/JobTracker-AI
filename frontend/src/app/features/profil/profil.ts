@@ -22,6 +22,7 @@ import { focaliserPremiereErreur } from '../../shared/focus';
 import { Competence, CreerOuMettreAJourProfilRequete, Profil } from '../../core/models/api.models';
 import { ServiceNotifications } from '../../core/notifications/service-notifications';
 import { ServiceProfil } from '../../core/services/profil.service';
+import { ServiceContexteCandidature } from '../candidatures/detail/service-contexte-candidature';
 import { AvecModificationsNonEnregistrees } from '../../shared/garde-modifications';
 import { normaliser } from '../../shared/texte';
 import { Bouton } from '../../shared/ui/bouton';
@@ -52,6 +53,7 @@ type FormulaireCompetence = FormGroup<{
 export class PageProfil implements AvecModificationsNonEnregistrees {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly service = inject(ServiceProfil);
+  private readonly contexteCandidature = inject(ServiceContexteCandidature);
   private readonly notifications = inject(ServiceNotifications);
   private readonly annonceur = inject(LiveAnnouncer);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -222,6 +224,8 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
       .subscribe({
         next: ({ id }) => {
           this.envoi.set(false);
+          // La préparation d'entrevue relira le profil à jour.
+          this.contexteCandidature.invalider();
           this.existe.set(true);
           this.profilCharge = {
             id,

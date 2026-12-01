@@ -34,6 +34,16 @@ import { EstimationSalaire, formaterFourchette, formaterMontant } from './salair
           </div>
         </dl>
         <p class="explication">{{ e.explication }}</p>
+        @if (e.marche; as m) {
+          <details class="comparees">
+            <summary>Voir les {{ m.nombre }} offres comparées</summary>
+            <ul>
+              @for (o of m.offres; track $index) {
+                <li><span class="comparees__titre">{{ o.titre }}</span><span class="chiffres">{{ montant(o.annuel, e.devise) }}</span></li>
+              }
+            </ul>
+          </details>
+        }
       } @else {
         <p class="explication">Le salaire s’affiche une fois l’offre chargée.</p>
       }
@@ -100,6 +110,37 @@ import { EstimationSalaire, formaterFourchette, formaterMontant } from './salair
     }
     .explication {
       font-size: var(--texte-sm);
+      color: var(--couleur-texte-secondaire);
+    }
+    .comparees summary {
+      font-size: var(--texte-sm);
+      color: var(--couleur-accent-texte);
+      cursor: pointer;
+    }
+    .comparees summary:focus-visible {
+      outline: var(--focus-anneau);
+      outline-offset: var(--focus-decalage);
+      border-radius: var(--rayon-sm);
+    }
+    .comparees ul {
+      display: flex;
+      flex-direction: column;
+      gap: var(--espace-1);
+      margin: var(--espace-2) 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: var(--texte-sm);
+    }
+    .comparees li {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--espace-3);
+    }
+    .comparees__titre {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: var(--couleur-texte-secondaire);
     }
   `,

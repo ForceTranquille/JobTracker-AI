@@ -1,6 +1,6 @@
 import { Entreprise, OffreEmploi, Profil, ScoreCorrespondance } from '../../../core/models/api.models';
 import { LIBELLES_MODE_TRAVAIL, LIBELLES_TYPE_EMPLOI } from '../../../shared/libelles';
-import { normaliser } from '../../../shared/texte';
+import { contientMot, de, normaliser } from '../../../shared/texte';
 
 /** Réponse structurée selon la méthode STAR (Situation, Tâche, Action, Résultat). */
 export interface ReponseStar {
@@ -49,12 +49,15 @@ export function phrasesCv(cv: string): string[] {
 
 /** Première phrase du CV qui cite la compétence et n'a pas déjà servi (une expérience = un exemple). */
 function phraseQuiMentionne(phrases: string[], competence: string, dejaUtilisees: Set<string>): string | null {
-  const cle = normaliser(competence);
-  return phrases.find((p) => !dejaUtilisees.has(p) && normaliser(p).includes(cle)) ?? null;
+  return phrases.find((p) => !dejaUtilisees.has(p) && contientMot(p, competence)) ?? null;
 }
 
-/** Met la première lettre en minuscule sans toucher aux sigles (« Développeur .NET » → « développeur .NET »). */
-const enMinuscule = (texte: string) => texte.charAt(0).toLowerCase() + texte.slice(1);
+/**
+ * Met la première lettre en minuscule sans toucher aux sigles :
+ * « Développeur .NET » → « développeur .NET », mais « QA analyste » et « .NET » restent tels quels.
+ */
+export const enMinuscule = (texte: string) =>
+  /^[A-ZÀ-Ý][a-zà-ÿ]/.test(texte) ? texte.charAt(0).toLowerCase() + texte.slice(1) : texte;
 
 function annees(profil: Profil | null, competence: string): number | null {
   const cle = normaliser(competence);
@@ -74,13 +77,18 @@ export function preparerEntrevue(d: DonneesEntrevue): PreparationEntrevue {
   const phrases = phrasesCv(profil?.resumeCv ?? '');
   const obligatoires = offre.competences.filter((c) => c.importance === 'Obligatoire').map((c) => c.nom);
   const souhaitees = offre.competences.filter((c) => c.importance === 'Souhaitee').map((c) => c.nom);
-  const atouts = (score?.pointsForts.length ? score.pointsForts : obligatoires).slice(0, 3);
+  // Seulement ce que le candidat a réellement : points forts du score, sinon exigences présentes dans son profil.
+  const atouts = (
+    score?.pointsForts.length
+      ? score.pointsForts
+      : obligatoires.filter((c) => profil?.competences.some((p) => normaliser(p.nom) === normaliser(c)))
+  ).slice(0, 3);
   const manques = score?.manques ?? [];
 
   // ---------------------------------------------------------------- Entreprise et poste
   const infos: string[] = [];
   const lieu = [entreprise?.ville, entreprise?.secteur].filter(Boolean).join(', ');
-  infos.push(`${nomEntreprise}${lieu ? ` (${lieu})` : ''} recrute pour le poste de ${offre.titre}.`);
+  infos.push(`${nomEntreprise}${lieu ? ` (${lieu})` : ''} recrute pour le poste ${de(offre.titre)}.`);
   infos.push(
     `${LIBELLES_TYPE_EMPLOI[offre.typeEmploi]}, ${LIBELLES_MODE_TRAVAIL[offre.modeTravail].toLowerCase()}` +
       `${offre.localisation ? `, ${offre.localisation}` : ''}.`,
@@ -97,28 +105,31 @@ export function preparerEntrevue(d: DonneesEntrevue): PreparationEntrevue {
 
   // ---------------------------------------------------------------- Questions
   const questions: QuestionEntrevue[] = [];
-  const titre = profil?.titre ?? 'développeur';
+  const titre = profil?.titre?.trim() || null;
   const utilisees = new Set<string>();
   // La présentation résume la première expérience ; une question technique peut ensuite la détailler.
   const recente = phrases[0] ?? null;
-  const experience = profil ? `${profil.anneesExperience} an${profil.anneesExperience > 1 ? 's' : ''} d’expérience` : 'mon expérience';
+  const ans0 = profil?.anneesExperience ?? 0;
+  const presentation = titre
+    ? `Je suis ${enMinuscule(titre)}${ans0 > 0 ? ` avec ${ans0} an${ans0 > 1 ? 's' : ''} d’expérience` : ''}. `
+    : '[Votre titre et vos années d’expérience.] ';
 
   questions.push({
     categorie: 'Présentation',
     question: 'Parlez-moi de vous.',
     star: null,
     reponse:
-      `Je suis ${enMinuscule(titre)} avec ${experience}. ` +
+      presentation +
       (atouts.length ? `Je travaille surtout avec ${atouts.join(', ')}, ce qui correspond à ce que vous cherchez. ` : '') +
       (recente ? `Récemment : ${sansPoint(recente)}. ` : '[Votre dernier poste et votre principale réalisation.] ') +
-      `Le poste de ${offre.titre} m’intéresse parce que [ce qui vous attire chez ${nomEntreprise}].`,
+      `Le poste ${de(offre.titre)} m’intéresse parce que [ce qui vous attire chez ${nomEntreprise}].`,
     conseil: 'Deux minutes au maximum : présent, passé, puis pourquoi ce poste. Pas de parcours chronologique complet.',
   });
 
   for (const competence of obligatoires.slice(0, 4)) {
     const phrase = phraseQuiMentionne(phrases, competence, utilisees);
     if (phrase) utilisees.add(phrase);
-    const citee = phrases.some((p) => normaliser(p).includes(normaliser(competence)));
+    const citee = phrases.some((p) => contientMot(p, competence));
     const ans = annees(profil, competence);
     questions.push({
       categorie: 'Technique',

@@ -30,12 +30,16 @@ export class ServiceOffresSuggerees {
   readonly resume = this.resumeCourant.asReadonly();
 
   /** Offres d'un statut (Nouvelle par défaut côté API), triées par score décroissant. */
-  lister(statut: StatutSuggestion = 'Nouvelle', scoreMin?: number | null): Observable<OffreSuggeree[]> {
+  lister(
+    statut: StatutSuggestion = 'Nouvelle',
+    scoreMin?: number | null,
+    options?: OptionsRequete,
+  ): Observable<OffreSuggeree[]> {
     let params = new HttpParams().set('statut', statut);
     if (scoreMin != null) {
       params = params.set('scoreMin', scoreMin);
     }
-    return this.http.get<OffreSuggeree[]>(this.url, { params });
+    return this.http.get<OffreSuggeree[]>(this.url, { params, context: contexteOptions(options) });
   }
 
   /** Recharge le résumé ; une erreur est silencieuse (la pastille disparaît simplement). */

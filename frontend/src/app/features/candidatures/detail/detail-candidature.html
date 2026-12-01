@@ -150,7 +150,7 @@
             @if (courrielRelance(); as courriel) {
               <section class="section" aria-labelledby="titre-courriel-relance">
                 <h2 class="section__titre" id="titre-courriel-relance">Courriel de relance</h2>
-                <app-brouillon-relance [courriel]="courriel" (echecCopie)="copieImpossible()" />
+                <app-brouillon-relance [courriel]="courriel" [ouvert]="c.relanceEstDue" (echecCopie)="copieImpossible()" />
               </section>
             }
 

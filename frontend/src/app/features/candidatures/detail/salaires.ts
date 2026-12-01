@@ -10,13 +10,19 @@ export interface OffreComparable {
 export interface RepereMarche {
   /** Nombre d'offres comparables avec un salaire. */
   nombre: number;
+  /** Les offres comparées (titre et salaire annuel retenu), pour que le chiffre reste vérifiable. */
+  offres: { titre: string; annuel: number }[];
   bas: number;
   median: number;
   haut: number;
 }
 
+export type Periode = 'horaire' | 'mensuel' | 'annuel';
+
 export interface EstimationSalaire {
   annonce: Salaire | null;
+  /** Période déduite du montant annoncé (« 45 à 55 » = horaire), null sans annonce. */
+  periodeAnnonce: Periode | null;
   marche: RepereMarche | null;
   /** Montant annuel à demander, arrondi au millier ; null faute de données. */
   aDemander: number | null;
@@ -51,6 +57,25 @@ export function milieu(salaire: Salaire | null): number | null {
   return minimum ?? maximum ?? null;
 }
 
+/** Heures payées par année (40 h × 52 semaines). */
+export const HEURES_PAR_ANNEE = 2080;
+
+/**
+ * Les annonces ne disent pas la période : on la déduit du montant. Sous 1 000, c'est un taux horaire ;
+ * sous 25 000, un salaire mensuel (courant au Maroc et dans le Golfe) ; au-delà, un salaire annuel.
+ */
+export function periode(montant: number): Periode {
+  if (montant < 1000) return 'horaire';
+  if (montant < 25000) return 'mensuel';
+  return 'annuel';
+}
+
+/** Ramène un montant à l'année selon sa période. */
+export function annualiser(montant: number): number {
+  const p = periode(montant);
+  return p === 'horaire' ? montant * HEURES_PAR_ANNEE : p === 'mensuel' ? montant * 12 : montant;
+}
+
 function quantile(valeurs: number[], q: number): number {
   const tri = [...valeurs].sort((a, b) => a - b);
   const position = (tri.length - 1) * q;
@@ -63,17 +88,20 @@ const arrondir = (montant: number) => Math.round(montant / 1000) * 1000;
 
 /**
  * Repère du marché : offres qui partagent au moins un mot significatif du titre, dans la même devise,
- * salaires ramenés au milieu de leur fourchette. Les salaires horaires (< 1 000) sont ignorés.
+ * salaires ramenés au milieu de leur fourchette puis à l'année (taux horaires et mensuels convertis).
  */
 export function repereMarche(titre: string, devise: string, offres: OffreComparable[]): RepereMarche | null {
   const cles = motsCles(titre);
-  const valeurs = offres
+  const comparees = offres
     .filter((o) => o.salaire?.devise === devise && [...motsCles(o.titre)].some((mot) => cles.has(mot)))
-    .map((o) => milieu(o.salaire))
-    .filter((v): v is number => v != null && v >= 1000);
+    .map((o) => ({ titre: o.titre, montant: milieu(o.salaire) }))
+    .filter((o): o is { titre: string; montant: number } => o.montant != null && o.montant > 0)
+    .map((o) => ({ titre: o.titre, annuel: Math.round(annualiser(o.montant)) }));
+  const valeurs = comparees.map((o) => o.annuel);
   if (valeurs.length < MINIMUM_OFFRES_MARCHE) return null;
   return {
     nombre: valeurs.length,
+    offres: comparees.sort((a, b) => b.annuel - a.annuel),
     bas: arrondir(quantile(valeurs, 0.25)),
     median: arrondir(quantile(valeurs, 0.5)),
     haut: arrondir(quantile(valeurs, 0.75)),
@@ -96,8 +124,14 @@ export function estimerSalaire(
   const marche = repereMarche(titre, devise, offres);
   const bonneCorrespondance = score == null || score >= 70;
 
-  const hautAnnonce = annonce?.maximum ?? (annonce?.minimum != null ? annonce.minimum * 1.1 : null);
-  const milieuAnnonce = milieu(annonce);
+  // Tout est comparé à l'année : « 45 à 55 $ » de l'heure devient 93 600 à 114 400 $.
+  const milieuBrut = milieu(annonce);
+  const periodeAnnonce = milieuBrut != null && milieuBrut > 0 ? periode(milieuBrut) : null;
+  const versAnnee = (montant: number | null | undefined) => (montant != null && montant > 0 ? annualiser(montant) : null);
+  const hautAnnonce = versAnnee(annonce?.maximum) ?? (annonce?.minimum != null && annonce.minimum > 0 ? annualiser(annonce.minimum) * 1.1 : null);
+  const milieuAnnonce = versAnnee(milieuBrut);
+  const note = periodeAnnonce === 'horaire' ? ' Taux horaire annoncé, converti sur 2 080 heures par année.'
+    : periodeAnnonce === 'mensuel' ? ' Salaire mensuel annoncé, converti sur 12 mois.' : '';
   const cibleAnnonce = bonneCorrespondance ? hautAnnonce : milieuAnnonce;
   const cibleMarche = marche ? (bonneCorrespondance ? marche.haut : marche.median) : null;
 
@@ -121,7 +155,7 @@ export function estimerSalaire(
   } else {
     explication = `Pas encore assez de données : aucun salaire annoncé et moins de ${MINIMUM_OFFRES_MARCHE} offres semblables avec un salaire.`;
   }
-  return { annonce, marche, aDemander, devise, explication };
+  return { annonce, periodeAnnonce, marche, aDemander, devise, explication: explication + note };
 }
 
 /** « 95 000 $ » (fr-CA). */
@@ -129,13 +163,19 @@ export function formaterMontant(montant: number, devise = 'CAD'): string {
   return new Intl.NumberFormat('fr-CA', { style: 'currency', currency: devise, maximumFractionDigits: 0 }).format(montant);
 }
 
-/** « 85 000 $ à 100 000 $ », « à partir de 85 000 $ », « jusqu’à 100 000 $ ». */
+const SUFFIXES: Record<Periode, string> = { horaire: ' / h', mensuel: ' / mois', annuel: '' };
+
+/** « 85 000 $ à 100 000 $ », « 45 $ à 55 $ / h », « à partir de 85 000 $ », « jusqu’à 100 000 $ ». */
 export function formaterFourchette(salaire: Salaire): string {
   const { minimum, maximum, devise } = salaire;
+  const reference = milieu(salaire);
+  const suffixe = reference != null && reference > 0 ? SUFFIXES[periode(reference)] : '';
   if (minimum != null && maximum != null && minimum !== maximum) {
-    return `${formaterMontant(minimum, devise)} à ${formaterMontant(maximum, devise)}`;
+    return `${formaterMontant(minimum, devise)} à ${formaterMontant(maximum, devise)}${suffixe}`;
   }
-  if (minimum != null) return maximum === minimum ? formaterMontant(minimum, devise) : `à partir de ${formaterMontant(minimum, devise)}`;
-  if (maximum != null) return `jusqu’à ${formaterMontant(maximum, devise)}`;
+  if (minimum != null) {
+    return (maximum === minimum ? formaterMontant(minimum, devise) : `à partir de ${formaterMontant(minimum, devise)}`) + suffixe;
+  }
+  if (maximum != null) return `jusqu’à ${formaterMontant(maximum, devise)}${suffixe}`;
   return 'non précisé';
 }
