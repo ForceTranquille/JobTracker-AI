@@ -1,0 +1,159 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import axe from 'axe-core';
+
+import { EntrepriseRadar, RechercheRadar } from '../../core/models/api.models';
+import { PageRadar } from './page-radar';
+
+const CNP = [{ code: '21232', titre: 'Développeurs et programmeurs de logiciels' }];
+const RECHERCHE: RechercheRadar = {
+  entreprises: [
+    {
+      nom: 'Desjardins', nombreOffres: 5, postes: ['Développeur .NET', 'Analyste-programmeur'], lieux: ['Lévis', 'Montréal'],
+      sources: ['Adzuna'], derniereOffre: '2026-11-29', urlOffre: 'https://exemple.test/1', favoriId: null, statut: null, tendance: null,
+    },
+    {
+      nom: 'CGI', nombreOffres: 2, postes: ['Développeur Java'], lieux: ['Montréal'], sources: ['Adzuna'],
+      derniereOffre: '2026-11-28', urlOffre: null, favoriId: 'f-cgi', statut: 'Contactee', tendance: 1,
+    },
+  ],
+  motsCles: ['développeur logiciel', 'programmeur', 'software developer'],
+  nombreOffres: 9,
+  erreurs: [],
+};
+
+function favori(id: string, nom: string, statut: EntrepriseRadar['statut'], autres: Partial<EntrepriseRadar> = {}): EntrepriseRadar {
+  return {
+    id, nom, ville: 'Montréal', secteur: null, siteCarrieres: null, statut, contactNom: null, contactPoste: null,
+    contactCourriel: null, contactLinkedIn: null, notes: null, offresActives: 2, tendance: null, offresVuesLeUtc: null,
+    createdAtUtc: '2026-11-30T12:00:00Z', updatedAtUtc: null, ...autres,
+  };
+}
+
+describe('PageRadar', () => {
+  let fixture: ComponentFixture<PageRadar>;
+  let http: HttpTestingController;
+  let racine: HTMLElement;
+
+  const noms = (panneau: string) =>
+    [...racine.querySelectorAll(`#panneau-${panneau} .nom`)].map((e) => e.textContent?.trim());
+
+  async function demarrer(favoris: EntrepriseRadar[] = [favori('f-cgi', 'CGI', 'Contactee', { contactNom: 'Julie Roy' })]): Promise<void> {
+    TestBed.configureTestingModule({
+      imports: [PageRadar],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    fixture = TestBed.createComponent(PageRadar);
+    http = TestBed.inject(HttpTestingController);
+    racine = fixture.nativeElement;
+    http.expectOne('/api/radar/cnp').flush(CNP);
+    http.expectOne('/api/radar/favoris').flush(favoris);
+    await fixture.whenStable();
+  }
+
+  async function chercher(): Promise<void> {
+    racine.querySelector<HTMLFormElement>('form.recherche')!.dispatchEvent(new Event('submit'));
+    const requete = http.expectOne('/api/radar/recherche');
+    expect(requete.request.body).toEqual({ lieu: 'Montréal', pays: 'ca', secteur: null, codeCnp: '21232' });
+    requete.flush(RECHERCHE);
+    // Un favori a été retrouvé : la liste est rechargée (nouvelle tendance).
+    http.expectOne('/api/radar/favoris').flush([favori('f-cgi', 'CGI', 'Contactee', { contactNom: 'Julie Roy', tendance: 1 })]);
+    await fixture.whenStable();
+  }
+
+  afterEach(() => http.verify());
+
+  it('invite à lancer une recherche et propose les codes CNP', async () => {
+    await demarrer();
+
+    expect(racine.textContent).toContain('Qui embauche près de chez vous ?');
+    expect(racine.querySelector('#radar-cnp option[value="21232"]')?.textContent).toContain('21232 · Développeurs');
+    expect(racine.querySelector('#onglet-favoris .compteur')?.textContent).toBe('1');
+  });
+
+  it('affiche les entreprises trouvées, leur statut et les liens LinkedIn', async () => {
+    await demarrer();
+    await chercher();
+
+    expect(noms('recherche')).toEqual(['Desjardins', 'CGI']);
+    expect(racine.textContent).toContain('2 entreprises');
+    expect(racine.textContent).toContain('à partir de 9 offres');
+    const cartes = racine.querySelectorAll('#panneau-recherche app-carte-entreprise-radar');
+    expect(cartes[0].textContent).toContain('5 offres actives');
+    expect(cartes[0].textContent).toContain('Garder sous le radar');
+    expect(cartes[0].querySelector('a[href*="linkedin.com"]')?.getAttribute('href')).toContain('recruteur%20Desjardins');
+    expect(cartes[1].textContent).toContain('Contactée');
+    expect(cartes[1].textContent).toContain('1 offre de plus depuis la dernière recherche');
+    expect(cartes[1].textContent).toContain('Contact : Julie Roy');
+    expect(cartes[1].textContent).toContain('Ouvrir la fiche');
+  });
+
+  it('garde une entreprise sous le radar', async () => {
+    await demarrer();
+    await chercher();
+
+    const bouton = [...racine.querySelectorAll<HTMLButtonElement>('#panneau-recherche button')].find((b) =>
+      b.textContent?.includes('Garder sous le radar'),
+    )!;
+    bouton.click();
+    const ajout = http.expectOne((r) => r.method === 'POST' && r.url === '/api/radar/favoris');
+    expect(ajout.request.body).toEqual({ nom: 'Desjardins', ville: 'Lévis', secteur: null, offresActives: 5 });
+    ajout.flush({ id: 'f-desj' });
+    http.expectOne('/api/radar/favoris').flush([
+      favori('f-cgi', 'CGI', 'Contactee'),
+      favori('f-desj', 'Desjardins', 'AContacter'),
+    ]);
+    await fixture.whenStable();
+
+    const carte = racine.querySelector('#panneau-recherche app-carte-entreprise-radar')!;
+    expect(carte.textContent).toContain('À contacter');
+    expect(carte.textContent).toContain('Ouvrir la fiche');
+    expect(racine.querySelector('#onglet-favoris .compteur')?.textContent).toBe('2');
+  });
+
+  it('filtre « Mes entreprises » par statut', async () => {
+    await demarrer([
+      favori('1', 'Mirego', 'AContacter'),
+      favori('2', 'CGI', 'CandidatureEnvoyee'),
+      favori('3', 'Desjardins', 'AContacter'),
+    ]);
+    racine.querySelector<HTMLButtonElement>('#onglet-favoris')!.click();
+    await fixture.whenStable();
+
+    expect(noms('favoris')).toEqual(['Desjardins', 'Mirego', 'CGI']);
+
+    const filtre = [...racine.querySelectorAll<HTMLButtonElement>('.filtre')].find((b) => b.textContent?.includes('Candidature envoyée'))!;
+    expect(filtre.textContent).toContain('1');
+    filtre.click();
+    await fixture.whenStable();
+
+    expect(filtre.getAttribute('aria-pressed')).toBe('true');
+    expect(noms('favoris')).toEqual(['CGI']);
+  });
+
+  it('explique une recherche refusée', async () => {
+    await demarrer();
+    racine.querySelector<HTMLFormElement>('form.recherche')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/radar/recherche').flush(
+      { title: 'Données invalides.', errors: { codeCnp: ['Code CNP inconnu : choisissez un métier dans la liste.'] } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await fixture.whenStable();
+
+    expect(racine.textContent).toContain('La recherche a échoué');
+    expect(racine.textContent).toContain('Code CNP inconnu');
+  });
+
+  it('ne présente aucune violation d’accessibilité', async () => {
+    await demarrer();
+    await chercher();
+
+    const resultat = await axe.run(racine, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+      rules: { 'color-contrast': { enabled: false }, 'target-size': { enabled: false } },
+    });
+    expect(resultat.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  });
+});

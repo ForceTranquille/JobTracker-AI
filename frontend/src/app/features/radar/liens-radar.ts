@@ -1,0 +1,61 @@
+/**
+ * Liens du radar d'embauche, construits dans le navigateur : recherche LinkedIn du recruteur ou de la direction
+ * RH, page carrières, et libellé de la tendance des offres. Aucun service payant, aucune donnée envoyée ailleurs
+ * que sur le site visé, au clic.
+ */
+import { StatutRadar } from '../../core/models/enums';
+
+/** Recherche de personnes sur LinkedIn (connexion requise côté LinkedIn). */
+function recherchePersonnes(motsCles: string): string {
+  return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(motsCles)}`;
+}
+
+/** Recherche LinkedIn des recruteurs de l'entreprise. */
+export function lienRecruteur(entreprise: string): string {
+  return recherchePersonnes(`recruteur ${entreprise.trim()}`);
+}
+
+/** Recherche LinkedIn de la direction des ressources humaines de l'entreprise. */
+export function lienRh(entreprise: string): string {
+  return recherchePersonnes(`ressources humaines ${entreprise.trim()}`);
+}
+
+/** Page de l'entreprise sur LinkedIn (recherche d'entreprises). */
+export function lienPageLinkedIn(entreprise: string): string {
+  return `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(entreprise.trim())}`;
+}
+
+/** Page carrières : celle notée sur la fiche, sinon une recherche web « <entreprise> carrières ». */
+export function lienCarrieres(entreprise: string, siteCarrieres: string | null = null): string {
+  const site = siteCarrieres?.trim();
+  if (site && /^https?:\/\//i.test(site)) {
+    return site;
+  }
+  return `https://duckduckgo.com/?q=${encodeURIComponent(`${entreprise.trim()} carrières emplois`)}`;
+}
+
+/** « 7 offres actives », « 1 offre active », « Aucune offre active ». */
+export function libelleOffres(nombre: number | null): string {
+  if (nombre === null) return 'Offres non vérifiées';
+  if (nombre === 0) return 'Aucune offre active';
+  return nombre === 1 ? '1 offre active' : `${nombre} offres actives`;
+}
+
+/**
+ * Tendance des offres d'un favori : valeur courte affichée (« +2 »), phrase complète pour les lecteurs d'écran et
+ * l'infobulle, et ton visuel ; null s'il n'y a pas de point de comparaison.
+ */
+export function tendance(
+  ecart: number | null,
+): { court: string; texte: string; ton: 'hausse' | 'baisse' | 'stable' } | null {
+  if (ecart === null) return null;
+  if (ecart === 0) return { court: 'Stable', texte: 'Stable depuis la dernière recherche', ton: 'stable' };
+  const nombre = Math.abs(ecart);
+  const offres = nombre > 1 ? 'offres' : 'offre';
+  return ecart > 0
+    ? { court: `+${ecart}`, texte: `${nombre} ${offres} de plus depuis la dernière recherche`, ton: 'hausse' }
+    : { court: `${ecart}`, texte: `${nombre} ${offres} de moins depuis la dernière recherche`, ton: 'baisse' };
+}
+
+/** Ordre d'affichage des statuts : les démarches actives d'abord. */
+export const ORDRE_STATUTS: readonly StatutRadar[] = ['AContacter', 'Contactee', 'CandidatureEnvoyee', 'EnDiscussion', 'PasPourMoi'];

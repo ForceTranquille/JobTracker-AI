@@ -1,4 +1,4 @@
-import { ImportanceCompetence, ModeTravail, StatutCandidature, StatutSuggestion, TypeEmploi } from './enums';
+import { ImportanceCompetence, ModeTravail, StatutCandidature, StatutRadar, StatutSuggestion, TypeEmploi } from './enums';
 
 /** Date sans heure (DateOnly côté API) au format « yyyy-MM-dd ». */
 export type DateIso = string;
@@ -295,4 +295,80 @@ export interface EntrepriseSuivie {
 /** Réponse de POST /api/candidatures/{id}/cv-adapte. */
 export interface CvAdapteReponse {
   cv: string;
+}
+
+// --- Radar d'embauche ---
+
+/** Code CNP proposé dans la recherche du radar. */
+export interface CodeCnp {
+  code: string;
+  titre: string;
+}
+
+/** Critère de recherche du radar (tous les champs sont facultatifs). */
+export interface RechercheRadarRequete {
+  lieu: string | null;
+  pays: string | null;
+  secteur: string | null;
+  codeCnp: string | null;
+}
+
+/** Entreprise trouvée par le radar. */
+export interface ResultatRadar {
+  nom: string;
+  nombreOffres: number;
+  postes: string[];
+  lieux: string[];
+  sources: string[];
+  derniereOffre: DateIso | null;
+  urlOffre: string | null;
+  favoriId: string | null;
+  statut: StatutRadar | null;
+  tendance: number | null;
+}
+
+export interface RechercheRadar {
+  entreprises: ResultatRadar[];
+  motsCles: string[];
+  nombreOffres: number;
+  erreurs: string[];
+}
+
+/** Entreprise gardée sous le radar. */
+export interface EntrepriseRadar {
+  id: string;
+  nom: string;
+  ville: string | null;
+  secteur: string | null;
+  siteCarrieres: string | null;
+  statut: StatutRadar;
+  contactNom: string | null;
+  contactPoste: string | null;
+  contactCourriel: string | null;
+  contactLinkedIn: string | null;
+  notes: string | null;
+  offresActives: number | null;
+  tendance: number | null;
+  offresVuesLeUtc: DateHeureUtc | null;
+  createdAtUtc: DateHeureUtc;
+  updatedAtUtc: DateHeureUtc | null;
+}
+
+export interface AjouterFavoriRadarRequete {
+  nom: string;
+  ville: string | null;
+  secteur: string | null;
+  offresActives: number | null;
+}
+
+export interface ModifierFavoriRadarRequete {
+  statut: StatutRadar;
+  ville: string | null;
+  secteur: string | null;
+  siteCarrieres: string | null;
+  contactNom: string | null;
+  contactPoste: string | null;
+  contactCourriel: string | null;
+  contactLinkedIn: string | null;
+  notes: string | null;
 }

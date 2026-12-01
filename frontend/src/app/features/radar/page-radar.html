@@ -1,0 +1,139 @@
+<app-entete-page
+  titre="Radar d’embauche"
+  description="Les entreprises qui recrutent dans votre région, par métier et par secteur. Gardez les plus intéressantes sous le radar et suivez chaque démarche."
+/>
+
+<app-onglets [onglets]="onglets()" libelle="Radar d’embauche" [(actif)]="onglet" />
+
+<div id="panneau-recherche" role="tabpanel" aria-labelledby="onglet-recherche" tabindex="0" [hidden]="onglet() !== 'recherche'">
+  <form class="recherche" [formGroup]="formulaire" (ngSubmit)="rechercher()" novalidate aria-label="Chercher des entreprises qui recrutent">
+    <div class="champ">
+      <label class="champ__libelle" for="radar-lieu">Région</label>
+      <input id="radar-lieu" class="saisie" type="text" formControlName="lieu" list="radar-villes"
+        placeholder="Montréal" autocomplete="off" aria-describedby="radar-lieu-aide" />
+      <datalist id="radar-villes">
+        @for (ville of villes; track ville) {
+          <option [value]="ville"></option>
+        }
+      </datalist>
+      <p class="champ__aide" id="radar-lieu-aide">Vide : tout le pays.</p>
+    </div>
+    <div class="champ">
+      <label class="champ__libelle" for="radar-cnp">Métier (code CNP)</label>
+      <select id="radar-cnp" class="saisie" formControlName="codeCnp">
+        <option value="">Tous les métiers des TI</option>
+        @for (c of codesCnp(); track c.code) {
+          <option [value]="c.code">{{ c.code }} · {{ c.titre }}</option>
+        }
+      </select>
+    </div>
+    <div class="champ">
+      <label class="champ__libelle" for="radar-secteur">Secteur ou mots-clés <span class="champ__facultatif">facultatif</span></label>
+      <input id="radar-secteur" class="saisie" type="text" formControlName="secteur" placeholder="banque, santé, .NET…" autocomplete="off" />
+    </div>
+    <div class="champ champ--pays">
+      <label class="champ__libelle" for="radar-pays">Pays</label>
+      <select id="radar-pays" class="saisie" formControlName="pays">
+        @for (p of pays; track p.code) {
+          <option [value]="p.code">{{ p.libelle }}</option>
+        }
+      </select>
+    </div>
+    <button appBouton variante="primaire" icone="recherche" type="submit" class="lancer"
+      [chargement]="etat() === 'recherche'" [disabled]="etat() === 'recherche'">
+      Chercher
+    </button>
+  </form>
+
+  <div aria-live="polite" class="annonce">
+    @switch (etat()) {
+      @case ('attente') {
+        <app-etat-vide
+          icone="cible"
+          titre="Qui embauche près de chez vous ?"
+          message="Choisissez une région et un métier : le radar regroupe les offres des 30 derniers jours par employeur et classe les entreprises qui recrutent le plus."
+        />
+      }
+      @case ('recherche') {
+        <app-squelette [lignes]="6" libelle="Recherche des entreprises qui recrutent…" />
+      }
+      @case ('erreur') {
+        <app-etat-vide variante="erreur" icone="horsLigne" titre="La recherche a échoué" [message]="erreur() ?? ''">
+          <button appBouton icone="rafraichir" type="button" (click)="rechercher()">Réessayer</button>
+        </app-etat-vide>
+      }
+      @default {
+        @if (resultat(); as r) {
+          <p class="bilan">
+            <strong>{{ r.entreprises.length }} {{ r.entreprises.length > 1 ? 'entreprises' : 'entreprise' }}</strong>
+            à partir de {{ r.nombreOffres }} {{ r.nombreOffres > 1 ? 'offres' : 'offre' }}.
+            <span class="neutre">Intitulés cherchés : {{ r.motsCles.join(' · ') }}.</span>
+          </p>
+          @if (r.erreurs.length > 0) {
+            <div class="alerte alerte--avertissement">
+              <app-icone nom="avertissement" />
+              <p>Certaines recherches ont échoué : {{ r.erreurs.join(' ; ') }}</p>
+            </div>
+          }
+          @if (r.entreprises.length === 0) {
+            <app-etat-vide
+              icone="rechercheVide"
+              titre="Aucune entreprise trouvée"
+              message="Élargissez la recherche : retirez le secteur, choisissez « Tous les métiers des TI » ou videz la région."
+            />
+          } @else {
+            <ul class="grille" aria-label="Entreprises qui recrutent">
+              @for (item of cartesRecherche(); track item.resultat.nom) {
+                <li>
+                  <app-carte-entreprise-radar
+                    [entreprise]="item.carte"
+                    [ajoutEnCours]="enAjout(item.resultat.nom)"
+                    (garder)="garder(item.resultat)"
+                    (ouvrirFiche)="ouvrirFiche(item.resultat.favoriId)"
+                  />
+                </li>
+              }
+            </ul>
+          }
+        }
+      }
+    }
+  </div>
+</div>
+
+<div id="panneau-favoris" role="tabpanel" aria-labelledby="onglet-favoris" tabindex="0" [hidden]="onglet() !== 'favoris'">
+  @if (erreurFavoris()) {
+    <app-etat-vide variante="erreur" icone="horsLigne" titre="Impossible de charger vos entreprises" message="Vérifiez que l’API est démarrée, puis réessayez.">
+      <button appBouton icone="rafraichir" type="button" (click)="chargerFavoris()">Réessayer</button>
+    </app-etat-vide>
+  } @else if (favoris() === null) {
+    <app-squelette [lignes]="4" libelle="Chargement de vos entreprises…" />
+  } @else if (favoris()!.length === 0) {
+    <app-etat-vide
+      icone="suivre"
+      titre="Aucune entreprise sous le radar"
+      message="Lancez une recherche, puis cliquez sur « Garder sous le radar » sur les entreprises qui vous intéressent."
+    >
+      <button appBouton icone="recherche" type="button" (click)="onglet.set('recherche')">Chercher des entreprises</button>
+    </app-etat-vide>
+  } @else {
+    <div class="filtres" role="group" aria-label="Filtrer par statut">
+      @for (f of filtres(); track f.valeur) {
+        <button type="button" class="filtre" [attr.aria-pressed]="filtreStatut() === f.valeur" (click)="filtreStatut.set(f.valeur)">
+          {{ f.libelle }} <span class="chiffres">{{ f.nombre }}</span>
+        </button>
+      }
+    </div>
+    @if (favorisAffiches().length === 0) {
+      <p class="neutre vide-filtre">Aucune entreprise avec ce statut.</p>
+    } @else {
+      <ul class="grille" aria-label="Mes entreprises sous le radar">
+        @for (item of favorisAffiches(); track item.favori.id) {
+          <li>
+            <app-carte-entreprise-radar [entreprise]="item.carte" (ouvrirFiche)="ouvrirFiche(item.favori.id)" />
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

@@ -23,3 +23,6 @@ export type ImportanceCompetence = (typeof IMPORTANCES_COMPETENCE)[number];
 
 export const STATUTS_SUGGESTION = ['Nouvelle', 'Ignoree', 'Ajoutee'] as const;
 export type StatutSuggestion = (typeof STATUTS_SUGGESTION)[number];
+
+export const STATUTS_RADAR = ['AContacter', 'Contactee', 'CandidatureEnvoyee', 'EnDiscussion', 'PasPourMoi'] as const;
+export type StatutRadar = (typeof STATUTS_RADAR)[number];

@@ -1,4 +1,4 @@
-import { ImportanceCompetence, ModeTravail, StatutCandidature, TypeEmploi } from '../core/models/enums';
+import { ImportanceCompetence, ModeTravail, StatutCandidature, StatutRadar, TypeEmploi } from '../core/models/enums';
 
 export const LIBELLES_STATUT: Record<StatutCandidature, string> = {
   Brouillon: 'Brouillon',
@@ -26,4 +26,12 @@ export const LIBELLES_MODE_TRAVAIL: Record<ModeTravail, string> = {
 export const LIBELLES_IMPORTANCE: Record<ImportanceCompetence, string> = {
   Obligatoire: 'Obligatoire',
   Souhaitee: 'Souhaitée',
+};
+
+export const LIBELLES_STATUT_RADAR: Record<StatutRadar, string> = {
+  AContacter: 'À contacter',
+  Contactee: 'Contactée',
+  CandidatureEnvoyee: 'Candidature envoyée',
+  EnDiscussion: 'En discussion',
+  PasPourMoi: 'Pas pour moi',
 };
