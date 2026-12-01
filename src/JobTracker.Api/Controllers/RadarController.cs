@@ -116,22 +116,59 @@ public sealed class RadarController(ISender sender) : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Note une démarche dans la chronologie d'un favori.</summary>
+    /// <summary>
+    /// Note une étape dans la chronologie d'un favori (CV envoyé, entretien, note…) ; si l'étape fait avancer la
+    /// démarche, le statut suit. Retourne le favori à jour (statut et chronologie).
+    /// </summary>
     /// <param name="id">Identifiant du favori.</param>
-    /// <param name="requete">Description de la démarche.</param>
+    /// <param name="requete">Étape, détail et date.</param>
     /// <param name="cancellationToken">Jeton d'annulation.</param>
-    /// <response code="200">Démarche ajoutée.</response>
-    /// <response code="400">Description vide ou trop longue.</response>
+    /// <response code="200">Étape ajoutée ; favori à jour.</response>
+    /// <response code="400">Étape inconnue, note vide, détail trop long ou date dans le futur.</response>
     /// <response code="404">Favori introuvable.</response>
     [HttpPost("favoris/{id:guid}/demarches")]
-    [ProducesResponseType(typeof(EvenementRadarDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(EntrepriseRadarDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<EvenementRadarDto>> NoterDemarche(
+    public async Task<ActionResult<EntrepriseRadarDto>> NoterDemarche(
         Guid id,
         NoterDemarcheRadarRequete requete,
         CancellationToken cancellationToken)
-        => Ok(await sender.Send(new NoterDemarcheRadarCommand(id, requete.Description), cancellationToken));
+        => Ok(await sender.Send(new NoterDemarcheRadarCommand(id, requete.Etape, requete.Description, requete.SurvenuLeUtc), cancellationToken));
+
+    /// <summary>Retire une étape notée par erreur (les changements de statut restent).</summary>
+    /// <param name="id">Identifiant du favori.</param>
+    /// <param name="evenementId">Identifiant de l'étape.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="204">Étape retirée.</response>
+    /// <response code="400">L'étape est un changement de statut.</response>
+    /// <response code="404">Favori ou étape introuvable.</response>
+    [HttpDelete("favoris/{id:guid}/demarches/{evenementId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RetirerDemarche(Guid id, Guid evenementId, CancellationToken cancellationToken)
+    {
+        await sender.Send(new RetirerDemarcheRadarCommand(id, evenementId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Prévoit la prochaine étape d'un favori (« Relancer Julie », le 8 décembre) ; vide pour l'effacer.</summary>
+    /// <param name="id">Identifiant du favori.</param>
+    /// <param name="requete">Action et date prévue.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="204">Prochaine étape enregistrée.</response>
+    /// <response code="400">Action trop longue, ou date sans action.</response>
+    /// <response code="404">Favori introuvable.</response>
+    [HttpPut("favoris/{id:guid}/prochaine-etape")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PrevoirProchaineEtape(Guid id, ProchaineEtapeRadarRequete requete, CancellationToken cancellationToken)
+    {
+        await sender.Send(new PrevoirProchaineEtapeRadarCommand(id, requete.Action, requete.Le), cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>Rédige avec l'IA un courriel de candidature spontanée pour un favori.</summary>
     /// <param name="id">Identifiant du favori.</param>

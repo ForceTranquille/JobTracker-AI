@@ -136,7 +136,9 @@ public static class DependencyInjection
             // Le délai est celui du service (OptionsSeao.DelaiMaxSecondes), propre au téléchargement.
             client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.UserAgent.ParseAdd("JobTracker-AI/1.0");
-        });
+        })
+        // Les redirections sont suivies à la main : chaque adresse est vérifiée avant d'être appelée.
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
     }
 
     private static void AjouterOffresSuggerees(IServiceCollection services, IConfiguration configuration)

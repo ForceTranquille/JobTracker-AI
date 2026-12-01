@@ -36,7 +36,8 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     EntrepriseRadarId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: false),
+                    Etape = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     Automatique = table.Column<bool>(type: "bit", nullable: false),
                     SurvenuLeUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
@@ -57,6 +58,19 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                 name: "IX_EvenementsRadar_EntrepriseRadarId",
                 table: "EvenementsRadar",
                 column: "EntrepriseRadarId");
+
+            migrationBuilder.AddColumn<string>(
+                name: "ProchaineAction",
+                table: "EntreprisesRadar",
+                type: "nvarchar(200)",
+                maxLength: 200,
+                nullable: true);
+
+            migrationBuilder.AddColumn<DateOnly>(
+                name: "ProchaineActionLe",
+                table: "EntreprisesRadar",
+                type: "date",
+                nullable: true);
         }
 
         /// <inheritdoc />
@@ -67,6 +81,14 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "EvenementsRadar");
+
+            migrationBuilder.DropColumn(
+                name: "ProchaineAction",
+                table: "EntreprisesRadar");
+
+            migrationBuilder.DropColumn(
+                name: "ProchaineActionLe",
+                table: "EntreprisesRadar");
         }
     }
 }

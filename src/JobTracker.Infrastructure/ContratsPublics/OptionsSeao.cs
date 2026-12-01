@@ -32,13 +32,22 @@ public sealed class OptionsSeao
     /// Domaines d'où les fichiers peuvent venir (sous-domaines compris). L'adresse du fichier vient de la description
     /// publiée : on refuse de suivre une adresse, ou une redirection, vers un autre site.
     /// </summary>
-    public string[] HotesAutorises { get; set; } = ["donneesquebec.ca", "seao.gouv.qc.ca"];
+    /// <remarks>
+    /// Vide par défaut : la liaison de configuration ajoute aux éléments existants d'un tableau, une liste par défaut
+    /// ne pourrait donc jamais être réduite. Sans valeur configurée, <see cref="HotesParDefaut"/> s'applique.
+    /// </remarks>
+    public string[] HotesAutorises { get; set; } = [];
+
+    /// <summary>Domaines autorisés quand aucun n'est configuré.</summary>
+    public static readonly IReadOnlyList<string> HotesParDefaut = ["donneesquebec.ca", "seao.gouv.qc.ca"];
+
+    private IEnumerable<string> HotesEffectifs => HotesAutorises is { Length: > 0 } ? HotesAutorises : HotesParDefaut;
 
     /// <summary>Vrai si l'adresse est en HTTPS sur un des domaines autorisés.</summary>
     public bool EstAutorisee(Uri? adresse) =>
         adresse is { IsAbsoluteUri: true }
         && adresse.Scheme == Uri.UriSchemeHttps
-        && HotesAutorises.Any(h => !string.IsNullOrWhiteSpace(h)
+        && HotesEffectifs.Any(h => !string.IsNullOrWhiteSpace(h)
             && (adresse.Host.Equals(h.Trim(), StringComparison.OrdinalIgnoreCase)
                 || adresse.Host.EndsWith("." + h.Trim(), StringComparison.OrdinalIgnoreCase)));
 }

@@ -140,6 +140,47 @@ public sealed class ServiceContratsPublicsSeaoTests
         Assert.Equal(1, gestionnaire.NombreAppels);
     }
 
+    [Fact]
+    public async Task Ne_suit_pas_une_redirection_vers_un_autre_site()
+    {
+        var gestionnaire = new GestionnaireSimule(new())
+        {
+            Redirections = { [UrlPaquet] = "https://interne.example/admin" },
+        };
+
+        var recents = await Service(gestionnaire).ObtenirAsync();
+
+        Assert.Contains("non autorisé", recents.Erreur);
+        Assert.Equal(1, gestionnaire.NombreAppels);
+    }
+
+    [Fact]
+    public async Task Suit_une_redirection_vers_un_domaine_autorise()
+    {
+        var gestionnaire = new GestionnaireSimule(new()
+        {
+            ["https://donnees.test/paquet-v2"] = Encoding.UTF8.GetBytes(Paquet),
+            ["https://donnees.test/hebdo-23.json"] = Encoding.UTF8.GetBytes(Releases),
+        })
+        {
+            Redirections = { [UrlPaquet] = "/paquet-v2" },
+        };
+
+        var recents = await Service(gestionnaire).ObtenirAsync();
+
+        Assert.Null(recents.Erreur);
+        Assert.Equal(3, recents.Contrats.Count);
+    }
+
+    [Fact]
+    public void Les_domaines_configures_remplacent_ceux_par_defaut()
+    {
+        var options = new OptionsSeao { HotesAutorises = ["exemple.test"] };
+
+        Assert.True(options.EstAutorisee(new Uri("https://exemple.test/x")));
+        Assert.False(options.EstAutorisee(new Uri("https://www.donneesquebec.ca/x")));
+    }
+
     [Theory]
     [InlineData("https://donneesquebec.ca/x", true)]
     [InlineData("https://www.donneesquebec.ca/x", true)]
@@ -189,6 +230,9 @@ public sealed class ServiceContratsPublicsSeaoTests
 
         public int NombreAppels => Volatile.Read(ref _nombreAppels);
 
+        /// <summary>Adresses qui répondent par une redirection (302) vers la valeur.</summary>
+        public Dictionary<string, string> Redirections { get; } = [];
+
         /// <summary>Si renseignée, chaque réponse attend qu'elle soit terminée.</summary>
         public TaskCompletionSource? Retenue { get; init; }
 
@@ -201,6 +245,13 @@ public sealed class ServiceContratsPublicsSeaoTests
             }
 
             var url = request.RequestUri!.ToString();
+            if (Redirections.TryGetValue(url, out var cible))
+            {
+                var redirection = new HttpResponseMessage(HttpStatusCode.Found) { RequestMessage = request };
+                redirection.Headers.Location = new Uri(cible, UriKind.RelativeOrAbsolute);
+                return redirection;
+            }
+
             return reponses.TryGetValue(url, out var corps)
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(corps), RequestMessage = request }
                 : new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request };

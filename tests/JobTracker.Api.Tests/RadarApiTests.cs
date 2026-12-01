@@ -111,13 +111,37 @@ public sealed class RadarSuiviApiTests
         var id = await AjouterFavoriAsync(client, "CGI");
 
         await client.PutAsJsonAsync($"/api/radar/favoris/{id}", new { statut = "Contactee" });
-        var demarche = await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { description = "Appel avec Julie" });
+        var demarche = await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Note", description = "Appel avec Julie" });
         Assert.Equal(HttpStatusCode.OK, demarche.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { description = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Note", description = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Entretien", survenuLeUtc = DateTime.UtcNow.AddDays(2) })).StatusCode);
 
         var favori = (await client.GetFromJsonAsync<JsonElement>("/api/radar/favoris")).EnumerateArray().Single();
         var evenements = favori.GetProperty("evenements").EnumerateArray().Select(e => e.GetProperty("description").GetString()).ToList();
-        Assert.Equal(["Appel avec Julie", "Statut : À contacter → Contactée"], evenements);
+        Assert.Equal(["Appel avec Julie", "À contacter → Contactée"], evenements);
+    }
+
+    [Fact]
+    public async Task Un_entretien_fait_avancer_le_statut_et_la_prochaine_etape_est_gardee()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+        var id = await AjouterFavoriAsync(client, "Mirego");
+
+        var reponse = await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Entretien", description = "Avec Julie" });
+        var favori = await reponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("EnDiscussion", favori.GetProperty("statut").GetString());
+        var entretien = favori.GetProperty("evenements").EnumerateArray().Single(e => e.GetProperty("etape").GetString() == "Entretien");
+
+        var prevue = await client.PutAsJsonAsync($"/api/radar/favoris/{id}/prochaine-etape", new { action = "Envoyer un remerciement", le = "2026-12-08" });
+        Assert.Equal(HttpStatusCode.NoContent, prevue.StatusCode);
+        var retrait = await client.DeleteAsync($"/api/radar/favoris/{id}/demarches/{entretien.GetProperty("id").GetGuid()}");
+        Assert.Equal(HttpStatusCode.NoContent, retrait.StatusCode);
+
+        var relu = (await client.GetFromJsonAsync<JsonElement>("/api/radar/favoris")).EnumerateArray().Single();
+        Assert.Equal("Envoyer un remerciement", relu.GetProperty("prochaineAction").GetString());
+        Assert.Equal("2026-12-08", relu.GetProperty("prochaineActionLe").GetString());
+        Assert.DoesNotContain(relu.GetProperty("evenements").EnumerateArray(), e => e.GetProperty("etape").GetString() == "Entretien");
     }
 
     [Fact]

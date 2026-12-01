@@ -128,22 +128,84 @@ public class EntrepriseRadarTests
         entreprise.ChangerStatut(StatutRadar.Contactee, Lundi.AddDays(1));
 
         var evenement = Assert.Single(entreprise.Evenements);
-        Assert.Equal("Statut : À contacter → Contactée", evenement.Description);
+        Assert.Equal("À contacter → Contactée", evenement.Description);
+        Assert.Equal(EtapeRadar.ChangementStatut, evenement.Etape);
         Assert.True(evenement.Automatique);
         Assert.Equal(entreprise.Id, evenement.EntrepriseRadarId);
     }
 
     [Fact]
-    public void NoterDemarche_ajoute_une_etape_manuelle()
+    public void NoterDemarche_ajoute_une_note_dont_le_texte_est_obligatoire()
     {
         var entreprise = EntrepriseRadar.Creer("Desjardins");
 
-        var evenement = entreprise.NoterDemarche("  Appel avec la recruteuse ", Lundi);
+        var evenement = entreprise.NoterDemarche(EtapeRadar.Note, "  Vu son stand au salon ", Lundi, Lundi);
 
-        Assert.Equal("Appel avec la recruteuse", evenement.Description);
+        Assert.Equal("Vu son stand au salon", evenement.Description);
+        Assert.Equal(EtapeRadar.Note, evenement.Etape);
         Assert.False(evenement.Automatique);
-        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(" ", Lundi));
-        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(new string('x', EvenementRadar.LongueurMaxDescription + 1), Lundi));
+        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(EtapeRadar.Note, " ", Lundi, Lundi));
+        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(EtapeRadar.Note, new string('x', EvenementRadar.LongueurMaxDescription + 1), Lundi, Lundi));
+    }
+
+    [Fact]
+    public void Une_etape_typee_se_passe_de_detail_et_peut_etre_datee_dans_le_passe()
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+
+        var evenement = entreprise.NoterDemarche(EtapeRadar.CvEnvoye, null, Lundi.AddDays(-3), Lundi);
+
+        Assert.Null(evenement.Description);
+        Assert.Equal(Lundi.AddDays(-3), evenement.SurvenuLeUtc);
+        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(EtapeRadar.Appel, null, Lundi.AddDays(1), Lundi));
+        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(EtapeRadar.ChangementStatut, "x", Lundi, Lundi));
+    }
+
+    [Theory]
+    [InlineData(EtapeRadar.CvEnvoye, StatutRadar.AContacter, StatutRadar.CandidatureEnvoyee)]
+    [InlineData(EtapeRadar.Appel, StatutRadar.AContacter, StatutRadar.Contactee)]
+    [InlineData(EtapeRadar.Entretien, StatutRadar.CandidatureEnvoyee, StatutRadar.EnDiscussion)]
+    [InlineData(EtapeRadar.CourrielEnvoye, StatutRadar.EnDiscussion, StatutRadar.EnDiscussion)]
+    [InlineData(EtapeRadar.Entretien, StatutRadar.PasPourMoi, StatutRadar.PasPourMoi)]
+    [InlineData(EtapeRadar.Relance, StatutRadar.AContacter, StatutRadar.AContacter)]
+    public void Une_etape_fait_avancer_le_statut_sans_jamais_reculer(EtapeRadar etape, StatutRadar avant, StatutRadar apres)
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+        entreprise.ChangerStatut(avant, Lundi.AddDays(-10));
+        var evenementsAvant = entreprise.Evenements.Count;
+
+        entreprise.NoterDemarche(etape, null, Lundi, Lundi);
+
+        Assert.Equal(apres, entreprise.Statut);
+        Assert.Equal(evenementsAvant + (avant == apres ? 1 : 2), entreprise.Evenements.Count);
+    }
+
+    [Fact]
+    public void Une_etape_notee_se_retire_mais_pas_un_changement_de_statut()
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+        var cv = entreprise.NoterDemarche(EtapeRadar.CvEnvoye, null, Lundi, Lundi);
+        var statut = entreprise.Evenements.Single(e => e.Automatique);
+
+        Assert.True(entreprise.RetirerDemarche(cv.Id));
+        Assert.False(entreprise.RetirerDemarche(Guid.NewGuid()));
+        Assert.Throws<DomainException>(() => entreprise.RetirerDemarche(statut.Id));
+        Assert.Equal(StatutRadar.CandidatureEnvoyee, entreprise.Statut);
+    }
+
+    [Fact]
+    public void La_prochaine_etape_se_prevoit_et_s_efface()
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+
+        entreprise.PrevoirProchaineEtape("  Relancer Julie ", new DateOnly(2026, 12, 8));
+        Assert.Equal("Relancer Julie", entreprise.ProchaineAction);
+        Assert.Equal(new DateOnly(2026, 12, 8), entreprise.ProchaineActionLe);
+
+        entreprise.PrevoirProchaineEtape(" ", null);
+        Assert.Null(entreprise.ProchaineAction);
+        Assert.Null(entreprise.ProchaineActionLe);
+        Assert.Throws<DomainException>(() => entreprise.PrevoirProchaineEtape(null, new DateOnly(2026, 12, 8)));
     }
 
     [Fact]

@@ -29,6 +29,8 @@ internal sealed class EntrepriseRadarConfiguration : IEntityTypeConfiguration<En
         builder.Property(e => e.ContactCourriel).HasMaxLength(EntrepriseRadar.LongueurMaxCourriel);
         builder.Property(e => e.ContactLinkedIn).HasMaxLength(EntrepriseRadar.LongueurMaxUrl);
         builder.Property(e => e.Notes).HasMaxLength(EntrepriseRadar.LongueurMaxNotes);
+        builder.Property(e => e.ProchaineAction).HasMaxLength(EntrepriseRadar.LongueurMaxProchaineAction);
+        builder.Property(e => e.ProchaineActionLe);
         builder.Property(e => e.OffresActives);
         builder.Property(e => e.OffresActivesPrecedentes);
         builder.Property(e => e.OffresVuesLeUtc);

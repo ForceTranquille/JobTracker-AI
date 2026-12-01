@@ -20,8 +20,14 @@ public sealed record ModifierFavoriRadarRequete(
     string? ContactLinkedIn,
     string? Notes);
 
-/// <summary>Démarche à noter dans la chronologie d'un favori.</summary>
-public sealed record NoterDemarcheRadarRequete(string Description);
+/// <summary>Étape à noter dans la chronologie d'un favori.</summary>
+/// <param name="Etape">Nature de l'étape (« CvEnvoye », « Entretien », « Note »…).</param>
+/// <param name="Description">Détail facultatif ; obligatoire pour une note.</param>
+/// <param name="SurvenuLeUtc">Date de l'étape ; maintenant si absente.</param>
+public sealed record NoterDemarcheRadarRequete(EtapeRadar Etape, string? Description, DateTime? SurvenuLeUtc);
+
+/// <summary>Prochaine étape prévue d'un favori ; une action vide l'efface.</summary>
+public sealed record ProchaineEtapeRadarRequete(string? Action, DateOnly? Le);
 
 /// <summary>Noms d'entreprises pour lesquels chercher des signaux (contacts, contrats publics).</summary>
 public sealed record NomsEntreprisesRequete(IReadOnlyList<string> Noms);
