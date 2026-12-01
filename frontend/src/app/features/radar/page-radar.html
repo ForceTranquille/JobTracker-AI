@@ -33,11 +33,15 @@
     </div>
     <div class="champ champ--pays">
       <label class="champ__libelle" for="radar-pays">Pays</label>
-      <select id="radar-pays" class="saisie" formControlName="pays">
-        @for (p of pays; track p.code) {
-          <option [value]="p.code">{{ p.libelle }}</option>
+      <select id="radar-pays" class="saisie" formControlName="pays"
+        [attr.aria-describedby]="paysSansSource() ? 'radar-pays-aide' : null">
+        @for (p of pays(); track p.code) {
+          <option [value]="p.code">{{ p.libelle }}{{ p.sansSource ? ' (aucune source)' : '' }}</option>
         }
       </select>
+      @if (paysSansSource()) {
+        <p class="champ__aide" id="radar-pays-aide">Aucune source d’offres ne couvre ce pays pour l’instant.</p>
+      }
     </div>
     <button appBouton variante="primaire" icone="recherche" type="submit" class="lancer"
       [chargement]="etat() === 'recherche'" [disabled]="etat() === 'recherche'">
@@ -66,11 +70,13 @@
       }
       @default {
         @if (resultat(); as r) {
+          @if (!r.aucuneSource) {
           <p class="bilan">
             <strong>{{ r.entreprises.length }} {{ r.entreprises.length > 1 ? 'entreprises' : 'entreprise' }}</strong>
             à partir de {{ r.nombreOffres }} {{ r.nombreOffres > 1 ? 'offres' : 'offre' }}.
             <span class="neutre">Recherche faite avec : {{ r.motsCles.join(' · ') }}.</span>
           </p>
+          }
           @if (erreurContrats(); as m) {
             <p class="neutre note-source"><app-icone nom="info" />Contrats publics : {{ m }}</p>
           }
@@ -80,7 +86,13 @@
               <p>Certaines recherches ont échoué : {{ r.erreurs.join(' ; ') }}</p>
             </div>
           }
-          @if (r.entreprises.length === 0) {
+          @if (r.aucuneSource) {
+            <app-etat-vide
+              icone="info"
+              titre="Aucune source d’offres pour ce pays"
+              [message]="messageSansSource()"
+            />
+          } @else if (r.entreprises.length === 0) {
             <app-etat-vide
               icone="rechercheVide"
               titre="Aucune entreprise trouvée"
@@ -135,11 +147,12 @@
     <details class="relations__aide">
       <summary>Comment obtenir le fichier ?</summary>
       <ol>
-        <li>Sur LinkedIn, ouvrez <strong>Préférences → Confidentialité des données → Obtenir une copie de vos données</strong>.</li>
-        <li>Cochez seulement <strong>Relations</strong>, puis demandez l’archive.</li>
-        <li>LinkedIn l’envoie par courriel en quelques minutes : décompressez-la et importez <strong>Connections.csv</strong>.</li>
+        <li>Sur LinkedIn, ouvrez <strong>Préférences → Confidentialité des données → Télécharger vos données</strong>.</li>
+        <li>Demandez l’archive (avec les <strong>Relations</strong>).</li>
+        <li>LinkedIn l’envoie par courriel : décompressez-la et importez <strong>Connections.csv</strong>.</li>
       </ol>
       <p class="neutre">Le fichier reste dans votre application : il ne sert qu’à faire le lien avec les entreprises du radar.</p>
+      <p class="neutre">LinkedIn annonce que ses exports ne contiendront bientôt plus l’entreprise des relations. Le lien « Mes relations » de chaque carte reste alors disponible : il cherche directement sur LinkedIn.</p>
     </details>
   </section>
 

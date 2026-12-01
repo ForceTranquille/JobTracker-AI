@@ -17,4 +17,15 @@ public static class TimeProviderExtensions
         ArgumentNullException.ThrowIfNull(timeProvider);
         return DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
     }
+
+    /// <summary>
+    /// Date locale (fuseau du fournisseur de temps) d'un instant enregistré en UTC : une offre collectée à 20 h à
+    /// Montréal est du jour même, pas du lendemain comme sa date UTC.
+    /// </summary>
+    public static DateOnly DateLocale(this TimeProvider timeProvider, DateTime instantUtc)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        var utc = DateTime.SpecifyKind(instantUtc, DateTimeKind.Utc);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, timeProvider.LocalTimeZone));
+    }
 }

@@ -40,6 +40,7 @@ import { PastilleScore } from '../../shared/ui/pastille-score';
 import { PastilleStatut } from '../../shared/ui/pastille-statut';
 import { Squelette } from '../../shared/ui/squelette';
 import { MINIMUM_ENVOIS_FIABLE, calculerIndicateurs, statistiquesParSource } from './indicateurs';
+import { RecapitulatifDuJour } from './recapitulatif-du-jour';
 
 type Etat = 'chargement' | 'pret' | 'erreur';
 
@@ -54,6 +55,7 @@ interface Ligne {
 @Component({
   selector: 'app-page-tableau-de-bord',
   imports: [
+    RecapitulatifDuJour,
     DatePipe,
     RouterLink,
     Avatar,

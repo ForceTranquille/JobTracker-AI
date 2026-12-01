@@ -1,4 +1,4 @@
-import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, lienRh, libelleOffres, tendance } from './liens-radar';
+import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, lienRelations, lienRh, libelleOffres, tendance } from './liens-radar';
 
 describe('liens du radar', () => {
   it('cherche le recruteur et les RH de l’entreprise sur LinkedIn', () => {
@@ -39,6 +39,12 @@ describe('signaux du radar', () => {
     expect(libelleContacts([contact('Julie Roy')])).toBe('Vous connaissez Julie Roy');
     expect(libelleContacts([contact('Julie Roy'), contact('Marc Tremblay')])).toBe('Vous connaissez Julie Roy et Marc Tremblay');
     expect(libelleContacts([contact('A'), contact('B'), contact('C'), contact('D')])).toBe('Vous connaissez A, B et 2 autres');
+  });
+
+  it('cherche sur LinkedIn ses relations directes liées à l’entreprise', () => {
+    expect(lienRelations(' Banque Nationale ')).toBe(
+      'https://www.linkedin.com/search/results/people/?keywords=Banque%20Nationale&network=%5B%22F%22%5D',
+    );
   });
 
   it('décrit un contrat public', () => {

@@ -8,12 +8,14 @@ namespace JobTracker.Application.Dtos;
 /// <param name="NombreOffres">Nombre d'offres distinctes analysées.</param>
 /// <param name="Erreurs">Sources en échec (injoignable, quota atteint…), une fois chacune.</param>
 /// <param name="Criteres">Clé des critères de la recherche, à renvoyer à l'ajout d'un favori (tendance comparable).</param>
+/// <param name="AucuneSource">Vrai si aucune source d'offres ne couvre le pays : rien n'a pu être cherché.</param>
 public sealed record RechercheRadarDto(
     IReadOnlyList<ResultatRadarDto> Entreprises,
     IReadOnlyList<string> MotsCles,
     int NombreOffres,
     IReadOnlyList<string> Erreurs,
-    string Criteres);
+    string Criteres,
+    bool AucuneSource = false);
 
 /// <summary>Une entreprise trouvée par le radar.</summary>
 /// <param name="Nom">Nom de l'employeur.</param>

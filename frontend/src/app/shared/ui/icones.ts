@@ -9,6 +9,7 @@ import {
   Mail,
   MessageSquareReply,
   Phone,
+  Users,
   Send,
   StickyNote,
   ArrowLeft,
@@ -148,6 +149,7 @@ export const ICONES = {
   offreRecue: icone(Handshake),
   refus: icone(CircleX),
   reponse: icone(MessageSquareReply),
+  relations: icone(Users),
   voir: icone(Eye),
 } as const;
 
