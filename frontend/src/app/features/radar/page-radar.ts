@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 
 import { messageErreur } from '../../core/http/message-erreur';
@@ -86,6 +87,7 @@ export class PageRadar {
   private readonly dialogue = inject(Dialog);
   private readonly notifications = inject(ServiceNotifications);
   private readonly confirmation = inject(ServiceConfirmation);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -200,7 +202,16 @@ export class PageRadar {
 
   constructor() {
     this.service.codesCnp().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((codes) => this.codesCnp.set(codes));
-    this.chargerFavoris();
+    // Lien direct vers une fiche (« ?fiche=… », depuis le récapitulatif du tableau de bord).
+    const fiche = this.route.snapshot.queryParamMap.get('fiche');
+    this.chargerFavoris(
+      fiche
+        ? () => {
+            this.onglet.set('favoris');
+            this.ouvrirFiche(fiche);
+          }
+        : undefined,
+    );
     this.chargerResumeContacts();
     // Une ville du Québec n'a pas de sens hors du Canada : elle est retirée quand le pays change.
     // Les villes suggérées suivent le pays ; une ville d'un autre pays est retirée du champ.
