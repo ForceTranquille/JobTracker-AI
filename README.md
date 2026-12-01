@@ -571,6 +571,8 @@ Trois outils sur le détail d'une candidature, calculés dans le navigateur à p
 - **Courriel de relance** (Aperçu) : dès que la candidature est envoyée (Postulée, Entrevue ou Offre reçue), un brouillon adapté à l'étape, prêt à copier ou à ouvrir dans Outlook (`mailto:`).
 - **Salaire** (panneau de droite) : le salaire annoncé ; le repère du marché (25e, 50e et 75e centiles des offres enregistrées ou suggérées qui partagent un mot du titre, au moins 3 offres) ; le montant à demander, au haut de la fourchette quand le score atteint 70, au milieu sinon, arrondi au millier. Ce montant alimente la réponse « attentes salariales » de la préparation d'entrevue.
 
+- **Meilleures sources** (tableau de bord) : taux de réponse par origine de l'offre (Adzuna, Jooble ou ajout manuel), brouillons exclus.
+
 Logique pure et testée : `preparation-entrevue.ts`, `courriel-relance.ts`, `salaires.ts` (dans `features/candidatures/detail/`).
 
 ## Alertes des offres à 80 % ou plus (étape 11)

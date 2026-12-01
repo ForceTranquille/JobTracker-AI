@@ -292,6 +292,28 @@
               </ol>
             }
           </app-carte>
+
+          <app-carte
+            titre="Meilleures sources"
+            description="Taux de réponse selon l’origine de l’offre"
+            idTitre="titre-sources"
+          >
+            @if (sources().length === 0) {
+              <p class="neutre">Envoyez vos premières candidatures pour comparer les sources.</p>
+            } @else {
+              <ol class="competences">
+                @for (s of sources(); track s.source) {
+                  <li>
+                    <span class="competence__nom">{{ s.source }}</span>
+                    <span class="competence__nombre chiffres">{{ s.texte }}</span>
+                    <span class="competence__barre" aria-hidden="true"
+                      ><span [style.width.%]="s.taux"></span
+                    ></span>
+                  </li>
+                }
+              </ol>
+            }
+          </app-carte>
         </div>
       </div>
     }

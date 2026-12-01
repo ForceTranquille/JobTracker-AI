@@ -1,6 +1,6 @@
-import { Candidature } from '../../core/models/api.models';
+import { Candidature, OffreSuggeree } from '../../core/models/api.models';
 import { StatutCandidature } from '../../core/models/enums';
-import { calculerIndicateurs } from './indicateurs';
+import { SOURCE_MANUELLE, calculerIndicateurs, statistiquesParSource } from './indicateurs';
 
 const TERMINAUX: StatutCandidature[] = ['Acceptee', 'Refusee', 'Abandonnee'];
 
@@ -45,5 +45,21 @@ describe('calculerIndicateurs', () => {
     expect(ind.envoyees).toBe(6);
     expect(ind.tauxReponse).toBe(50);
     expect(ind.parStatut.Postulee).toBe(2);
+  });
+});
+
+describe('statistiques par source', () => {
+  const c = (id: string, statut: Candidature['statut']) => ({ id, statut }) as Candidature;
+  const s = (candidatureId: string, source: string) => ({ candidatureId, source }) as OffreSuggeree;
+
+  it('compte les envois et les réponses par source, brouillons exclus', () => {
+    const stats = statistiquesParSource(
+      [c('a', 'Entrevue'), c('b', 'Postulee'), c('c', 'Refusee'), c('d', 'Brouillon'), c('e', 'Postulee')],
+      [s('a', 'Adzuna'), s('b', 'Adzuna'), s('d', 'Jooble')],
+    );
+    expect(stats).toEqual([
+      { source: 'Adzuna', envoyees: 2, reponses: 1, taux: 50 },
+      { source: SOURCE_MANUELLE, envoyees: 2, reponses: 1, taux: 50 },
+    ]);
   });
 });
