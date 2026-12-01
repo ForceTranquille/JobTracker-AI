@@ -181,6 +181,21 @@ public class EntrepriseRadarTests
     }
 
     [Fact]
+    public void Le_changement_de_statut_suit_la_date_de_l_etape_sans_passer_avant_le_precedent()
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+        entreprise.NoterDemarche(EtapeRadar.Appel, null, Lundi.AddDays(-10), Lundi);
+        Assert.Equal(Lundi.AddDays(-10), entreprise.Evenements.Single(e => e.Automatique).SurvenuLeUtc);
+
+        entreprise.ChangerStatut(StatutRadar.Contactee, Lundi.AddDays(-2));
+        entreprise.NoterDemarche(EtapeRadar.CvEnvoye, null, Lundi.AddDays(-5), Lundi);
+
+        var dernier = entreprise.Evenements.Where(e => e.Automatique).MaxBy(e => e.SurvenuLeUtc)!;
+        Assert.Equal("Contactée → Candidature envoyée", dernier.Description);
+        Assert.True(dernier.SurvenuLeUtc >= Lundi.AddDays(-10));
+    }
+
+    [Fact]
     public void Une_etape_notee_se_retire_mais_pas_un_changement_de_statut()
     {
         var entreprise = EntrepriseRadar.Creer("Desjardins");

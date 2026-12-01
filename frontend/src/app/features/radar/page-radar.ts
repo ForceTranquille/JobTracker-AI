@@ -331,6 +331,8 @@ export class PageRadar {
         if (!resultat) return;
         if (resultat.action === 'enregistre' || resultat.action === 'actualise') {
           this.favoris.update((liste) => liste?.map((f) => (f.id === resultat.favori.id ? resultat.favori : f)) ?? null);
+          const { id, statut } = resultat.favori;
+          this.resultat.update((r) => r && { ...r, entreprises: r.entreprises.map((e) => (e.favoriId === id ? { ...e, statut } : e)) });
           if (resultat.action === 'enregistre') this.notifications.succes('Fiche enregistrée.');
           return;
         }

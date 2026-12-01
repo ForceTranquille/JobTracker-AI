@@ -117,13 +117,59 @@ describe('ChronologieRadar', () => {
     await fixture.whenStable();
     expect(changements.at(-1)?.evenements.map((e) => e.id)).toEqual(['e1']);
 
+    // Un nouveau favori en entrée remplace l'état local.
     fixture.componentRef.setInput('favori', { ...FAVORI, prochaineAction: 'Relancer', prochaineActionLe: null });
-    fixture.componentInstance['etat'].set(null);
     await fixture.whenStable();
     bouton('C’est fait').click();
     const fait = http.expectOne('/api/radar/favoris/f1/prochaine-etape');
     expect(fait.request.body).toEqual({ action: null, le: null });
     fait.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('Entrée dans la prochaine étape l’enregistre, sans rien d’autre', async () => {
+    bouton('Prévoir la prochaine étape').click();
+    await fixture.whenStable();
+    const champ = racine.querySelector<HTMLInputElement>('#chronologie-prochaine-action')!;
+    champ.value = 'Relancer Julie';
+    champ.dispatchEvent(new Event('input'));
+    const entree = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+    champ.dispatchEvent(entree);
+
+    expect(entree.defaultPrevented).toBe(true);
+    http.expectOne((r) => r.method === 'PUT' && r.url === '/api/radar/favoris/f1/prochaine-etape').flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('Entrée sur une pastille ajoute l’étape au lieu d’enregistrer la fiche', async () => {
+    choisir('CvEnvoye');
+    await fixture.whenStable();
+    const entree = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+    racine.querySelector<HTMLInputElement>('input[value="CvEnvoye"]')!.dispatchEvent(entree);
+
+    expect(entree.defaultPrevented).toBe(true);
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI });
+  });
+
+  it('refuse une étape datée dans le futur et signale l’enregistrement en cours', async () => {
+    const occupe: boolean[] = [];
+    fixture.componentInstance.occupe.subscribe((o) => occupe.push(o));
+    choisir('Appel');
+    const date = racine.querySelector<HTMLInputElement>('#chronologie-date')!;
+    date.value = '2099-01-01';
+    date.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(bouton('Ajouter l’étape').disabled).toBe(true);
+    expect(racine.querySelector('#chronologie-date-erreur')).not.toBeNull();
+
+    date.value = '';
+    date.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    bouton('Ajouter l’étape').click();
+    await fixture.whenStable();
+    expect(occupe.at(-1)).toBe(true);
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ title: 'x' }, { status: 500, statusText: 'Erreur' });
+    await fixture.whenStable();
+    expect(occupe.at(-1)).toBe(false);
+    expect(racine.querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it('ne présente aucune violation d’accessibilité', async () => {
