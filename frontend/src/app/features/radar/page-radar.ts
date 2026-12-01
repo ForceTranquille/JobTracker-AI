@@ -117,6 +117,8 @@ export class PageRadar {
   /** Noms déjà demandés, un ensemble par signal : les relations ne sont demandées qu'une fois le résumé connu. */
   private readonly nomsContacts = new Set<string>();
   private readonly nomsContrats = new Set<string>();
+  /** Change à chaque import ou suppression : une réponse de relations arrivée après est ignorée. */
+  private generationContacts = 0;
 
   protected readonly formulaire = this.fb.group({
     lieu: ['Montréal'],
@@ -383,18 +385,27 @@ export class PageRadar {
     if (!this.resumeContacts()?.nombre) return;
     const nouveaux = this.nouveauxNoms(noms, this.nomsContacts);
     if (nouveaux.length === 0) return;
+    const generation = this.generationContacts;
     this.service
       .contactsDans(nouveaux)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (liste) =>
+          generation === this.generationContacts &&
           this.contactsParNom.update((carte) => {
             const copie = new Map(carte);
             liste.forEach((e) => copie.set(e.nom.toLowerCase(), e.contacts));
             return copie;
           }),
-        error: () => nouveaux.forEach((n) => this.nomsContacts.delete(n.toLowerCase())),
+        error: () => generation === this.generationContacts && nouveaux.forEach((n) => this.nomsContacts.delete(n.toLowerCase())),
       });
+  }
+
+  /** Oublie les relations affichées (après un import ou une suppression). */
+  private oublierContacts(): void {
+    this.generationContacts++;
+    this.nomsContacts.clear();
+    this.contactsParNom.set(new Map());
   }
 
   private chargerContrats(noms: readonly string[]): void {
@@ -455,8 +466,7 @@ export class PageRadar {
           this.notifications.succes(messageImport(bilan));
           // Le nombre est connu tout de suite : les relations sont redemandées sans attendre le résumé.
           this.resumeContacts.set({ nombre: bilan.nombreImportes, importeLeUtc: new Date().toISOString() });
-          this.nomsContacts.clear();
-          this.contactsParNom.set(new Map());
+          this.oublierContacts();
           this.chargerContacts(this.nomsAffiches());
         },
         error: (e: unknown) => {
@@ -482,8 +492,7 @@ export class PageRadar {
       )
       .subscribe(() => {
         this.resumeContacts.set({ nombre: 0, importeLeUtc: null });
-        this.nomsContacts.clear();
-        this.contactsParNom.set(new Map());
+        this.oublierContacts();
         this.notifications.succes('Relations LinkedIn supprimées.');
       });
   }

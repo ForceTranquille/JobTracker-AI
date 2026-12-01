@@ -7,6 +7,7 @@ using JobTracker.Application.Features.Radar.CourrielSpontane;
 using JobTracker.Application.Features.Radar.NoterDemarche;
 using JobTracker.Application.Tests.Fakes;
 using JobTracker.Domain.Entities;
+using JobTracker.Domain.Enums;
 using JobTracker.Domain.ValueObjects;
 
 namespace JobTracker.Application.Tests.Features.Radar;
@@ -31,18 +32,49 @@ public class RadarSuiviTests
         """;
 
     [Fact]
-    public async Task Noter_une_demarche_l_ajoute_a_la_chronologie()
+    public async Task Noter_une_etape_l_ajoute_a_la_chronologie_et_fait_suivre_le_statut()
     {
         var favori = EntrepriseRadar.Creer("CGI");
         _favoris.Entreprises.Add(favori);
+        var hier = _temps.GetUtcNow().UtcDateTime.AddDays(-1);
 
-        var evenement = await new NoterDemarcheRadarCommandHandler(_favoris, _unitOfWork, _temps)
-            .Handle(new NoterDemarcheRadarCommand(favori.Id, "Appel avec Julie"), CancellationToken.None);
+        var dto = await new NoterDemarcheRadarCommandHandler(_favoris, _unitOfWork, _temps)
+            .Handle(new NoterDemarcheRadarCommand(favori.Id, EtapeRadar.CvEnvoye, "Pour le poste .NET", hier), CancellationToken.None);
 
-        Assert.Equal("Appel avec Julie", evenement.Description);
-        Assert.Equal(_temps.GetUtcNow().UtcDateTime, evenement.SurvenuLeUtc);
-        Assert.Single(favori.Evenements);
+        Assert.Equal(StatutRadar.CandidatureEnvoyee, dto.Statut);
+        var cv = Assert.Single(dto.Evenements, e => e.Etape == EtapeRadar.CvEnvoye);
+        Assert.Equal("Pour le poste .NET", cv.Description);
+        Assert.Equal(hier, cv.SurvenuLeUtc);
+        Assert.Single(dto.Evenements, e => e.Automatique);
         Assert.Equal(1, _unitOfWork.NombreSauvegardes);
+    }
+
+    [Fact]
+    public void Une_note_sans_texte_est_refusee_par_la_validation()
+    {
+        var validateur = new NoterDemarcheRadarCommandValidator();
+
+        Assert.False(validateur.Validate(new NoterDemarcheRadarCommand(Guid.NewGuid(), EtapeRadar.Note, " ")).IsValid);
+        Assert.True(validateur.Validate(new NoterDemarcheRadarCommand(Guid.NewGuid(), EtapeRadar.Entretien, null)).IsValid);
+        Assert.False(validateur.Validate(new NoterDemarcheRadarCommand(Guid.NewGuid(), EtapeRadar.ChangementStatut, null)).IsValid);
+    }
+
+    [Fact]
+    public async Task La_prochaine_etape_est_enregistree_et_une_etape_retiree()
+    {
+        var favori = EntrepriseRadar.Creer("CGI");
+        _favoris.Entreprises.Add(favori);
+        var note = favori.NoterDemarche(EtapeRadar.Note, "Erreur", _temps.GetUtcNow().UtcDateTime, _temps.GetUtcNow().UtcDateTime);
+
+        await new PrevoirProchaineEtapeRadarCommandHandler(_favoris, _unitOfWork)
+            .Handle(new PrevoirProchaineEtapeRadarCommand(favori.Id, "Relancer Julie", new DateOnly(2026, 12, 8)), CancellationToken.None);
+        await new RetirerDemarcheRadarCommandHandler(_favoris, _unitOfWork)
+            .Handle(new RetirerDemarcheRadarCommand(favori.Id, note.Id), CancellationToken.None);
+
+        Assert.Equal("Relancer Julie", favori.ProchaineAction);
+        Assert.Empty(favori.Evenements);
+        await Assert.ThrowsAsync<NotFoundException>(() => new RetirerDemarcheRadarCommandHandler(_favoris, _unitOfWork)
+            .Handle(new RetirerDemarcheRadarCommand(favori.Id, note.Id), CancellationToken.None));
     }
 
     [Fact]

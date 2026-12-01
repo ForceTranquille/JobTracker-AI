@@ -27,6 +27,12 @@ public sealed class ServiceContratsPublicsSeao(
     /// <summary>Nombre maximal de contrats gardés en mémoire.</summary>
     public const int MaxContrats = 200_000;
 
+    /// <summary>Nombre maximal de redirections suivies.</summary>
+    public const int MaxRedirections = 3;
+
+    /// <summary>Taille maximale de la description du jeu de données (5 Mo).</summary>
+    private const long TailleMaxDescription = 5L * 1024 * 1024;
+
     /// <inheritdoc />
     /// <remarks>
     /// Le téléchargement est partagé entre les requêtes et ne dépend pas de leur annulation : une requête abandonnée
@@ -48,9 +54,17 @@ public sealed class ServiceContratsPublicsSeao(
     private async Task<ContratsPublicsRecents> TelechargerEtGarderAsync(OptionsSeao parametres)
     {
         ContratsPublicsRecents resultat;
-        using (var delai = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(10, parametres.DelaiMaxSecondes)), timeProvider))
+        try
         {
+            using var delai = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(10, parametres.DelaiMaxSecondes)), timeProvider);
             resultat = await TelechargerAsync(parametres, delai.Token);
+        }
+#pragma warning disable CA1031 // Une erreur imprévue est gardée en mémoire 30 minutes au lieu de relancer le téléchargement à chaque requête.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            logger.LogError(ex, "Erreur imprévue pendant la lecture des contrats publics du SEAO.");
+            resultat = Erreur("Les contrats publics du SEAO sont injoignables pour l'instant.");
         }
 
         // Une erreur reste en mémoire moins longtemps (30 minutes) : la source peut revenir.
@@ -68,8 +82,8 @@ public sealed class ServiceContratsPublicsSeao(
                 return Erreur("L'adresse des données du SEAO n'est pas autorisée.");
             }
 
-            using var paquet = await client.GetAsync(adressePaquet, cancellationToken);
-            if (!parametres.EstAutorisee(paquet.RequestMessage?.RequestUri ?? adressePaquet))
+            using var paquet = await GetAutoriseAsync(adressePaquet, parametres, cancellationToken);
+            if (paquet is null)
             {
                 return Erreur("Les données du SEAO ont été redirigées vers un site non autorisé.");
             }
@@ -79,7 +93,14 @@ public sealed class ServiceContratsPublicsSeao(
                 return Erreur($"Données Québec a répondu {(int)paquet.StatusCode}.");
             }
 
-            var ressource = ChoisirRessource(await paquet.Content.ReadAsStreamAsync(cancellationToken));
+            using var description = new MemoryStream();
+            await using (var fluxPaquet = await paquet.Content.ReadAsStreamAsync(cancellationToken))
+            {
+                await CopierAvecLimiteAsync(fluxPaquet, description, TailleMaxDescription, cancellationToken);
+            }
+
+            description.Position = 0;
+            var ressource = ChoisirRessource(description);
             if (ressource is null)
             {
                 return Erreur("Aucun fichier JSON récent n'est publié pour le SEAO.");
@@ -91,8 +112,8 @@ public sealed class ServiceContratsPublicsSeao(
                 return Erreur("Le fichier du SEAO est publié sur un site non autorisé.");
             }
 
-            using var reponse = await client.GetAsync(adresseFichier, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if (!parametres.EstAutorisee(reponse.RequestMessage?.RequestUri ?? adresseFichier))
+            using var reponse = await GetAutoriseAsync(adresseFichier, parametres, cancellationToken);
+            if (reponse is null)
             {
                 return Erreur("Le fichier du SEAO a été redirigé vers un site non autorisé.");
             }
@@ -121,6 +142,33 @@ public sealed class ServiceContratsPublicsSeao(
             logger.LogWarning(ex, "Les contrats publics du SEAO n'ont pas pu être lus.");
             return Erreur("Les contrats publics du SEAO sont injoignables pour l'instant.");
         }
+    }
+
+    /// <summary>
+    /// GET en suivant au plus <see cref="MaxRedirections"/> redirections, chacune vérifiée avant d'être appelée.
+    /// Retourne null si une redirection mène hors des domaines autorisés (ou s'il y en a trop).
+    /// </summary>
+    private async Task<HttpResponseMessage?> GetAutoriseAsync(Uri adresse, OptionsSeao parametres, CancellationToken cancellationToken)
+    {
+        for (var saut = 0; saut <= MaxRedirections; saut++)
+        {
+            var reponse = await client.GetAsync(adresse, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            var code = (int)reponse.StatusCode;
+            if (code is < 300 or > 399 || reponse.Headers.Location is not { } cible)
+            {
+                return reponse;
+            }
+
+            reponse.Dispose();
+            adresse = cible.IsAbsoluteUri ? cible : new Uri(adresse, cible);
+            if (!parametres.EstAutorisee(adresse))
+            {
+                logger.LogWarning("Redirection du SEAO refusée vers {Hote}.", adresse.Host);
+                return null;
+            }
+        }
+
+        return null;
     }
 
     private static ContratsPublicsRecents Erreur(string message) => new([], null, message);

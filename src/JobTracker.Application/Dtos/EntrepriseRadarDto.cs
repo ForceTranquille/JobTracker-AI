@@ -23,6 +23,8 @@ public sealed record EntrepriseRadarDto(
     DateTime? OffresVuesLeUtc,
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
+    string? ProchaineAction,
+    DateOnly? ProchaineActionLe,
     IReadOnlyList<EvenementRadarDto> Evenements)
 {
     /// <summary>Construit le DTO à partir de l'entité.</summary>
@@ -32,10 +34,11 @@ public sealed record EntrepriseRadarDto(
         return new EntrepriseRadarDto(
             e.Id, e.Nom, e.Ville, e.Secteur, e.SiteCarrieres, e.Statut, e.ContactNom, e.ContactPoste,
             e.ContactCourriel, e.ContactLinkedIn, e.Notes, e.OffresActives, e.Tendance, e.OffresVuesLeUtc,
-            e.CreatedAtUtc, e.UpdatedAtUtc,
+            e.CreatedAtUtc, e.UpdatedAtUtc, e.ProchaineAction, e.ProchaineActionLe,
             e.Evenements
                 .OrderByDescending(ev => ev.SurvenuLeUtc)
-                .Select(ev => new EvenementRadarDto(ev.Id, ev.Description, ev.Automatique, ev.SurvenuLeUtc))
+                .ThenByDescending(ev => ev.CreatedAtUtc)
+                .Select(EvenementRadarDto.FromEntity)
                 .ToList());
     }
 }

@@ -1,7 +1,23 @@
+using JobTracker.Domain.Entities;
+using JobTracker.Domain.Enums;
+
 namespace JobTracker.Application.Dtos;
 
 /// <summary>Étape de la chronologie d'une entreprise sous le radar.</summary>
-public sealed record EvenementRadarDto(Guid Id, string Description, bool Automatique, DateTime SurvenuLeUtc);
+/// <param name="Id">Identifiant de l'étape.</param>
+/// <param name="Etape">Nature de l'étape (CV envoyé, entretien, changement de statut…).</param>
+/// <param name="Description">Détail facultatif (obligatoire pour une note).</param>
+/// <param name="Automatique">Vrai pour un changement de statut ajouté par l'application.</param>
+/// <param name="SurvenuLeUtc">Date de l'étape.</param>
+public sealed record EvenementRadarDto(Guid Id, EtapeRadar Etape, string? Description, bool Automatique, DateTime SurvenuLeUtc)
+{
+    /// <summary>Construit le DTO à partir de l'entité.</summary>
+    public static EvenementRadarDto FromEntity(EvenementRadar e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        return new EvenementRadarDto(e.Id, e.Etape, e.Description, e.Automatique, e.SurvenuLeUtc);
+    }
+}
 
 /// <summary>Bilan d'un import des relations LinkedIn.</summary>
 /// <param name="NombreImportes">Relations enregistrées.</param>

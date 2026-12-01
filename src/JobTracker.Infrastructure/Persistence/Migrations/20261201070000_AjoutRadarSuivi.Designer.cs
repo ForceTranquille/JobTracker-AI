@@ -191,6 +191,13 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("OffresVuesLeUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ProchaineAction")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly?>("ProchaineActionLe")
+                        .HasColumnType("date");
+
                     b.Property<string>("Secteur")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -286,12 +293,16 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Description")
-                        .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
                     b.Property<Guid>("EntrepriseRadarId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Etape")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<DateTime>("SurvenuLeUtc")
                         .HasColumnType("datetime2");
