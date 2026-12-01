@@ -33,11 +33,15 @@
     </div>
     <div class="champ champ--pays">
       <label class="champ__libelle" for="radar-pays">Pays</label>
-      <select id="radar-pays" class="saisie" formControlName="pays">
-        @for (p of pays; track p.code) {
-          <option [value]="p.code">{{ p.libelle }}</option>
+      <select id="radar-pays" class="saisie" formControlName="pays"
+        [attr.aria-describedby]="paysSansSource() ? 'radar-pays-aide' : null">
+        @for (p of pays(); track p.code) {
+          <option [value]="p.code">{{ p.libelle }}{{ p.sansSource ? ' (aucune source)' : '' }}</option>
         }
       </select>
+      @if (paysSansSource()) {
+        <p class="champ__aide" id="radar-pays-aide">Aucune source d’offres ne couvre ce pays pour l’instant.</p>
+      }
     </div>
     <button appBouton variante="primaire" icone="recherche" type="submit" class="lancer"
       [chargement]="etat() === 'recherche'" [disabled]="etat() === 'recherche'">
@@ -66,11 +70,13 @@
       }
       @default {
         @if (resultat(); as r) {
+          @if (!r.aucuneSource) {
           <p class="bilan">
             <strong>{{ r.entreprises.length }} {{ r.entreprises.length > 1 ? 'entreprises' : 'entreprise' }}</strong>
             à partir de {{ r.nombreOffres }} {{ r.nombreOffres > 1 ? 'offres' : 'offre' }}.
             <span class="neutre">Recherche faite avec : {{ r.motsCles.join(' · ') }}.</span>
           </p>
+          }
           @if (erreurContrats(); as m) {
             <p class="neutre note-source"><app-icone nom="info" />Contrats publics : {{ m }}</p>
           }
@@ -80,7 +86,13 @@
               <p>Certaines recherches ont échoué : {{ r.erreurs.join(' ; ') }}</p>
             </div>
           }
-          @if (r.entreprises.length === 0) {
+          @if (r.aucuneSource) {
+            <app-etat-vide
+              icone="horsLigne"
+              titre="Aucune source d’offres pour ce pays"
+              message="Le radar n’a rien pu interroger. Les offres du Maroc et des pays du Golfe viennent de Jooble, qui demande une clé d’API (gratuite) dans la configuration de l’application."
+            />
+          } @else if (r.entreprises.length === 0) {
             <app-etat-vide
               icone="rechercheVide"
               titre="Aucune entreprise trouvée"
@@ -92,6 +104,7 @@
                 <li>
                   <app-carte-entreprise-radar
                     [entreprise]="item.carte"
+                    [contacts]="contactsDe(item.resultat.nom)"
                     [contrat]="contratDe(item.resultat.nom)"
                     [ajoutEnCours]="enAjout(item.resultat.nom)"
                     (garder)="garder(item.resultat)"
@@ -108,6 +121,41 @@
 </div>
 
 <div id="panneau-favoris" role="tabpanel" aria-labelledby="onglet-favoris" tabindex="0" [hidden]="onglet() !== 'favoris'">
+  <section class="relations" aria-labelledby="titre-relations">
+    <input #selecteurContacts class="cdk-visually-hidden" type="file" accept=".csv,text/csv" tabindex="-1" aria-hidden="true"
+      (change)="fichierContacts($event)" />
+    <div class="relations__texte">
+      <h2 id="titre-relations">Relations LinkedIn</h2>
+      @if (resumeContacts()?.nombre; as n) {
+        <p>{{ n }} {{ n > 1 ? 'relations importées' : 'relation importée' }}{{ resumeContacts()?.importeLeUtc ? ' ' + quand(resumeContacts()!.importeLeUtc!) : '' }}. Les cartes indiquent qui vous connaissez dans chaque entreprise.</p>
+      } @else {
+        <p>Importez vos relations pour voir, sur chaque carte, qui vous connaissez déjà dans l’entreprise.</p>
+      }
+    </div>
+    <div class="relations__actions">
+      <button appBouton taille="sm" icone="televerser" type="button" [chargement]="importContacts()" [disabled]="importContacts()"
+        (click)="choisirContacts(selecteurContacts)">
+        {{ resumeContacts()?.nombre ? 'Remplacer' : 'Importer Connections.csv' }}
+      </button>
+      @if (resumeContacts()?.nombre) {
+        <button appBouton taille="sm" variante="fantome" icone="supprimer" type="button" (click)="supprimerContacts()">Supprimer</button>
+      }
+    </div>
+    @if (messageContacts(); as m) {
+      <p class="champ__erreur relations__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
+    }
+    <details class="relations__aide">
+      <summary>Comment obtenir le fichier ?</summary>
+      <ol>
+        <li>Sur LinkedIn, ouvrez <strong>Préférences → Confidentialité des données → Télécharger vos données</strong>.</li>
+        <li>Demandez l’archive (avec les <strong>Relations</strong>).</li>
+        <li>LinkedIn l’envoie par courriel : décompressez-la et importez <strong>Connections.csv</strong>.</li>
+      </ol>
+      <p class="neutre">Le fichier reste dans votre application : il ne sert qu’à faire le lien avec les entreprises du radar.</p>
+      <p class="neutre">LinkedIn annonce que ses exports ne contiendront bientôt plus l’entreprise des relations. Le lien « Mes relations » de chaque carte reste alors disponible : il cherche directement sur LinkedIn.</p>
+    </details>
+  </section>
+
   @if (erreurFavoris()) {
     <app-etat-vide variante="erreur" icone="horsLigne" titre="Impossible de charger vos entreprises" message="Vérifiez que l’API est démarrée, puis réessayez.">
       <button appBouton icone="rafraichir" type="button" (click)="chargerFavoris()">Réessayer</button>
@@ -138,6 +186,7 @@
           <li>
             <app-carte-entreprise-radar
               [entreprise]="item.carte"
+              [contacts]="contactsDe(item.favori.nom)"
               [contrat]="contratDe(item.favori.nom)"
               (ouvrirFiche)="ouvrirFiche(item.favori.id)"
             />

@@ -626,7 +626,7 @@ Page **Radar d'embauche** : les entreprises qui recrutent dans une région, par 
 ### Suivi des démarches (phase 2)
 
 - **Parcours (timeline)** : chaque fiche montre la démarche jour par jour. Une étape se note en un geste, à sa vraie date (lettre, CV, courriel, appel, relance, réponse, entretien, offre, refus ou note) ; le statut suit (un CV envoyé passe à « Candidature envoyée ») sans jamais reculer. La prochaine étape prévue s'affiche en tête du fil et sur la carte, en orange si elle est en retard ; après un envoi, une relance est proposée une semaine plus tard.
-- **Relations LinkedIn** : chaque carte a un lien « Mes relations » qui ouvre la recherche LinkedIn de vos relations directes liées à l'entreprise. Depuis décembre 2026, l'export de données LinkedIn ne contient plus l'entreprise des relations : l'ancien import de `Connections.csv` a été retiré (migration `RetraitRelationsLinkedIn`).
+- **Relations LinkedIn** : onglet « Mes entreprises », importer le fichier `Connections.csv` de l'export de données LinkedIn (Préférences → Confidentialité des données → Télécharger vos données). Les cartes indiquent alors « Vous connaissez Julie Roy ». L'import remplace le précédent (un fichier sans relation valide est refusé) ; « Supprimer » efface toutes les relations. LinkedIn annonce que ses exports ne contiendront bientôt plus l'entreprise des relations : chaque carte a donc aussi un lien « Mes relations », qui cherche directement sur LinkedIn vos relations directes liées à l'entreprise.
 - **Contrats publics** : les données ouvertes du **SEAO** (Données Québec, licence CC BY 4.0) signalent les contrats publics récemment obtenus par une entreprise (« Contrat public de 450 000 $ avec Hydro-Québec, le 20 nov. ») : souvent le signe d'embauches à venir. Le fichier JSON le plus récent est lu au besoin et gardé en mémoire 12 heures (`Radar:Seao:Active`, `Radar:Seao:DureeCacheHeures`) ; une source injoignable affiche un message discret sans gêner le radar.
 - **Candidature spontanée** : dans la fiche, « Rédiger un courriel » produit avec l'IA un courriel court adressé au contact noté, à copier ou à ouvrir dans la messagerie ; une fois envoyé, l'étape « Courriel » l'ajoute au parcours.
 - **Villes par pays** : le champ Région suggère les villes du pays choisi (Casablanca et Rabat pour le Maroc, Dubaï pour les Émirats…).
@@ -635,11 +635,13 @@ Page **Radar d'embauche** : les entreprises qui recrutent dans une région, par 
 |---|---|---|
 | `POST` | `/api/radar/favoris/{id}/demarches` | Noter une étape `{ etape, description, survenuLeUtc }` ; retourne la fiche à jour |
 | `DELETE` | `/api/radar/favoris/{id}/demarches/{evenementId}` | Retirer une étape notée par erreur |
+| `GET` / `PUT` / `DELETE` | `/api/radar/contacts` | Résumé, import (multipart, champ `fichier`) ou suppression des relations LinkedIn |
+| `POST` | `/api/radar/contacts/correspondances` | Relations par entreprise `{ noms }` |
 | `PUT` | `/api/radar/favoris/{id}/prochaine-etape` | Prochaine étape `{ action, le }` (action vide : effacée) |
 | `POST` | `/api/radar/favoris/{id}/courriel` | Rédiger le courriel de candidature spontanée (IA) |
 | `POST` | `/api/radar/contrats` | Contrats publics récents par entreprise `{ noms }` |
 
-Migrations `AjoutRadar` (table `EntreprisesRadar`), `AjoutRadarSuivi` (table `EvenementsRadar`, prochaine étape) et `RetraitRelationsLinkedIn` (retire la table des relations importées : celles déjà importées sont effacées). Source écartée : le Registre des entreprises du Québec (licence CC BY-NC-SA, incompatible avec une version commerciale), et l'endpoint `top_companies` d'Adzuna (cinq employeurs seulement par requête).
+Migrations `AjoutRadar` (table `EntreprisesRadar`), `AjoutRadarSuivi` (tables `EvenementsRadar` et `ContactsLinkedIn`, prochaine étape). Source écartée : le Registre des entreprises du Québec (licence CC BY-NC-SA, incompatible avec une version commerciale), et l'endpoint `top_companies` d'Adzuna (cinq employeurs seulement par requête).
 
 ## Entrevue, relance et salaire (étape 12)
 

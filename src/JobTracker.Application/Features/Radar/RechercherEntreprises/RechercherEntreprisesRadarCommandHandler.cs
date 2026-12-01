@@ -75,9 +75,11 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
         var sources = fournisseurs.Where(f => f.PrendEnCharge(pays)).ToList();
         if (sources.Count == 0)
         {
-            // Sans source, la recherche ne trouverait rien sans dire pourquoi : le Maroc et le Golfe passent par Jooble.
-            var nom = PaysRecherche.Tous.TryGetValue(pays, out var info) ? info.Libelle : pays;
-            erreurs.Add($"aucune source d'offres n'est configurée pour {nom}. Ajoutez une clé Jooble (« Offres:Jooble:Cle ») dans les secrets de l'API.");
+            // Rien à interroger : la page l'explique au lieu d'afficher une recherche vide. La piste de configuration
+            // reste dans le journal (Adzuna pour l'Amérique du Nord et l'Europe, Jooble pour le Maroc et le Golfe).
+            logger.LogWarning(
+                "Radar : aucune source d'offres ne couvre le pays « {Pays} » (clés Adzuna ou Jooble à configurer).", pays);
+            return new RechercheRadarDto([], motsCles, 0, [], criteres, AucuneSource: true);
         }
 
         foreach (var fournisseur in sources)

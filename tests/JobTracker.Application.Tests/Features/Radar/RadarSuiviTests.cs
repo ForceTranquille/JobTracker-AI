@@ -1,6 +1,7 @@
 using JobTracker.Application.Abstractions.ContratsPublics;
 using JobTracker.Application.Common.Exceptions;
-using JobTracker.Application.Features.Radar;
+using JobTracker.Application.Common.LinkedIn;
+using JobTracker.Application.Features.Radar.Contacts;
 using JobTracker.Application.Features.Radar.Contrats;
 using JobTracker.Application.Features.Radar.CourrielSpontane;
 using JobTracker.Application.Features.Radar.NoterDemarche;
@@ -11,12 +12,24 @@ using JobTracker.Domain.ValueObjects;
 
 namespace JobTracker.Application.Tests.Features.Radar;
 
-/// <summary>Phase 2 du radar : chronologie, contrats publics et courriel spontané.</summary>
+/// <summary>Phase 2 du radar : chronologie, relations LinkedIn, contrats publics et courriel spontané.</summary>
 public class RadarSuiviTests
 {
     private readonly FakeEntrepriseRadarRepository _favoris = new();
+    private readonly FakeContactLinkedInRepository _contacts = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeTimeProvider _temps = new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+
+    private const string ExportLinkedIn = """
+        Notes:
+        "When exporting your connection data, you may notice that some of the email addresses are missing."
+
+        First Name,Last Name,URL,Email Address,Company,Position,Connected On
+        Julie,Roy,https://www.linkedin.com/in/julie-roy,,CGI inc.,"Recruteuse TI, acquisition de talents",12 Mar 2024
+        Marc,Tremblay,https://www.linkedin.com/in/marc,,Desjardins,Développeur .NET,03 Jan 2023
+        ,,,,Anonyme,,
+        Sophie,,https://www.linkedin.com/in/sophie,,Mouvement Desjardins,Gestionnaire RH,
+        """;
 
     [Fact]
     public async Task Noter_une_etape_l_ajoute_a_la_chronologie_et_fait_suivre_le_statut()
@@ -64,14 +77,101 @@ public class RadarSuiviTests
             .Handle(new RetirerDemarcheRadarCommand(favori.Id, note.Id), CancellationToken.None));
     }
 
-    [Theory]
-    [InlineData("cgi", "groupe cgi", true)]
-    [InlineData("banque nationale du canada", "banque nationale", true)]
-    [InlineData("banque nationale du canada", "canada", false)]
-    [InlineData("bell", "campbell", false)]
-    [InlineData("", "cgi", false)]
-    public void Un_nom_generique_d_un_seul_mot_ne_correspond_pas_a_tout(string cherche, string trouve, bool attendu) =>
-        Assert.Equal(attendu, CorrespondanceNoms.Correspondent(cherche, trouve));
+    [Fact]
+    public void Le_lecteur_trouve_l_entete_apres_les_notes_et_lit_les_champs_entre_guillemets()
+    {
+        var lignes = LecteurConnectionsLinkedIn.Lire(ExportLinkedIn)!;
+
+        Assert.Equal(4, lignes.Count);
+        Assert.Equal("Recruteuse TI, acquisition de talents", lignes[0].Poste);
+        Assert.Equal(new DateOnly(2024, 3, 12), lignes[0].ConnecteLe);
+        Assert.Equal("CGI inc.", lignes[0].Entreprise);
+        Assert.Null(LecteurConnectionsLinkedIn.Lire("nom,courriel\nx,y"));
+    }
+
+    [Fact]
+    public async Task L_import_remplace_les_relations_et_ignore_les_lignes_sans_nom()
+    {
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Ancien", "Contact", "X", null, null, null));
+
+        var bilan = await new ImporterContactsLinkedInCommandHandler(_contacts, _unitOfWork)
+            .Handle(new ImporterContactsLinkedInCommand(ExportLinkedIn), CancellationToken.None);
+
+        Assert.Equal(3, bilan.NombreImportes);
+        Assert.Equal(1, bilan.NombreIgnores);
+        Assert.DoesNotContain(_contacts.Contacts, c => c.Prenom == "Ancien");
+    }
+
+    [Fact]
+    public async Task Un_fichier_qui_n_est_pas_l_export_linkedin_est_refuse()
+    {
+        await Assert.ThrowsAsync<ValidationApplicationException>(() => new ImporterContactsLinkedInCommandHandler(_contacts, _unitOfWork)
+            .Handle(new ImporterContactsLinkedInCommand("a,b,c\n1,2,3"), CancellationToken.None));
+        Assert.Equal(0, _unitOfWork.NombreSauvegardes);
+    }
+
+    [Fact]
+    public async Task Les_relations_sont_retrouvees_par_entreprise()
+    {
+        await new ImporterContactsLinkedInCommandHandler(_contacts, _unitOfWork)
+            .Handle(new ImporterContactsLinkedInCommand(ExportLinkedIn), CancellationToken.None);
+
+        var resultat = await new ContactsDansEntreprisesQueryHandler(_contacts)
+            .Handle(new ContactsDansEntreprisesQuery(["CGI", "Desjardins", "Mirego"]), CancellationToken.None);
+
+        Assert.Equal(["CGI", "Desjardins"], resultat.Select(r => r.Nom));
+        Assert.Equal("Julie Roy", Assert.Single(resultat[0].Contacts).NomComplet);
+        Assert.Equal(["Marc Tremblay", "Sophie"], resultat[1].Contacts.Select(c => c.NomComplet));
+    }
+
+    [Fact]
+    public async Task Un_fichier_sans_relation_valide_est_refuse_et_garde_l_import_precedent()
+    {
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Ancien", "Contact", "X", null, null, null));
+        const string SansNom = """
+            First Name,Last Name,URL,Email Address,Company,Position,Connected On
+            ,,,,Anonyme,,
+            """;
+
+        await Assert.ThrowsAsync<ValidationApplicationException>(() => new ImporterContactsLinkedInCommandHandler(_contacts, _unitOfWork)
+            .Handle(new ImporterContactsLinkedInCommand(SansNom), CancellationToken.None));
+
+        Assert.Contains(_contacts.Contacts, c => c.Prenom == "Ancien");
+        Assert.Equal(0, _unitOfWork.NombreSauvegardes);
+    }
+
+    [Fact]
+    public void Le_lecteur_gere_les_fins_de_ligne_windows_le_bom_et_un_retour_a_la_ligne_entre_guillemets()
+    {
+        var contenu = "\uFEFFFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\r\n"
+            + "Julie,Roy,,,CGI,\"Recruteuse\r\nTI\",\r\n"
+            + "Marc,O\"Neil,,,Desjardins,Analyste,\r\n";
+
+        var lignes = LecteurConnectionsLinkedIn.Lire(contenu)!;
+
+        Assert.Equal(2, lignes.Count);
+        Assert.Equal("Recruteuse\r\nTI", lignes[0].Poste);
+        Assert.Equal("CGI", lignes[0].Entreprise);
+        Assert.Equal("O\"Neil", lignes[1].Nom);
+        Assert.Equal("Analyste", lignes[1].Poste);
+    }
+
+    [Fact]
+    public async Task Un_nom_d_entreprise_generique_d_un_seul_mot_ne_correspond_pas_a_tout()
+    {
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Paul", "Generique", "Canada", null, null, null));
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Lea", "Cgi", "Groupe CGI", null, null, null));
+        _contacts.Contacts.Add(ContactLinkedIn.Creer("Ali", "Banque", "Banque Nationale", null, null, null));
+
+        var resultat = await new ContactsDansEntreprisesQueryHandler(_contacts)
+            .Handle(new ContactsDansEntreprisesQuery(["Banque Nationale du Canada", "CGI"]), CancellationToken.None);
+
+        Assert.Equal(["Banque Nationale du Canada", "CGI"], resultat.Select(r => r.Nom));
+        Assert.Equal("Ali Banque", Assert.Single(resultat[0].Contacts).NomComplet);
+        var lea = Assert.Single(resultat[1].Contacts);
+        Assert.Equal("Lea Cgi", lea.NomComplet);
+        Assert.Equal("Groupe CGI", lea.Entreprise);
+    }
 
     [Fact]
     public async Task Les_contrats_publics_sont_croises_avec_les_entreprises()

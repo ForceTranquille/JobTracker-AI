@@ -36,6 +36,7 @@ public class RadarHandlersTests
         ]);
 
         var resultat = await Handler().Handle(new RechercherEntreprisesRadarCommand("Laval", "ca", null, null), CancellationToken.None);
+        Assert.False(resultat.AucuneSource);
 
         Assert.Equal(["Desjardins", "CGI"], resultat.Entreprises.Select(e => e.Nom));
         var desjardins = resultat.Entreprises[0];
@@ -181,10 +182,9 @@ public class RadarHandlersTests
 
         Assert.Empty(_fournisseur.Criteres);
         Assert.Empty(resultat.Entreprises);
-        // La recherche vide dit pourquoi : aucune source pour ce pays, et comment en ajouter une.
-        var erreur = Assert.Single(resultat.Erreurs);
-        Assert.Contains("Maroc", erreur);
-        Assert.Contains("Offres:Jooble:Cle", erreur);
+        // La recherche vide dit pourquoi : aucune source ne couvre ce pays (ce n'est pas une panne).
+        Assert.True(resultat.AucuneSource);
+        Assert.Empty(resultat.Erreurs);
     }
 
     [Theory]

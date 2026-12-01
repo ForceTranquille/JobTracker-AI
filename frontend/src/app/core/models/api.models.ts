@@ -334,6 +334,8 @@ export interface RechercheRadar {
   erreurs: string[];
   /** Clé des critères de la recherche, renvoyée à l'ajout d'un favori (tendance comparable). */
   criteres: string;
+  /** Aucune source d'offres ne couvre le pays : rien n'a pu être cherché. */
+  aucuneSource?: boolean;
 }
 
 /** Entreprise gardée sous le radar. */
@@ -380,6 +382,30 @@ export interface NoterEtapeRadarRequete {
 export interface ProchaineEtapeRadar {
   action: string | null;
   le: DateIso | null;
+}
+
+/** Relation LinkedIn qui travaille dans une entreprise. */
+export interface ContactLinkedIn {
+  nomComplet: string;
+  poste: string | null;
+  url: string | null;
+  /** Entreprise telle qu'écrite sur LinkedIn (peut différer du nom de la carte : « Groupe CGI » pour « CGI »). */
+  entreprise: string | null;
+}
+
+export interface ContactsEntreprise {
+  nom: string;
+  contacts: ContactLinkedIn[];
+}
+
+export interface ResumeContacts {
+  nombre: number;
+  importeLeUtc: DateHeureUtc | null;
+}
+
+export interface ImportContacts {
+  nombreImportes: number;
+  nombreIgnores: number;
 }
 
 export interface ContratPublic {
