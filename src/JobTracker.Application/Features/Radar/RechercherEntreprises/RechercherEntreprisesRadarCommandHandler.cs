@@ -52,6 +52,9 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
     /// <summary>Intitulés cherchés quand ni métier ni secteur n'est donné.</summary>
     public static readonly IReadOnlyList<string> MotsClesParDefaut = ["développeur", "analyste informatique"];
 
+    /// <summary>Intitulés généraux pour les pays qui recrutent en anglais.</summary>
+    public static readonly IReadOnlyList<string> MotsClesParDefautAnglais = ["software developer", "IT analyst"];
+
     /// <summary>Noms normalisés d'employeurs anonymes, sans intérêt pour le radar.</summary>
     private static readonly HashSet<string> _anonymes = new(StringComparer.Ordinal)
     {
@@ -62,8 +65,8 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
     /// <inheritdoc />
     public async Task<RechercheRadarDto> Handle(RechercherEntreprisesRadarCommand request, CancellationToken cancellationToken)
     {
-        var motsCles = Intitules(request.CodeCnp, request.Secteur);
         var pays = PaysRecherche.Normaliser(request.Pays);
+        var motsCles = Intitules(request.CodeCnp, request.Secteur, pays);
         var lieu = request.Lieu?.Trim() ?? string.Empty;
         var criteres = CleCriteres(pays, lieu, request.CodeCnp, request.Secteur);
         var erreurs = new List<string>();
@@ -182,19 +185,24 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
             .ToLowerInvariant();
 
     /// <summary>
-    /// Intitulés à chercher : ceux du code CNP (suivis du secteur s'il est saisi), sinon le secteur seul, sinon
-    /// <see cref="MotsClesParDefaut"/>.
+    /// Intitulés cherchés : ceux du métier (code CNP) dans la langue des offres du pays, complétés par le secteur ;
+    /// le secteur seul s'il n'y a pas de métier ; sinon des intitulés généraux. Au Canada, deux intitulés français
+    /// et un anglais, comme dans les pays francophones ; ailleurs, trois intitulés anglais.
     /// </summary>
-    public static IReadOnlyList<string> Intitules(string? codeCnp, string? secteur)
+    public static IReadOnlyList<string> Intitules(string? codeCnp, string? secteur, string? pays = null)
     {
         var cnp = CodesCnp.Trouver(codeCnp);
         var complement = secteur?.Trim() ?? string.Empty;
+        var anglais = PaysRecherche.LangueOffres(pays) == "en";
+
+        // Les intitulés « français » contiennent déjà un intitulé anglais (au Canada, les offres sont dans les deux).
+        IEnumerable<string> metier = cnp is null ? [] : anglais ? cnp.MotsClesAnglais : cnp.MotsCles;
 
         IEnumerable<string> intitules = cnp is not null
-            ? cnp.MotsCles.Select(m => complement.Length > 0 ? $"{m} {complement}" : m)
+            ? metier.Select(m => complement.Length > 0 ? $"{m} {complement}" : m)
             : complement.Length > 0
                 ? new[] { complement }
-                : MotsClesParDefaut;
+                : anglais ? MotsClesParDefautAnglais : MotsClesParDefaut;
 
         return intitules.Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxRecherches).ToList();
     }

@@ -306,6 +306,23 @@ describe('PageRadar', () => {
     expect(racine.querySelector('.bilan')).toBeNull();
   });
 
+  it('ne montre le code CNP qu’au Canada et dit dans quelle langue le métier est cherché ailleurs', async () => {
+    await demarrer();
+    const libelle = () => racine.querySelector('label[for="radar-cnp"]')!.textContent!.trim();
+    const option = () => [...racine.querySelectorAll<HTMLOptionElement>('#radar-cnp option')][1].textContent!.trim();
+    expect(libelle()).toBe('Métier (code CNP)');
+    expect(option()).toBe('21232 · Développeurs et programmeurs de logiciels');
+
+    const pays = racine.querySelector<HTMLSelectElement>('#radar-pays')!;
+    pays.value = 'us';
+    pays.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(libelle()).toBe('Métier');
+    expect(option()).toBe('Développeurs et programmeurs de logiciels');
+    expect(racine.querySelector('#radar-cnp-aide')?.textContent).toContain('en anglais');
+  });
+
   it('retire la ville du Québec quand le pays change', async () => {
     await demarrer();
     const pays = racine.querySelector<HTMLSelectElement>('#radar-pays')!;
