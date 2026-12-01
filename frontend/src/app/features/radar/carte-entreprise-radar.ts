@@ -7,6 +7,8 @@ import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 import { lienCarrieres, lienRecruteur, libelleOffres, tendance } from './liens-radar';
 
+let compteurCartes = 0;
+
 /** Ce qu'affiche une carte, qu'elle vienne d'une recherche ou de la liste des favoris. */
 export interface CarteRadar {
   nom: string;
@@ -31,15 +33,15 @@ export interface CarteRadar {
   imports: [Avatar, Bouton, Icone],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <article class="carte" [attr.aria-labelledby]="idTitre()">
+    <article class="carte" [attr.aria-labelledby]="idTitre">
       <header class="entete">
         <app-avatar [nom]="entreprise().nom" [taille]="44" />
         <div class="identite">
-          <h3 class="nom" [id]="idTitre()">{{ entreprise().nom }}</h3>
+          <h3 class="nom" [id]="idTitre" tabindex="-1">{{ entreprise().nom }}</h3>
           <p class="offres">
             <span>{{ offres() }}</span>
             @if (evolution(); as t) {
-              <span class="tendance" [class]="'tendance tendance--' + t.ton" [attr.title]="t.texte">
+              <span class="tendance" [class]="'tendance--' + t.ton" [attr.title]="t.texte">
                 <app-icone [nom]="t.ton === 'hausse' ? 'flecheHaut' : t.ton === 'baisse' ? 'flecheBas' : 'deplacer'" [taille]="14" />
                 <span aria-hidden="true">{{ t.court }}</span><span class="cdk-visually-hidden">, {{ t.texte }}</span>
               </span>
@@ -70,16 +72,19 @@ export interface CarteRadar {
       }
 
       <footer class="actions">
-        @if (entreprise().statut) {
-          <button appBouton variante="secondaire" taille="sm" icone="modifier" type="button" (click)="ouvrirFiche.emit()">
-            Ouvrir la fiche
-          </button>
-        } @else {
-          <button appBouton variante="primaire" taille="sm" icone="suivre" type="button" [chargement]="ajoutEnCours()"
-            [disabled]="ajoutEnCours()" (click)="garder.emit()">
-            Garder sous le radar
-          </button>
-        }
+        <!-- Un seul bouton dont le libellé change : après « Garder », le focus reste dessus. -->
+        <button
+          appBouton
+          taille="sm"
+          type="button"
+          [variante]="entreprise().statut ? 'secondaire' : 'primaire'"
+          [icone]="entreprise().statut ? 'modifier' : 'suivre'"
+          [chargement]="ajoutEnCours()"
+          [disabled]="ajoutEnCours()"
+          (click)="entreprise().statut ? ouvrirFiche.emit() : garder.emit()"
+        >
+          {{ entreprise().statut ? 'Ouvrir la fiche' : 'Garder sous le radar' }}
+        </button>
         <a class="lien" [href]="recruteur()" target="_blank" rel="noopener noreferrer">
           <app-icone nom="profil" [taille]="14" />Recruteur sur LinkedIn<span class="cdk-visually-hidden"> (ouvre un nouvel onglet)</span>
         </a>
@@ -105,6 +110,8 @@ export interface CarteRadar {
     .carte:hover { border-color: var(--couleur-bordure); box-shadow: 0 8px 24px rgb(0 0 0 / 6%); }
     .entete { display: flex; align-items: flex-start; gap: var(--espace-3); }
     .identite { flex: 1; min-width: 0; }
+    .nom:focus { outline: none; }
+    .nom:focus-visible { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
     .nom { font-size: var(--texte-md); font-weight: var(--graisse-demi); line-height: 1.3; overflow-wrap: anywhere; }
     .offres {
       display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-1) var(--espace-2);
@@ -148,7 +155,8 @@ export class CarteEntrepriseRadar {
   /** Ouvrir la fiche du favori (carte avec statut). */
   readonly ouvrirFiche = output<void>();
 
-  protected readonly idTitre = computed(() => `radar-${this.entreprise().nom.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+  /** Identifiant unique du titre (les noms arabes, ou la même entreprise dans les deux onglets, ne collisionnent pas). */
+  protected readonly idTitre = `radar-carte-${++compteurCartes}`;
   protected readonly offres = computed(() => libelleOffres(this.entreprise().nombreOffres));
   protected readonly evolution = computed(() => tendance(this.entreprise().tendance));
   protected readonly recruteur = computed(() => lienRecruteur(this.entreprise().nom));

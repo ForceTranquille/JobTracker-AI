@@ -22,6 +22,7 @@ const RECHERCHE: RechercheRadar = {
   motsCles: ['développeur logiciel', 'programmeur', 'software developer'],
   nombreOffres: 9,
   erreurs: [],
+  criteres: 'ca|montréal|21232|',
 };
 
 function favori(id: string, nom: string, statut: EntrepriseRadar['statut'], autres: Partial<EntrepriseRadar> = {}): EntrepriseRadar {
@@ -99,17 +100,24 @@ describe('PageRadar', () => {
     )!;
     bouton.click();
     const ajout = http.expectOne((r) => r.method === 'POST' && r.url === '/api/radar/favoris');
-    expect(ajout.request.body).toEqual({ nom: 'Desjardins', ville: 'Lévis', secteur: null, offresActives: 5 });
+    expect(ajout.request.body).toEqual({
+      nom: 'Desjardins', ville: 'Montréal', secteur: null, offresActives: 5, criteres: 'ca|montréal|21232|',
+    });
     ajout.flush({ id: 'f-desj' });
+    await fixture.whenStable();
+
+    // Avant même le rechargement de la liste, le favori est connu : le bouton (le même, focus conservé) ouvre la fiche.
+    const carte = racine.querySelector('#panneau-recherche app-carte-entreprise-radar')!;
+    expect(carte.textContent).toContain('À contacter');
+    expect(bouton.textContent).toContain('Ouvrir la fiche');
+    expect(bouton.isConnected).toBe(true);
+    expect(racine.querySelector('#onglet-favoris .compteur')?.textContent).toBe('2');
+
     http.expectOne('/api/radar/favoris').flush([
       favori('f-cgi', 'CGI', 'Contactee'),
       favori('f-desj', 'Desjardins', 'AContacter'),
     ]);
     await fixture.whenStable();
-
-    const carte = racine.querySelector('#panneau-recherche app-carte-entreprise-radar')!;
-    expect(carte.textContent).toContain('À contacter');
-    expect(carte.textContent).toContain('Ouvrir la fiche');
     expect(racine.querySelector('#onglet-favoris .compteur')?.textContent).toBe('2');
   });
 
@@ -131,6 +139,26 @@ describe('PageRadar', () => {
 
     expect(filtre.getAttribute('aria-pressed')).toBe('true');
     expect(noms('favoris')).toEqual(['CGI']);
+  });
+
+  it('retire la ville du Québec quand le pays change', async () => {
+    await demarrer();
+    const pays = racine.querySelector<HTMLSelectElement>('#radar-pays')!;
+
+    pays.value = 'ma';
+    pays.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(racine.querySelector<HTMLInputElement>('#radar-lieu')!.value).toBe('');
+  });
+
+  it('annonce le résultat dans une seule région vivante', async () => {
+    await demarrer();
+    await chercher();
+
+    const regions = racine.querySelectorAll('[aria-live]');
+    expect(regions.length).toBe(1);
+    expect(regions[0].textContent?.trim()).toBe('2 entreprises trouvées.');
   });
 
   it('explique une recherche refusée', async () => {
