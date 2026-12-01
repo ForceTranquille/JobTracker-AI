@@ -3,6 +3,7 @@
  * RH, page carrières, et libellé de la tendance des offres. Aucun service payant, aucune donnée envoyée ailleurs
  * que sur le site visé, au clic.
  */
+import { ContactLinkedIn, ContratPublic } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 
 /** Recherche de personnes sur LinkedIn (connexion requise côté LinkedIn). */
@@ -59,3 +60,25 @@ export function tendance(
 
 /** Ordre d'affichage des statuts : les démarches actives d'abord. */
 export const ORDRE_STATUTS: readonly StatutRadar[] = ['AContacter', 'Contactee', 'CandidatureEnvoyee', 'EnDiscussion', 'PasPourMoi'];
+
+/** « Vous connaissez Julie Roy », « … Julie Roy et Marc Tremblay », « … Julie Roy, Marc Tremblay et 2 autres ». */
+export function libelleContacts(contacts: readonly ContactLinkedIn[]): string | null {
+  if (contacts.length === 0) return null;
+  const noms = contacts.map((c) => c.nomComplet);
+  if (noms.length === 1) return `Vous connaissez ${noms[0]}`;
+  if (noms.length === 2) return `Vous connaissez ${noms[0]} et ${noms[1]}`;
+  const autres = noms.length - 2;
+  return `Vous connaissez ${noms[0]}, ${noms[1]} et ${autres} ${autres > 1 ? 'autres' : 'autre'}`;
+}
+
+const MONTANT = new Intl.NumberFormat('fr-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
+
+/** « Contrat public de 450 000 $ avec Hydro-Québec, le 20 nov. » (les parties inconnues sont omises). */
+export function libelleContrat(contrat: ContratPublic): string {
+  const montant = contrat.montant !== null ? ` de ${MONTANT.format(contrat.montant)}` : '';
+  const acheteur = contrat.acheteur ? ` avec ${contrat.acheteur}` : '';
+  const date = contrat.date
+    ? `, le ${new Date(`${contrat.date}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' })}`
+    : '';
+  return `Contrat public${montant}${acheteur}${date}`;
+}
