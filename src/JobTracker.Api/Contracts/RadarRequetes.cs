@@ -6,7 +6,7 @@ namespace JobTracker.Api.Contracts;
 public sealed record RechercheRadarRequete(string? Lieu, string? Pays, string? Secteur, string? CodeCnp);
 
 /// <summary>Entreprise à garder sous le radar.</summary>
-public sealed record AjouterFavoriRadarRequete(string Nom, string? Ville, string? Secteur, int? OffresActives);
+public sealed record AjouterFavoriRadarRequete(string Nom, string? Ville, string? Secteur, int? OffresActives, string? Criteres = null);
 
 /// <summary>Fiche d'un favori du radar.</summary>
 public sealed record ModifierFavoriRadarRequete(
