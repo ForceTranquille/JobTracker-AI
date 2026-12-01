@@ -412,7 +412,7 @@ La palette de commandes propose les actions (« Nouvelle candidature », « Nouv
 | `/connexion` | Carte centrée, erreurs en ligne annoncées, bouton pour afficher ou masquer le mot de passe |
 | `/tableau-de-bord` | Page d'accueil après la connexion. Indicateurs (candidatures actives, entrevues, relances dues, score moyen, taux de réponse), répartition par statut, dernières candidatures, relances dues et top 5 des compétences à travailler. Un nouvel utilisateur voit deux étapes de démarrage. Les indicateurs sont calculés côté client à partir des GET existants : taux de réponse = (Entrevue + Offre + Acceptée + Refusée) / candidatures hors brouillon |
 | `/candidatures` | Fonctionne comme **Azure Boards**. Vue **Tableau** ou **Liste** (`?vue=liste`), mêmes filtres en ligne : mot-clé, entreprises, type d'emploi, mode de travail, score minimal, relance due, repris en puces retirables. Vue et filtres vivent dans l'adresse (rechargement, partage). Tableau : colonnes repliables (Refusée et Abandonnée repliées par défaut), limites par colonne (« 4/3 », « Limite dépassée »), couloirs « À relancer » / « Autres », « Nouvelle candidature » en tête de Brouillon. Cartes : barre de couleur selon le score (≥ 75, 50 à 74, < 50, aucun), numéro court `#A3F2`, champs au choix et jusqu'à 3 compétences manquantes en étiquettes. « Paramètres du tableau » (champs, couloirs, limites) est mémorisé dans `localStorage`. Glisser-déposer optimiste, annulé si l'API refuse (422) ; menu clavier « Déplacer vers… ». Un clic sur une carte ou une ligne ouvre le **panneau latéral** (`?detail=<id>`, 560 px, plein écran sur mobile) avec le détail complet ; le bouton Précédent ou `Échap` le ferme et le tableau suit chaque modification. Liste : tableau dense triable, cartes empilées sur mobile |
-| `/candidatures/:id` | Même composant de détail que le panneau latéral, en pleine page. Deux colonnes à partir de 1024 px. À gauche : en-tête (statut, entreprise, dates, changement de statut), puis les onglets Aperçu (relance et notes), Lettre (ton, génération, retouche, copie) et Historique (chronologie). À droite, un panneau collant : anneau de score, « Recalculer », points forts, points à améliorer, compétences de l'offre |
+| `/candidatures/:id` | Même composant de détail que le panneau latéral, en pleine page. Deux colonnes à partir de 1024 px. À gauche : en-tête (statut, entreprise, dates, changement de statut), puis les onglets Aperçu (relance, courriel de relance et notes), Lettre (ton, génération, retouche, copie), CV adapté, Entrevue (préparation et entraînement) et Historique (chronologie). À droite, un panneau collant : anneau de score, « Recalculer », points forts, points à améliorer, compétences de l'offre, puis le salaire (annoncé, marché, à demander) |
 | `/offres` | Tableau triable (`aria-sort`) avec recherche ; toute la ligne mène au détail |
 | `/offres/:id` | Description, compétences groupées (obligatoires et souhaitées), « Analyser avec l'IA », « Créer une candidature » ou « Voir la candidature » |
 | `/offres/nouvelle` | Offre seule, sans candidature. Formulaire en sections ; l'entreprise est choisie dans la liste ou saisie (combobox) |
@@ -563,6 +563,16 @@ Onglet **CV adapté** d'une candidature : l'IA réécrit le CV du profil pour l'
 
 Versionnée sous le nom `Etape10VeillesEtCv`. Nouvelles tables `Veilles` et `EntreprisesSuivies` ; nouvelles colonnes `Pays`, `NomVeille` et `ModeTravail` dans `OffresSuggerees`, et `CvAdapte` dans `Candidatures`.
 
+## Entrevue, relance et salaire (étape 12)
+
+Trois outils sur le détail d'une candidature, calculés dans le navigateur à partir de l'offre, du profil et du score : ils fonctionnent sans IA et sans appel supplémentaire à l'API.
+
+- **Entrevue** (onglet) : l'entreprise et le poste en bref, ce qu'il faut vérifier avant l'entrevue, une dizaine de questions probables (présentation, une question technique par compétence exigée, situations difficiles, la compétence qui vous manque, motivation, attentes salariales) avec une réponse suggérée. Les questions d'expérience suivent la méthode **STAR** (Situation, Tâche, Action, Résultat) et reprennent les phrases du CV qui citent la compétence ; ce que le CV ne dit pas reste entre crochets, à compléter avec un exemple réel. Le **mode entraînement** ferme les réponses : on répond à voix haute, puis on compare. « Tout copier » donne la préparation en texte.
+- **Courriel de relance** (Aperçu) : dès que la candidature est envoyée (Postulée, Entrevue ou Offre reçue), un brouillon adapté à l'étape, prêt à copier ou à ouvrir dans Outlook (`mailto:`).
+- **Salaire** (panneau de droite) : le salaire annoncé ; le repère du marché (25e, 50e et 75e centiles des offres enregistrées ou suggérées qui partagent un mot du titre, au moins 3 offres) ; le montant à demander, au haut de la fourchette quand le score atteint 70, au milieu sinon, arrondi au millier. Ce montant alimente la réponse « attentes salariales » de la préparation d'entrevue.
+
+Logique pure et testée : `preparation-entrevue.ts`, `courriel-relance.ts`, `salaires.ts` (dans `features/candidatures/detail/`).
+
 ## Alertes des offres à 80 % ou plus (étape 11)
 
 À la fin de chaque collecte (quotidienne ou « Actualiser maintenant »), les **nouvelles** offres dont le score atteint `Alertes:SeuilScore` (80 par défaut) sont regroupées en **une seule alerte**, meilleur score en premier (au plus `Alertes:MaxOffresParAlerte`). Deux canaux, chacun actif seulement s'il est configuré :
@@ -648,6 +658,8 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
 - [x] 9. Offres suggérées (Adzuna, collecte quotidienne, IA factice par sections)
 - [x] 10. Veilles personnalisées, pays, Jooble, entreprises suivies, filtres, CV adapté (Word/PDF)
 - [x] Étape 11 : alertes des offres à 80 % ou plus (courriel et ntfy)
+- [x] Étape 12 : préparation d'entrevue (STAR, entraînement), courriel de relance, salaire à demander
+- [x] Refonte du design dans l'esprit d'Apple
 - [ ] 11. Portfolio
 
 ## Auteur

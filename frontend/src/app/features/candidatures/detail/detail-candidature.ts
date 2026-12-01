@@ -14,15 +14,17 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import { ServiceEntete } from '../../../core/layout/service-entete';
-import { Candidature, DateIso, Entreprise, OffreEmploi } from '../../../core/models/api.models';
+import { Candidature, DateIso, Entreprise, OffreEmploi, Profil } from '../../../core/models/api.models';
 import { StatutCandidature } from '../../../core/models/enums';
 import { ServiceNotifications } from '../../../core/notifications/service-notifications';
 import { ServiceCandidatures } from '../../../core/services/candidatures.service';
 import { ServiceEntreprises } from '../../../core/services/entreprises.service';
 import { ServiceOffresEmploi } from '../../../core/services/offres-emploi.service';
+import { ServiceOffresSuggerees } from '../../../core/services/offres-suggerees.service';
+import { ServiceProfil } from '../../../core/services/profil.service';
 import { dateIsoDans } from '../../../shared/dates';
 import { LIBELLES_STATUT } from '../../../shared/libelles';
 import { STATUTS_TERMINAUX, transitionsPossibles } from '../../../shared/transitions';
@@ -34,7 +36,13 @@ import { Onglet, Onglets } from '../../../shared/ui/onglets';
 import { PastilleStatut } from '../../../shared/ui/pastille-statut';
 import { ServiceConfirmation } from '../../../shared/ui/service-confirmation';
 import { Squelette } from '../../../shared/ui/squelette';
+import { BrouillonRelance } from './brouillon-relance';
+import { STATUTS_RELANCE, redigerCourrielRelance } from './courriel-relance';
 import { Historique } from './historique';
+import { OngletEntrevue } from './onglet-entrevue';
+import { PanneauSalaire } from './panneau-salaire';
+import { preparerEntrevue } from './preparation-entrevue';
+import { OffreComparable, estimerSalaire, formaterMontant } from './salaires';
 import { OngletCv } from './onglet-cv';
 import { OngletLettre } from './onglet-lettre';
 import { PanneauScore } from './panneau-score';
@@ -75,7 +83,9 @@ export interface CandidatureChargee {
     PastilleStatut,
     Squelette,
     Historique,
-    OngletCv, OngletLettre,
+    OngletCv, OngletLettre, OngletEntrevue,
+    BrouillonRelance,
+    PanneauSalaire,
     PanneauScore,
     SectionRelance,
   ],
@@ -88,6 +98,8 @@ export class DetailCandidature {
   private readonly serviceCandidatures = inject(ServiceCandidatures);
   private readonly serviceOffres = inject(ServiceOffresEmploi);
   private readonly serviceEntreprises = inject(ServiceEntreprises);
+  private readonly serviceProfil = inject(ServiceProfil);
+  private readonly serviceSuggerees = inject(ServiceOffresSuggerees);
   private readonly notifications = inject(ServiceNotifications);
   private readonly confirmation = inject(ServiceConfirmation);
   private readonly entete = inject(ServiceEntete);
@@ -106,6 +118,9 @@ export class DetailCandidature {
   protected readonly entreprise = signal<Entreprise | null>(null);
   protected readonly lettre = signal<string | null>(null);
   protected readonly cv = signal<string | null>(null);
+  protected readonly profil = signal<Profil | null>(null);
+  /** Offres enregistrées et suggérées : points de comparaison pour le salaire du marché. */
+  private readonly offresConnues = signal<(OffreComparable & { id: string })[]>([]);
   protected readonly actionEnCours = signal<Action | null>(null);
   protected readonly ongletActif = signal('apercu');
 
@@ -135,6 +150,7 @@ export class DetailCandidature {
     { id: 'apercu', libelle: 'Aperçu' },
     { id: 'lettre', libelle: 'Lettre' },
     { id: 'cv', libelle: 'CV adapté' },
+    { id: 'entrevue', libelle: 'Entrevue' },
     {
       id: 'historique',
       libelle: 'Historique',
@@ -142,11 +158,62 @@ export class DetailCandidature {
     },
   ]);
 
+  /** Salaire annoncé, repère du marché et montant à demander. */
+  protected readonly estimationSalaire = computed(() => {
+    const offre = this.offre();
+    if (!offre) return null;
+    const autres = this.offresConnues().filter((o) => o.id !== offre.id);
+    return estimerSalaire(offre.titre, offre.salaire, autres, this.candidature()?.score?.valeur ?? null);
+  });
+
+  protected readonly preparation = computed(() => {
+    const offre = this.offre();
+    if (!offre) return null;
+    const salaire = this.estimationSalaire();
+    return preparerEntrevue({
+      offre,
+      entreprise: this.entreprise(),
+      profil: this.profil(),
+      score: this.candidature()?.score ?? null,
+      salaireADemander: salaire?.aDemander ? formaterMontant(salaire.aDemander, salaire.devise) : null,
+    });
+  });
+
+  /** Brouillon de relance, seulement une fois la candidature envoyée et sans décision. */
+  protected readonly courrielRelance = computed(() => {
+    const c = this.candidature();
+    if (!c || !STATUTS_RELANCE.includes(c.statut)) return null;
+    return redigerCourrielRelance({
+      poste: this.offre()?.titre ?? 'le poste',
+      entreprise: this.entreprise()?.nom ?? null,
+      nomComplet: this.profil()?.nomComplet ?? null,
+      statut: c.statut,
+      dateCandidature: c.dateCandidature,
+    });
+  });
+
   constructor() {
+    this.chargerContexte();
     effect(() => {
       const id = this.id();
       untracked(() => this.charger(id));
     });
+  }
+
+  /** Profil et offres connues : facultatifs, un échec laisse simplement ces sections plus pauvres. */
+  private chargerContexte(): void {
+    const vide = <T>(source: Observable<T[]>) => source.pipe(catchError(() => of([] as T[])));
+    forkJoin({
+      profil: this.serviceProfil.obtenir().pipe(catchError(() => of(null))),
+      offres: vide(this.serviceOffres.lister()),
+      nouvelles: vide(this.serviceSuggerees.lister('Nouvelle')),
+      ajoutees: vide(this.serviceSuggerees.lister('Ajoutee')),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ profil, offres, nouvelles, ajoutees }) => {
+        this.profil.set(profil);
+        this.offresConnues.set([...offres, ...nouvelles, ...ajoutees].map(({ id, titre, salaire }) => ({ id, titre, salaire })));
+      });
   }
 
   protected charger(id: string = this.id()): void {

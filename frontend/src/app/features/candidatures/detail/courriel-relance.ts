@@ -1,0 +1,76 @@
+import { DateIso } from '../../../core/models/api.models';
+import { StatutCandidature } from '../../../core/models/enums';
+import { depuisDateIso } from '../../../shared/dates';
+
+export interface DonneesRelance {
+  poste: string;
+  entreprise: string | null;
+  nomComplet: string | null;
+  statut: StatutCandidature;
+  dateCandidature: DateIso | null;
+}
+
+export interface CourrielRelance {
+  objet: string;
+  corps: string;
+}
+
+/** Statuts pour lesquels une relance a un sens : la candidature est envoyée et sans décision. */
+export const STATUTS_RELANCE: readonly StatutCandidature[] = ['Postulee', 'Entrevue', 'Offre'];
+
+function dateLongue(date: DateIso | null): string | null {
+  const d = depuisDateIso(date);
+  return d ? new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long' }).format(d) : null;
+}
+
+/**
+ * Brouillon de courriel de relance, court et poli, adapté à l'étape : après l'envoi du CV,
+ * après une entrevue, ou en attente d'une offre écrite.
+ */
+export function redigerCourrielRelance(d: DonneesRelance): CourrielRelance {
+  const chez = d.entreprise ? ` chez ${d.entreprise}` : '';
+  const date = dateLongue(d.dateCandidature);
+  const signature = d.nomComplet ? `\n\n${d.nomComplet}` : '';
+
+  if (d.statut === 'Entrevue') {
+    return {
+      objet: `Suivi de notre entrevue – ${d.poste}`,
+      corps:
+        `Bonjour,\n\n` +
+        `Merci encore pour notre échange au sujet du poste de ${d.poste}${chez}. ` +
+        `Notre discussion a confirmé mon intérêt pour le poste et pour l’équipe.\n\n` +
+        `Je me permets de vous écrire pour savoir où en est le processus et s’il vous manque quelque chose de ma part ` +
+        `(références, exemples de travaux, disponibilités).\n\n` +
+        `Au plaisir de vous lire,${signature}`,
+    };
+  }
+
+  if (d.statut === 'Offre') {
+    return {
+      objet: `Offre pour le poste de ${d.poste}`,
+      corps:
+        `Bonjour,\n\n` +
+        `Merci pour votre offre concernant le poste de ${d.poste}${chez}. ` +
+        `Je l’étudie avec beaucoup d’intérêt.\n\n` +
+        `Pourriez-vous me faire parvenir l’offre écrite (salaire, avantages, date d’entrée en fonction) ` +
+        `afin que je puisse vous donner une réponse rapidement ?\n\n` +
+        `Merci et bonne journée,${signature}`,
+    };
+  }
+
+  return {
+    objet: `Suivi de ma candidature – ${d.poste}`,
+    corps:
+      `Bonjour,\n\n` +
+      `J’ai soumis ma candidature pour le poste de ${d.poste}${chez}${date ? ` le ${date}` : ''}. ` +
+      `Je souhaitais confirmer qu’elle vous est bien parvenue et vous redire mon intérêt pour ce poste.\n\n` +
+      `Mon expérience correspond aux besoins décrits dans l’annonce, et je serais heureux d’en discuter avec vous ` +
+      `lors d’un appel ou d’une rencontre.\n\n` +
+      `Merci de votre attention,${signature}`,
+  };
+}
+
+/** Lien mailto: (ouvre Outlook ou l'application de courriel par défaut, destinataire à compléter). */
+export function lienMailto(courriel: CourrielRelance, destinataire = ''): string {
+  return `mailto:${encodeURIComponent(destinataire)}?subject=${encodeURIComponent(courriel.objet)}&body=${encodeURIComponent(courriel.corps)}`;
+}

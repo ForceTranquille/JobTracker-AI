@@ -116,6 +116,7 @@
             [enCours]="actionEnCours() === 'score'"
             (calculer)="calculerScore()"
           />
+          <app-panneau-salaire [estimation]="estimationSalaire()" />
         </aside>
 
         <div class="zone-contenu">
@@ -145,6 +146,13 @@
                 (annuler)="annulerRelance()"
               />
             </section>
+
+            @if (courrielRelance(); as courriel) {
+              <section class="section" aria-labelledby="titre-courriel-relance">
+                <h2 class="section__titre" id="titre-courriel-relance">Courriel de relance</h2>
+                <app-brouillon-relance [courriel]="courriel" (echecCopie)="copieImpossible()" />
+              </section>
+            }
 
             <section class="section" aria-labelledby="titre-notes">
               <h2 class="section__titre" id="titre-notes">Notes</h2>
@@ -221,6 +229,21 @@
             [hidden]="ongletActif() !== 'historique'"
           >
             <app-historique [evenements]="c.historique" />
+          </div>
+
+          <div
+            class="panneau"
+            role="tabpanel"
+            id="panneau-entrevue"
+            aria-labelledby="onglet-entrevue"
+            tabindex="0"
+            [hidden]="ongletActif() !== 'entrevue'"
+          >
+            <app-onglet-entrevue
+              [preparation]="preparation()"
+              [poste]="offre()?.titre ?? null"
+              (echecCopie)="copieImpossible()"
+            />
           </div>
         </div>
       </div>
