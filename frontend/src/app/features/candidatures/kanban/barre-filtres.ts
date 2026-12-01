@@ -143,6 +143,7 @@ const OPTIONS_MODES: OptionFiltre[] = MODES_TRAVAIL.map((m) => ({
       min-height: 28px;
       padding-top: 3px;
       padding-bottom: 3px;
+      border-radius: var(--rayon-plein);
       font-size: var(--texte-sm);
     }
     .score {
@@ -151,6 +152,7 @@ const OPTIONS_MODES: OptionFiltre[] = MODES_TRAVAIL.map((m) => ({
       min-height: 28px;
       padding-top: 3px;
       padding-bottom: 3px;
+      border-radius: var(--rayon-plein);
       font-size: var(--texte-sm);
     }
     .score.actif,
