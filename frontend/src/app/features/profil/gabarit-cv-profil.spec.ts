@@ -122,6 +122,9 @@ describe('GabaritCvProfil', () => {
 
     expect(racine.querySelector('.fichier__nom')?.textContent).toBe('Gabarit.docx');
     expect(racine.querySelector('.alerte--avertissement')).toBeNull();
+    expect(racine.querySelector('.alerte--info')).toBeNull();
+    await fixture.whenStable();
+    expect(document.activeElement?.textContent?.trim()).toBe('Remplacer');
   });
 
   it('prévient quand les balises essentielles manquent', async () => {
@@ -133,6 +136,8 @@ describe('GabaritCvProfil', () => {
     fixture.detectChanges();
 
     expect(racine.querySelector('.alerte--avertissement')?.textContent).toContain('{nom}, {#sections}');
+    expect(racine.querySelector('.alerte--info')?.textContent).toContain('{titre} ni {#introduction}');
+    expect(racine.querySelector('.annonces')?.getAttribute('role')).toBe('status');
   });
 
   it('affiche en ligne le refus de l’API', async () => {

@@ -97,6 +97,18 @@ public sealed class GabaritCvApiTests
     }
 
     [Fact]
+    public async Task Un_fichier_de_plus_de_5_mo_est_refuse()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+
+        var reponse = await client.PutAsync(Route, Formulaire(new byte[(5 * 1024 * 1024) + 1], "CV.docx"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Contains("5 Mo", await reponse.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Un_envoi_sans_fichier_est_refuse()
     {
         using var fabrique = new FabriqueApi();

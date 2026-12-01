@@ -34,11 +34,26 @@ import { ErreurGabarit, remplirGabarit } from './gabarit-cv';
         {{ enCours() ? 'Rédaction…' : cv() ? 'Régénérer' : 'Générer le CV adapté' }}
       </button>
       @if (cv()) {
-        <button appBouton icone="telecharger" type="button" [chargement]="exportWord()" [disabled]="exportWord()" (click)="word()">
+        <button
+          appBouton
+          icone="telecharger"
+          type="button"
+          [chargement]="exportWord() === 'principal'"
+          [disabled]="exportWord() !== null"
+          (click)="word()"
+        >
           {{ gabarit() ? 'Word (mon gabarit)' : 'Word (.docx)' }}
         </button>
         @if (gabarit()) {
-          <button appBouton variante="fantome" icone="telecharger" type="button" [disabled]="exportWord()" (click)="word(false)">
+          <button
+            appBouton
+            variante="fantome"
+            icone="telecharger"
+            type="button"
+            [chargement]="exportWord() === 'defaut'"
+            [disabled]="exportWord() !== null"
+            (click)="word(false)"
+          >
             Word (mise en page par défaut)
           </button>
         }
@@ -150,27 +165,38 @@ export class OngletCv {
 
   private readonly serviceGabarit = inject(ServiceGabaritCv);
 
-  protected readonly exportWord = signal(false);
+  /** Export Word en cours : avec le bouton principal (gabarit s'il existe) ou la mise en page par défaut. */
+  protected readonly exportWord = signal<'principal' | 'defaut' | null>(null);
   /** Gabarit Word du profil, ou null : l'export utilise alors la mise en page par défaut. */
   protected readonly gabarit = signal<GabaritCv | null>(null);
   protected readonly blocs = computed(() => analyserCv(this.cv() ?? ''));
 
   constructor() {
-    // Sans gabarit ou en cas d'erreur, l'onglet garde simplement la mise en page par défaut.
+    // Pour l'affichage seulement : l'état réel est relu au moment de l'export. Sans gabarit ou en cas d'erreur,
+    // l'onglet garde la mise en page par défaut.
     this.serviceGabarit
       .obtenir({ silencieux: true })
       .pipe(takeUntilDestroyed(inject(DestroyRef)))
       .subscribe({ next: (gabarit) => this.gabarit.set(gabarit), error: () => this.gabarit.set(null) });
   }
 
-  /** Export Word : avec le gabarit du profil s'il existe (et sauf demande contraire), sinon mise en page par défaut. */
+  /**
+   * Export Word : avec le gabarit du profil s'il existe (et sauf demande contraire), sinon mise en page par défaut.
+   * Le gabarit est relu à chaque export : un fichier ajouté, remplacé ou supprimé depuis l'ouverture de l'onglet
+   * est pris en compte.
+   */
   protected async word(avecGabarit = true): Promise<void> {
-    this.exportWord.set(true);
+    this.exportWord.set(avecGabarit ? 'principal' : 'defaut');
     try {
-      const blob =
-        avecGabarit && this.gabarit()
-          ? await remplirGabarit(await firstValueFrom(this.serviceGabarit.telecharger({ silencieux: true })), this.blocs())
-          : await genererDocxCv(this.blocs());
+      let modele: ArrayBuffer | null = null;
+      if (avecGabarit) {
+        const gabarit = await firstValueFrom(this.serviceGabarit.obtenir({ silencieux: true }));
+        this.gabarit.set(gabarit);
+        if (gabarit) {
+          modele = await firstValueFrom(this.serviceGabarit.telecharger({ silencieux: true }));
+        }
+      }
+      const blob = modele ? await remplirGabarit(modele, this.blocs()) : await genererDocxCv(this.blocs());
       telecharger(blob, `${nomFichierCv(this.blocs(), this.poste())}.docx`);
     } catch (erreur) {
       this.echecExport.emit(
@@ -179,7 +205,7 @@ export class OngletCv {
           : 'Le fichier Word n’a pas pu être créé.',
       );
     } finally {
-      this.exportWord.set(false);
+      this.exportWord.set(null);
     }
   }
 

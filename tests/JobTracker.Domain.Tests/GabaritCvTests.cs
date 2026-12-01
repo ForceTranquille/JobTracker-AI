@@ -49,6 +49,17 @@ public class GabaritCvTests
         Assert.Equal("CV.docx", gabarit.NomFichier);
     }
 
+    [Theory]
+    [InlineData(@"C:\Users\rabi\Documents\CV.docx")]
+    [InlineData("dossier/CV.docx")]
+    [InlineData("C\u0007V.docx")]
+    public void Creer_retire_les_dossiers_windows_et_les_caracteres_de_controle(string nom)
+    {
+        var gabarit = GabaritCv.Creer(nom, DocxMinimal());
+
+        Assert.Equal("CV.docx", gabarit.NomFichier);
+    }
+
     [Fact]
     public void Creer_copie_le_contenu_recu()
     {

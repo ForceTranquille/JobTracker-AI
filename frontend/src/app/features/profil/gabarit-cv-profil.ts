@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { messageErreur } from '../../core/http/message-erreur';
@@ -11,7 +21,7 @@ import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
 import { telecharger } from '../candidatures/detail/export-cv';
-import { ErreurGabarit, genererGabaritExemple, verifierGabarit } from '../candidatures/detail/gabarit-cv';
+import { ErreurGabarit, VerificationGabarit, genererGabaritExemple, verifierGabarit } from '../candidatures/detail/gabarit-cv';
 
 /** Taille maximale acceptée par l'API (5 Mo). */
 export const TAILLE_MAX_GABARIT = 5 * 1024 * 1024;
@@ -55,13 +65,23 @@ type Etat = 'chargement' | 'pret' | 'erreur';
             <span class="fichier__icone" aria-hidden="true"><app-icone nom="document" /></span>
             <div class="fichier__texte">
               <p class="fichier__nom">{{ g.nomFichier }}</p>
-              <p class="fichier__meta">{{ taille(g.tailleOctets) }} · ajouté {{ quand(g.modifieLeUtc) }}</p>
+              <p class="fichier__meta">{{ taille(g.tailleOctets) }} · enregistré {{ quand(g.modifieLeUtc) }}</p>
             </div>
             <div class="fichier__actions">
-              <button appBouton variante="fantome" taille="sm" icone="telecharger" type="button" (click)="telechargerGabarit()">
+              <button
+                appBouton
+                variante="fantome"
+                taille="sm"
+                icone="telecharger"
+                type="button"
+                [chargement]="telechargement()"
+                [disabled]="telechargement()"
+                (click)="telechargerGabarit()"
+              >
                 Télécharger
               </button>
               <button
+                id="gabarit-action"
                 appBouton
                 taille="sm"
                 icone="televerser"
@@ -93,6 +113,7 @@ type Etat = 'chargement' | 'pret' | 'erreur';
             </p>
             <div class="vide__actions">
               <button
+                id="gabarit-action"
                 appBouton
                 variante="primaire"
                 icone="televerser"
@@ -113,15 +134,38 @@ type Etat = 'chargement' | 'pret' | 'erreur';
         @if (erreur(); as m) {
           <p class="champ__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
         }
-        @if (balisesAbsentes().length > 0) {
-          <div class="alerte alerte--avertissement" role="status">
-            <app-icone nom="avertissement" />
-            <p>
-              Balises absentes de votre gabarit : <code>{{ balisesAbsentes().join(', ') }}</code>. Le CV sortira sans
-              ces informations : ajoutez-les dans Word, puis remplacez le fichier.
-            </p>
-          </div>
-        }
+        <!-- Région toujours présente : seul son contenu change, pour que les lecteurs d'écran l'annoncent. -->
+        <div class="annonces" role="status">
+          @if (verification(); as v) {
+            @if (v.absentes.length > 0) {
+              <div class="alerte alerte--avertissement">
+                <app-icone nom="avertissement" />
+                <p>
+                  Balises absentes de votre gabarit : <code>{{ v.absentes.join(', ') }}</code>. Le CV sortira sans ces
+                  informations : ajoutez-les dans Word, puis remplacez le fichier.
+                </p>
+              </div>
+            }
+            @if (v.enLigne.length > 0) {
+              <div class="alerte alerte--avertissement">
+                <app-icone nom="avertissement" />
+                <p>
+                  Ces balises partagent leur ligne avec du texte : <code>{{ v.enLigne.join(' ') }}</code>. Placez chacune
+                  seule sur sa ligne, sinon le CV aura des lignes ou des puces vides.
+                </p>
+              </div>
+            }
+            @if (v.conseillees.length > 0) {
+              <div class="alerte alerte--info">
+                <app-icone nom="info" />
+                <p>
+                  Sans <code>{{ v.conseillees.join(' ni ') }}</code>, le titre visé ou les lignes placées avant la
+                  première section ne sortiront pas. C’est voulu ? Alors tout va bien.
+                </p>
+              </div>
+            }
+          }
+        </div>
 
         <details class="aide">
           <summary>Comment préparer mon gabarit ?</summary>
@@ -211,6 +255,10 @@ type Etat = 'chargement' | 'pret' | 'erreur';
       line-height: 1.6;
       overflow-x: auto;
     }
+    .annonces {
+      display: grid;
+      gap: var(--espace-2);
+    }
     .lien {
       padding: 0;
       border: 0;
@@ -233,8 +281,12 @@ export class GabaritCvProfil {
   protected readonly gabarit = signal<GabaritCv | null>(null);
   protected readonly envoi = signal(false);
   protected readonly exemple = signal(false);
+  protected readonly telechargement = signal(false);
   protected readonly erreur = signal<string | null>(null);
-  protected readonly balisesAbsentes = signal<string[]>([]);
+  /** Résultat de la vérification du dernier fichier envoyé (avertissements affichés). */
+  protected readonly verification = signal<VerificationGabarit | null>(null);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injecteur = inject(Injector);
 
   protected readonly guide = [
     '{nom}',
@@ -276,6 +328,13 @@ export class GabaritCvProfil {
       });
   }
 
+  /** Après un envoi ou une suppression, le bouton cliqué disparaît : le focus passe au nouveau bouton principal. */
+  private focaliserAction(): void {
+    afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>('#gabarit-action')?.focus(), {
+      injector: this.injecteur,
+    });
+  }
+
   protected taille(octets: number): string {
     return octets < 1024 * 1024
       ? `${Math.max(1, Math.round(octets / 1024))} Ko`
@@ -304,7 +363,7 @@ export class GabaritCvProfil {
   /** Vérifie le fichier dans le navigateur (extension, taille, balises), puis l'envoie. */
   async envoyer(fichier: File): Promise<void> {
     this.erreur.set(null);
-    this.balisesAbsentes.set([]);
+    this.verification.set(null);
     if (!fichier.name.toLowerCase().endsWith('.docx')) {
       this.erreur.set('Choisissez un document Word au format .docx (pas .doc ni .pdf).');
       return;
@@ -315,9 +374,9 @@ export class GabaritCvProfil {
     }
 
     this.envoi.set(true);
-    let absentes: string[];
+    let verification: VerificationGabarit;
     try {
-      absentes = await verifierGabarit(await fichier.arrayBuffer());
+      verification = await verifierGabarit(await fichier.arrayBuffer());
     } catch (e) {
       this.envoi.set(false);
       this.erreur.set(e instanceof ErreurGabarit ? e.message : 'Ce fichier n’a pas pu être lu.');
@@ -331,8 +390,9 @@ export class GabaritCvProfil {
         next: (gabarit) => {
           this.envoi.set(false);
           this.gabarit.set(gabarit);
-          this.balisesAbsentes.set(absentes);
+          this.verification.set(verification);
           this.notifications.succes('Gabarit enregistré : vos CV adaptés suivront cette mise en page.');
+          this.focaliserAction();
         },
         error: (e: unknown) => {
           this.envoi.set(false);
@@ -343,16 +403,21 @@ export class GabaritCvProfil {
 
   protected telechargerGabarit(): void {
     const gabarit = this.gabarit();
-    if (!gabarit) return;
+    if (!gabarit || this.telechargement()) return;
+    this.telechargement.set(true);
     this.service
       .telecharger()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((contenu) =>
-        telecharger(
-          new Blob([contenu], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
-          gabarit.nomFichier,
-        ),
-      );
+      .subscribe({
+        next: (contenu) => {
+          this.telechargement.set(false);
+          telecharger(
+            new Blob([contenu], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
+            gabarit.nomFichier,
+          );
+        },
+        error: () => this.telechargement.set(false),
+      });
   }
 
   protected async telechargerExemple(): Promise<void> {
@@ -382,8 +447,9 @@ export class GabaritCvProfil {
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe(() => {
             this.gabarit.set(null);
-            this.balisesAbsentes.set([]);
+            this.verification.set(null);
             this.notifications.succes('Gabarit supprimé.');
+            this.focaliserAction();
           });
       });
   }
