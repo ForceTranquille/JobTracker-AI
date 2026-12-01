@@ -382,30 +382,6 @@ export interface ProchaineEtapeRadar {
   le: DateIso | null;
 }
 
-/** Relation LinkedIn qui travaille dans une entreprise. */
-export interface ContactLinkedIn {
-  nomComplet: string;
-  poste: string | null;
-  url: string | null;
-  /** Entreprise telle qu'écrite sur LinkedIn (peut différer du nom de la carte : « Groupe CGI » pour « CGI »). */
-  entreprise: string | null;
-}
-
-export interface ContactsEntreprise {
-  nom: string;
-  contacts: ContactLinkedIn[];
-}
-
-export interface ResumeContacts {
-  nombre: number;
-  importeLeUtc: DateHeureUtc | null;
-}
-
-export interface ImportContacts {
-  nombreImportes: number;
-  nombreIgnores: number;
-}
-
 export interface ContratPublic {
   fournisseur: string;
   acheteur: string | null;

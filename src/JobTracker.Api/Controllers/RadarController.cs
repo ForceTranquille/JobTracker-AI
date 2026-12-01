@@ -1,8 +1,6 @@
-using System.Text;
 using JobTracker.Api.Contracts;
 using JobTracker.Application.Dtos;
 using JobTracker.Application.Features.Radar.AjouterFavori;
-using JobTracker.Application.Features.Radar.Contacts;
 using JobTracker.Application.Features.Radar.Contrats;
 using JobTracker.Application.Features.Radar.CourrielSpontane;
 using JobTracker.Application.Features.Radar.ListerCodesCnp;
@@ -187,63 +185,6 @@ public sealed class RadarController(ISender sender) : ControllerBase
     public async Task<ActionResult<CourrielSpontaneDto>> RedigerCourriel(Guid id, CancellationToken cancellationToken)
         => Ok(await sender.Send(new RedigerCourrielSpontaneCommand(id), cancellationToken));
 
-    /// <summary>Importe l'export « Connections.csv » de LinkedIn (formulaire multipart, champ <c>fichier</c>).</summary>
-    /// <param name="fichier">Fichier CSV de 5 Mo au plus.</param>
-    /// <param name="cancellationToken">Jeton d'annulation.</param>
-    /// <response code="200">Relations importées (l'import précédent est remplacé).</response>
-    /// <response code="400">Fichier absent, trop gros ou qui n'est pas l'export attendu.</response>
-    [HttpPut("contacts")]
-    [Consumes("multipart/form-data")]
-    [RequestSizeLimit(TailleMaxContacts + (64 * 1024))]
-    [RequestFormLimits(MultipartBodyLengthLimit = TailleMaxContacts + (64 * 1024))]
-    [ProducesResponseType(typeof(ImportContactsDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<ImportContactsDto>> ImporterContacts(IFormFile? fichier, CancellationToken cancellationToken)
-    {
-        if (fichier is null || fichier.Length == 0 || fichier.Length > TailleMaxContacts)
-        {
-            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
-            {
-                ["fichier"] = ["Choisissez le fichier Connections.csv de votre export LinkedIn (5 Mo au plus)."],
-            }));
-        }
-
-        using var lecteur = new StreamReader(fichier.OpenReadStream(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        var contenu = await lecteur.ReadToEndAsync(cancellationToken);
-        return Ok(await sender.Send(new ImporterContactsLinkedInCommand(contenu), cancellationToken));
-    }
-
-    /// <summary>Nombre de relations LinkedIn importées et date de l'import.</summary>
-    /// <param name="cancellationToken">Jeton d'annulation.</param>
-    /// <response code="200">Résumé (0 relation si rien n'a été importé).</response>
-    [HttpGet("contacts")]
-    [ProducesResponseType(typeof(ResumeContactsDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<ResumeContactsDto>> ResumerContacts(CancellationToken cancellationToken)
-        => Ok(await sender.Send(new ResumerContactsLinkedInQuery(), cancellationToken));
-
-    /// <summary>Supprime toutes les relations LinkedIn importées.</summary>
-    /// <param name="cancellationToken">Jeton d'annulation.</param>
-    /// <response code="204">Relations supprimées.</response>
-    [HttpDelete("contacts")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> SupprimerContacts(CancellationToken cancellationToken)
-    {
-        await sender.Send(new SupprimerContactsLinkedInCommand(), cancellationToken);
-        return NoContent();
-    }
-
-    /// <summary>Relations LinkedIn qui travaillent dans chacune des entreprises données.</summary>
-    /// <param name="requete">Noms des entreprises (200 au plus).</param>
-    /// <param name="cancellationToken">Jeton d'annulation.</param>
-    /// <response code="200">Entreprises où au moins une relation travaille.</response>
-    [HttpPost("contacts/correspondances")]
-    [ProducesResponseType(typeof(IReadOnlyList<ContactsEntrepriseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<IReadOnlyList<ContactsEntrepriseDto>>> ContactsDansEntreprises(
-        NomsEntreprisesRequete requete,
-        CancellationToken cancellationToken)
-        => Ok(await sender.Send(new ContactsDansEntreprisesQuery(requete.Noms ?? []), cancellationToken));
-
     /// <summary>Contrats publics récents (SEAO) obtenus par chacune des entreprises données.</summary>
     /// <param name="requete">Noms des entreprises (200 au plus).</param>
     /// <param name="cancellationToken">Jeton d'annulation.</param>
@@ -253,7 +194,4 @@ public sealed class RadarController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<SignalContratsDto>> Contrats(NomsEntreprisesRequete requete, CancellationToken cancellationToken)
         => Ok(await sender.Send(new SignalerContratsPublicsQuery(requete.Noms ?? []), cancellationToken));
-
-    /// <summary>Taille maximale du fichier des relations LinkedIn : 5 Mo.</summary>
-    private const int TailleMaxContacts = 5 * 1024 * 1024;
 }

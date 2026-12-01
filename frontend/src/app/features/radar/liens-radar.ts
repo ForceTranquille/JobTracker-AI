@@ -3,7 +3,7 @@
  * RH, page carrières, et libellé de la tendance des offres. Aucun service payant, aucune donnée envoyée ailleurs
  * que sur le site visé, au clic.
  */
-import { ContactLinkedIn, ContratPublic } from '../../core/models/api.models';
+import { ContratPublic } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 
 /** Recherche de personnes sur LinkedIn (connexion requise côté LinkedIn). */
@@ -19,6 +19,14 @@ export function lienRecruteur(entreprise: string): string {
 /** Recherche LinkedIn de la direction des ressources humaines de l'entreprise. */
 export function lienRh(entreprise: string): string {
   return recherchePersonnes(`ressources humaines ${entreprise.trim()}`);
+}
+
+/**
+ * Vos relations directes (1er niveau) qui mentionnent l'entreprise sur leur profil : la recherche est faite par
+ * LinkedIn, donc toujours à jour, sans rien importer (l'export LinkedIn ne contient plus l'entreprise des relations).
+ */
+export function lienRelations(entreprise: string): string {
+  return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(entreprise.trim())}&network=%5B%22F%22%5D`;
 }
 
 /** Page de l'entreprise sur LinkedIn (recherche d'entreprises). */
@@ -65,26 +73,6 @@ export const ORDRE_STATUTS: readonly StatutRadar[] = ['AContacter', 'Contactee',
 function memeNom(a: string, b: string): boolean {
   const simple = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   return simple(a) === simple(b);
-}
-
-/**
- * « Vous connaissez Julie Roy », « … Julie Roy et Marc Tremblay », « … Julie Roy, Marc Tremblay et 2 autres ».
- * Si l'entreprise notée sur LinkedIn s'écrit autrement que celle de la carte, elle est précisée (« chez Groupe
- * CGI ») pour que la correspondance puisse être vérifiée d'un coup d'œil.
- */
-export function libelleContacts(contacts: readonly ContactLinkedIn[], nomEntreprise = ''): string | null {
-  if (contacts.length === 0) return null;
-  const noms = contacts.map((c) => c.nomComplet);
-  const autres = noms.length - 2;
-  const qui =
-    noms.length === 1
-      ? noms[0]
-      : noms.length === 2
-        ? `${noms[0]} et ${noms[1]}`
-        : `${noms[0]}, ${noms[1]} et ${autres} ${autres > 1 ? 'autres' : 'autre'}`;
-  const ecrite = contacts[0].entreprise;
-  const chez = ecrite && nomEntreprise && !memeNom(ecrite, nomEntreprise) ? ` (chez ${ecrite})` : '';
-  return `Vous connaissez ${qui}${chez}`;
 }
 
 const MONTANT = new Intl.NumberFormat('fr-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });

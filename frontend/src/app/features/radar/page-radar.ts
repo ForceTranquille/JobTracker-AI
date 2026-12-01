@@ -14,19 +14,15 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { filter, switchMap } from 'rxjs';
 
 import { messageErreur } from '../../core/http/message-erreur';
 import {
   CodeCnp,
-  ContactLinkedIn,
   ContratPublic,
   EntrepriseRadar,
   EvenementRadar,
-  ImportContacts,
   RechercheRadar,
   ResultatRadar,
-  ResumeContacts,
 } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 import { ServiceNotifications } from '../../core/notifications/service-notifications';
@@ -38,7 +34,6 @@ import { EntetePage } from '../../shared/ui/entete-page';
 import { EtatVide } from '../../shared/ui/etat-vide';
 import { Icone } from '../../shared/ui/icone';
 import { Onglet, Onglets } from '../../shared/ui/onglets';
-import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
 import { Squelette } from '../../shared/ui/squelette';
 import { LIBELLES_PAYS } from '../veilles/pays';
 import { CarteEntrepriseRadar, CarteRadar } from './carte-entreprise-radar';
@@ -86,7 +81,6 @@ export class PageRadar {
   private readonly service = inject(ServiceRadar);
   private readonly dialogue = inject(Dialog);
   private readonly notifications = inject(ServiceNotifications);
-  private readonly confirmation = inject(ServiceConfirmation);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -113,17 +107,10 @@ export class PageRadar {
   protected readonly filtreStatut = signal<StatutRadar | 'tous'>('tous');
 
   /** Relations LinkedIn et contrats publics par entreprise (clé : nom en minuscules). */
-  protected readonly contactsParNom = signal<ReadonlyMap<string, ContactLinkedIn[]>>(new Map());
   protected readonly contratsParNom = signal<ReadonlyMap<string, ContratPublic>>(new Map());
   protected readonly erreurContrats = signal<string | null>(null);
-  protected readonly resumeContacts = signal<ResumeContacts | null>(null);
-  protected readonly importContacts = signal(false);
-  protected readonly messageContacts = signal<string | null>(null);
-  /** Noms déjà demandés, un ensemble par signal : les relations ne sont demandées qu'une fois le résumé connu. */
-  private readonly nomsContacts = new Set<string>();
+  /** Noms déjà demandés au signal des contrats publics. */
   private readonly nomsContrats = new Set<string>();
-  /** Change à chaque import ou suppression : une réponse de relations arrivée après est ignorée. */
-  private generationContacts = 0;
 
   protected readonly formulaire = this.fb.group({
     lieu: ['Montréal'],
@@ -215,7 +202,6 @@ export class PageRadar {
           }
         : undefined,
     );
-    this.chargerResumeContacts();
     // Une ville du Québec n'a pas de sens hors du Canada : elle est retirée quand le pays change.
     // Les villes suggérées suivent le pays ; une ville d'un autre pays est retirée du champ.
     this.formulaire.controls.pays.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pays) => {
@@ -364,16 +350,8 @@ export class PageRadar {
       });
   }
 
-  protected contactsDe(nom: string): ContactLinkedIn[] {
-    return this.contactsParNom().get(nom.toLowerCase()) ?? [];
-  }
-
   protected contratDe(nom: string): ContratPublic | null {
     return this.contratsParNom().get(nom.toLowerCase()) ?? null;
-  }
-
-  protected quand(date: string): string {
-    return dateRelative(date);
   }
 
   /** Noms nouveaux pour un signal (dédoublonnés, au plus 200), aussitôt marqués comme demandés. */
@@ -383,49 +361,12 @@ export class PageRadar {
     return nouveaux;
   }
 
-  /** Entreprises affichées dans les deux onglets. */
-  private nomsAffiches(): string[] {
-    return [...(this.resultat()?.entreprises.map((e) => e.nom) ?? []), ...(this.favoris()?.map((f) => f.nom) ?? [])];
-  }
-
   /**
-   * Signaux des entreprises affichées : relations LinkedIn et contrats publics récents. Chaque nom n'est demandé
-   * qu'une fois par signal ; un signal indisponible n'empêche rien (requêtes silencieuses).
+   * Signal des entreprises affichées : contrats publics récents. Chaque nom n'est demandé qu'une fois ; un signal
+   * indisponible n'empêche rien (requête silencieuse).
    */
   private chargerSignaux(noms: string[]): void {
-    this.chargerContacts(noms);
     this.chargerContrats(noms);
-  }
-
-  /**
-   * Relations LinkedIn des entreprises : seulement si des relations ont été importées. Tant que le résumé n'est pas
-   * arrivé, rien n'est marqué comme demandé ; il redemande lui-même les entreprises affichées à son arrivée.
-   */
-  private chargerContacts(noms: readonly string[]): void {
-    if (!this.resumeContacts()?.nombre) return;
-    const nouveaux = this.nouveauxNoms(noms, this.nomsContacts);
-    if (nouveaux.length === 0) return;
-    const generation = this.generationContacts;
-    this.service
-      .contactsDans(nouveaux)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (liste) =>
-          generation === this.generationContacts &&
-          this.contactsParNom.update((carte) => {
-            const copie = new Map(carte);
-            liste.forEach((e) => copie.set(e.nom.toLowerCase(), e.contacts));
-            return copie;
-          }),
-        error: () => generation === this.generationContacts && nouveaux.forEach((n) => this.nomsContacts.delete(n.toLowerCase())),
-      });
-  }
-
-  /** Oublie les relations affichées (après un import ou une suppression). */
-  private oublierContacts(): void {
-    this.generationContacts++;
-    this.nomsContacts.clear();
-    this.contactsParNom.set(new Map());
   }
 
   private chargerContrats(noms: readonly string[]): void {
@@ -444,76 +385,6 @@ export class PageRadar {
           });
         },
         error: () => nouveaux.forEach((n) => this.nomsContrats.delete(n.toLowerCase())),
-      });
-  }
-
-  /** Résumé des relations importées ; s'il y en a, les relations des entreprises déjà affichées sont demandées. */
-  private chargerResumeContacts(): void {
-    this.service
-      .resumeContacts()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (resume) => {
-          this.resumeContacts.set(resume);
-          this.chargerContacts(this.nomsAffiches());
-        },
-        error: () => undefined,
-      });
-  }
-
-  protected choisirContacts(selecteur: HTMLInputElement): void {
-    this.messageContacts.set(null);
-    selecteur.click();
-  }
-
-  /** Importe Connections.csv puis redemande les relations des entreprises affichées. */
-  protected fichierContacts(evenement: Event): void {
-    const champ = evenement.target as HTMLInputElement;
-    const fichier = champ.files?.[0];
-    champ.value = '';
-    if (!fichier) return;
-    if (!fichier.name.toLowerCase().endsWith('.csv')) {
-      this.messageContacts.set('Choisissez le fichier Connections.csv de votre export LinkedIn.');
-      return;
-    }
-    this.importContacts.set(true);
-    this.service
-      .importerContacts(fichier, { silencieux: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (bilan) => {
-          this.importContacts.set(false);
-          this.notifications.succes(messageImport(bilan));
-          // Le nombre est connu tout de suite : les relations sont redemandées sans attendre le résumé.
-          this.resumeContacts.set({ nombre: bilan.nombreImportes, importeLeUtc: new Date().toISOString() });
-          this.oublierContacts();
-          this.chargerContacts(this.nomsAffiches());
-        },
-        error: (e: unknown) => {
-          this.importContacts.set(false);
-          this.messageContacts.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'Le fichier n’a pas pu être importé.');
-        },
-      });
-  }
-
-  protected supprimerContacts(): void {
-    const n = this.resumeContacts()?.nombre ?? 0;
-    this.confirmation
-      .confirmer({
-        titre: 'Supprimer vos relations LinkedIn ?',
-        message: `Les ${n} ${n > 1 ? 'relations importées seront supprimées' : 'relation importée sera supprimée'} de JobTracker. Vous pourrez réimporter Connections.csv à tout moment.`,
-        libelleConfirmer: 'Supprimer',
-        danger: true,
-      })
-      .pipe(
-        filter(Boolean),
-        switchMap(() => this.service.supprimerContacts()),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(() => {
-        this.resumeContacts.set({ nombre: 0, importeLeUtc: null });
-        this.oublierContacts();
-        this.notifications.succes('Relations LinkedIn supprimées.');
       });
   }
 
@@ -536,14 +407,6 @@ function derniereEtape(favori: EntrepriseRadar): string | null {
     .filter((e) => !e.automatique)
     .reduce<EvenementRadar | null>((max, e) => (!max || e.survenuLeUtc > max.survenuLeUtc ? e : max), null);
   return derniere ? `${titreEtape(derniere)}, ${dateRelative(derniere.survenuLeUtc)}` : null;
-}
-
-/** « 312 relations LinkedIn importées (4 lignes ignorées). » */
-export function messageImport(bilan: ImportContacts): string {
-  const importees = `${bilan.nombreImportes} ${bilan.nombreImportes > 1 ? 'relations LinkedIn importées' : 'relation LinkedIn importée'}`;
-  if (bilan.nombreIgnores === 0) return `${importees}.`;
-  const ignorees = `${bilan.nombreIgnores} ${bilan.nombreIgnores > 1 ? 'lignes ignorées' : 'ligne ignorée'}, sans nom`;
-  return `${importees} (${ignorees}).`;
 }
 
 /** Favori tel qu'il vient d'être créé, en attendant la liste relue depuis l'API. */
