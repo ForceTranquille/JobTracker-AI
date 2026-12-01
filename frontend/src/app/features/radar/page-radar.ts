@@ -15,10 +15,19 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { messageErreur } from '../../core/http/message-erreur';
-import { CodeCnp, EntrepriseRadar, RechercheRadar, ResultatRadar } from '../../core/models/api.models';
+import {
+  CodeCnp,
+  ContactLinkedIn,
+  ContratPublic,
+  EntrepriseRadar,
+  RechercheRadar,
+  ResultatRadar,
+  ResumeContacts,
+} from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 import { ServiceNotifications } from '../../core/notifications/service-notifications';
 import { ServiceRadar } from '../../core/services/radar.service';
+import { dateRelative } from '../../shared/dates';
 import { LIBELLES_STATUT_RADAR } from '../../shared/libelles';
 import { Bouton } from '../../shared/ui/bouton';
 import { EntetePage } from '../../shared/ui/entete-page';
@@ -31,12 +40,25 @@ import { CarteEntrepriseRadar, CarteRadar } from './carte-entreprise-radar';
 import { DialogueFicheRadar, ResultatFiche } from './dialogue-fiche-radar';
 import { ORDRE_STATUTS } from './liens-radar';
 
-/** Villes proposées dans le champ Région (saisie libre possible). */
-export const VILLES_RADAR = [
-  'Montréal', 'Laval', 'Longueuil', 'Terrebonne', 'Joliette', 'Repentigny', 'Mascouche', 'Saint-Jérôme',
-  'Blainville', 'Boucherville', 'Brossard', 'Québec', 'Lévis', 'Trois-Rivières', 'Sherbrooke', 'Gatineau',
-  'Drummondville', 'Saint-Hyacinthe', 'Granby', 'Saguenay', 'Rimouski',
-];
+/** Villes proposées dans le champ Région, par pays (saisie libre possible). */
+export const VILLES_PAR_PAYS: Readonly<Record<string, readonly string[]>> = {
+  ca: [
+    'Montréal', 'Laval', 'Longueuil', 'Terrebonne', 'Joliette', 'Repentigny', 'Mascouche', 'Saint-Jérôme',
+    'Blainville', 'Boucherville', 'Brossard', 'Québec', 'Lévis', 'Trois-Rivières', 'Sherbrooke', 'Gatineau',
+    'Drummondville', 'Saint-Hyacinthe', 'Granby', 'Saguenay', 'Rimouski', 'Ottawa', 'Toronto', 'Vancouver', 'Calgary',
+  ],
+  us: ['New York', 'Boston', 'San Francisco', 'Seattle', 'Austin', 'Chicago', 'Los Angeles', 'Miami', 'Washington'],
+  fr: ['Paris', 'Lyon', 'Marseille', 'Toulouse', 'Bordeaux', 'Lille', 'Nantes', 'Nice', 'Strasbourg', 'Montpellier'],
+  be: ['Bruxelles', 'Anvers', 'Gand', 'Liège', 'Namur', 'Charleroi'],
+  ch: ['Genève', 'Lausanne', 'Zurich', 'Berne', 'Bâle', 'Neuchâtel'],
+  ma: ['Casablanca', 'Rabat', 'Tanger', 'Marrakech', 'Fès', 'Agadir', 'Kénitra', 'Oujda', 'Meknès'],
+  ae: ['Dubaï', 'Abou Dabi', 'Charjah'],
+  sa: ['Riyad', 'Djeddah', 'Dammam', 'Khobar'],
+  qa: ['Doha'],
+};
+
+/** Villes du Canada (compatibilité avec les usages existants). */
+export const VILLES_RADAR = VILLES_PAR_PAYS['ca'];
 
 /** Pays proposés dans la recherche (les plus utiles en premier). */
 const PAYS_RADAR = ['ca', 'us', 'fr', 'be', 'ch', 'ma', 'ae', 'sa', 'qa'];
@@ -65,7 +87,8 @@ export class PageRadar {
   /** Numéro de la dernière demande de favoris : une réponse plus ancienne est ignorée. */
   private demandeFavoris = 0;
 
-  protected readonly villes = VILLES_RADAR;
+  /** Villes suggérées pour le pays choisi. */
+  protected readonly villes = signal<readonly string[]>(VILLES_PAR_PAYS['ca']);
   protected readonly pays = PAYS_RADAR.map((code) => ({ code, libelle: LIBELLES_PAYS[code] ?? code }));
   protected readonly libellesStatut = LIBELLES_STATUT_RADAR;
 
@@ -79,6 +102,15 @@ export class PageRadar {
   protected readonly erreurFavoris = signal(false);
   protected readonly ajoutsEnCours = signal<ReadonlySet<string>>(new Set());
   protected readonly filtreStatut = signal<StatutRadar | 'tous'>('tous');
+
+  /** Relations LinkedIn et contrats publics par entreprise (clé : nom en minuscules). */
+  protected readonly contactsParNom = signal<ReadonlyMap<string, ContactLinkedIn[]>>(new Map());
+  protected readonly contratsParNom = signal<ReadonlyMap<string, ContratPublic>>(new Map());
+  protected readonly erreurContrats = signal<string | null>(null);
+  protected readonly resumeContacts = signal<ResumeContacts | null>(null);
+  protected readonly importContacts = signal(false);
+  protected readonly messageContacts = signal<string | null>(null);
+  private readonly nomsDejaSignales = new Set<string>();
 
   protected readonly formulaire = this.fb.group({
     lieu: ['Montréal'],
@@ -157,9 +189,15 @@ export class PageRadar {
   constructor() {
     this.service.codesCnp().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((codes) => this.codesCnp.set(codes));
     this.chargerFavoris();
+    this.chargerResumeContacts();
     // Une ville du Québec n'a pas de sens hors du Canada : elle est retirée quand le pays change.
+    // Les villes suggérées suivent le pays ; une ville d'un autre pays est retirée du champ.
     this.formulaire.controls.pays.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pays) => {
-      if (pays !== 'ca' && VILLES_RADAR.includes(this.formulaire.controls.lieu.value.trim())) {
+      const villes = VILLES_PAR_PAYS[pays] ?? [];
+      this.villes.set(villes);
+      const lieu = this.formulaire.controls.lieu.value.trim();
+      const ailleurs = Object.entries(VILLES_PAR_PAYS).some(([code, liste]) => code !== pays && liste.includes(lieu));
+      if (lieu && ailleurs && !villes.includes(lieu)) {
         this.formulaire.controls.lieu.setValue('');
       }
     });
@@ -175,6 +213,7 @@ export class PageRadar {
         next: (favoris) => {
           if (demande !== this.demandeFavoris) return;
           this.favoris.set(favoris);
+          this.chargerSignaux(favoris.map((f) => f.nom));
           apres?.();
         },
         error: () => {
@@ -197,6 +236,7 @@ export class PageRadar {
         next: (resultat) => {
           this.resultat.set(resultat);
           this.etat.set('resultats');
+          this.chargerSignaux(resultat.entreprises.map((e) => e.nom));
           // Les favoris retrouvés ont un nouveau nombre d'offres (tendance) : la liste est rechargée.
           if (resultat.entreprises.some((e) => e.favoriId)) {
             this.chargerFavoris();
@@ -275,9 +315,9 @@ export class PageRadar {
       .closed.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((resultat) => {
         if (!resultat) return;
-        if (resultat.action === 'enregistre') {
+        if (resultat.action === 'enregistre' || resultat.action === 'actualise') {
           this.favoris.update((liste) => liste?.map((f) => (f.id === resultat.favori.id ? resultat.favori : f)) ?? null);
-          this.notifications.succes('Fiche enregistrée.');
+          if (resultat.action === 'enregistre') this.notifications.succes('Fiche enregistrée.');
           return;
         }
         this.favoris.update((liste) => liste?.filter((f) => f.id !== resultat.id) ?? null);
@@ -292,6 +332,119 @@ export class PageRadar {
           });
         }
       });
+  }
+
+  protected contactsDe(nom: string): ContactLinkedIn[] {
+    return this.contactsParNom().get(nom.toLowerCase()) ?? [];
+  }
+
+  protected contratDe(nom: string): ContratPublic | null {
+    return this.contratsParNom().get(nom.toLowerCase()) ?? null;
+  }
+
+  protected quand(date: string): string {
+    return dateRelative(date);
+  }
+
+  /**
+   * Signaux des entreprises affichées : relations LinkedIn et contrats publics récents. Chaque nom n'est demandé
+   * qu'une fois ; un signal indisponible n'empêche rien (requêtes silencieuses).
+   */
+  private chargerSignaux(noms: string[]): void {
+    const nouveaux = [...new Set(noms.map((n) => n.trim()).filter((n) => n && !this.nomsDejaSignales.has(n.toLowerCase())))].slice(0, 200);
+    if (nouveaux.length === 0) return;
+    nouveaux.forEach((n) => this.nomsDejaSignales.add(n.toLowerCase()));
+
+    if (this.resumeContacts()?.nombre) {
+      this.service
+        .contactsDans(nouveaux)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (liste) =>
+            this.contactsParNom.update((carte) => {
+              const copie = new Map(carte);
+              liste.forEach((e) => copie.set(e.nom.toLowerCase(), e.contacts));
+              return copie;
+            }),
+          error: () => undefined,
+        });
+    }
+
+    this.service
+      .contrats(nouveaux)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (signal) => {
+          this.erreurContrats.set(signal.erreur);
+          this.contratsParNom.update((carte) => {
+            const copie = new Map(carte);
+            signal.entreprises.forEach((e) => e.contrats[0] && copie.set(e.nom.toLowerCase(), e.contrats[0]));
+            return copie;
+          });
+        },
+        error: () => undefined,
+      });
+  }
+
+  private chargerResumeContacts(): void {
+    this.service
+      .resumeContacts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (resume) => this.resumeContacts.set(resume), error: () => undefined });
+  }
+
+  protected choisirContacts(selecteur: HTMLInputElement): void {
+    this.messageContacts.set(null);
+    selecteur.click();
+  }
+
+  /** Importe Connections.csv puis redemande les relations des entreprises affichées. */
+  protected fichierContacts(evenement: Event): void {
+    const champ = evenement.target as HTMLInputElement;
+    const fichier = champ.files?.[0];
+    champ.value = '';
+    if (!fichier) return;
+    if (!fichier.name.toLowerCase().endsWith('.csv')) {
+      this.messageContacts.set('Choisissez le fichier Connections.csv de votre export LinkedIn.');
+      return;
+    }
+    this.importContacts.set(true);
+    this.service
+      .importerContacts(fichier, { silencieux: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (bilan) => {
+          this.importContacts.set(false);
+          this.notifications.succes(`${bilan.nombreImportes} relations LinkedIn importées.`);
+          this.chargerResumeContacts();
+          this.reinitialiserSignaux();
+        },
+        error: (e: unknown) => {
+          this.importContacts.set(false);
+          this.messageContacts.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'Le fichier n’a pas pu être importé.');
+        },
+      });
+  }
+
+  protected supprimerContacts(): void {
+    this.service
+      .supprimerContacts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.resumeContacts.set({ nombre: 0, importeLeUtc: null });
+        this.contactsParNom.set(new Map());
+        this.notifications.succes('Relations LinkedIn supprimées.');
+      });
+  }
+
+  /** Après un import, les relations de toutes les entreprises affichées sont redemandées. */
+  private reinitialiserSignaux(): void {
+    this.nomsDejaSignales.clear();
+    this.contactsParNom.set(new Map());
+    // Le résumé arrive juste après : on attend un peu qu'il indique des relations avant de redemander.
+    setTimeout(() => {
+      this.chargerSignaux([...(this.resultat()?.entreprises.map((e) => e.nom) ?? []), ...(this.favoris()?.map((f) => f.nom) ?? [])]);
+    }, 300);
   }
 
   protected enAjout(nom: string): boolean {

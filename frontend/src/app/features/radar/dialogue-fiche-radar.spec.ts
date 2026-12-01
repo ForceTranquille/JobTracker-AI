@@ -106,6 +106,45 @@ describe('DialogueFicheRadar', () => {
     expect(fermer).toHaveBeenCalledWith({ action: 'retire', id: 'f1' });
   });
 
+  it('note une démarche dans la chronologie et la transmet à la fermeture', async () => {
+    const champ = racine.querySelector<HTMLInputElement>('#fiche-demarche')!;
+    champ.value = 'Appel avec Julie';
+    champ.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Ajouter')!.click();
+
+    const requete = http.expectOne((r) => r.method === 'POST' && r.url === '/api/radar/favoris/f1/demarches');
+    expect(requete.request.body).toEqual({ description: 'Appel avec Julie' });
+    requete.flush({ id: 'e1', description: 'Appel avec Julie', automatique: false, survenuLeUtc: new Date().toISOString() });
+    await fixture.whenStable();
+
+    expect(racine.querySelector('.chronologie')?.textContent).toContain('Appel avec Julie');
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Annuler')!.click();
+    expect(fermer).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'actualise', favori: expect.objectContaining({ evenements: [expect.objectContaining({ id: 'e1' })] }) }),
+    );
+  });
+
+  it('rédige un courriel spontané et propose de l’ouvrir dans la messagerie', async () => {
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Rédiger un courriel'))!.click();
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/radar/favoris/f1/courriel').flush({
+      objet: 'Candidature spontanée – Développeur .NET', corps: 'Bonjour,\n\nMerci.', destinataire: 'julie@exemple.test',
+    });
+    await fixture.whenStable();
+
+    expect(racine.querySelector('.courriel__objet')?.textContent).toContain('Candidature spontanée – Développeur .NET');
+    const lien = [...racine.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Ouvrir dans ma messagerie'))!;
+    expect(lien.getAttribute('href')).toBe(
+      'mailto:julie%40exemple.test?subject=Candidature%20spontan%C3%A9e%20%E2%80%93%20D%C3%A9veloppeur%20.NET&body=Bonjour%2C%0A%0AMerci.',
+    );
+  });
+
+  it('fermer sans rien changer ne transmet rien', () => {
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Annuler')!.click();
+
+    expect(fermer).toHaveBeenCalledWith(undefined);
+  });
+
   it('ne retire rien si la confirmation est refusée', async () => {
     confirmer.mockReturnValue(of(false));
 

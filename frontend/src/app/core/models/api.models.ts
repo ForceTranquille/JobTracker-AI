@@ -354,6 +354,58 @@ export interface EntrepriseRadar {
   offresVuesLeUtc: DateHeureUtc | null;
   createdAtUtc: DateHeureUtc;
   updatedAtUtc: DateHeureUtc | null;
+  /** Chronologie, la plus récente d'abord (absente d'un favori pas encore relu). */
+  evenements?: EvenementRadar[];
+}
+
+/** Étape de la chronologie d'un favori. */
+export interface EvenementRadar {
+  id: string;
+  description: string;
+  automatique: boolean;
+  survenuLeUtc: DateHeureUtc;
+}
+
+/** Relation LinkedIn qui travaille dans une entreprise. */
+export interface ContactLinkedIn {
+  nomComplet: string;
+  poste: string | null;
+  url: string | null;
+}
+
+export interface ContactsEntreprise {
+  nom: string;
+  contacts: ContactLinkedIn[];
+}
+
+export interface ResumeContacts {
+  nombre: number;
+  importeLeUtc: DateHeureUtc | null;
+}
+
+export interface ImportContacts {
+  nombreImportes: number;
+  nombreIgnores: number;
+}
+
+export interface ContratPublic {
+  fournisseur: string;
+  acheteur: string | null;
+  titre: string | null;
+  montant: number | null;
+  date: DateIso | null;
+}
+
+export interface SignalContrats {
+  entreprises: { nom: string; contrats: ContratPublic[] }[];
+  source: string | null;
+  erreur: string | null;
+}
+
+export interface CourrielSpontane {
+  objet: string;
+  corps: string;
+  destinataire: string | null;
 }
 
 export interface AjouterFavoriRadarRequete {

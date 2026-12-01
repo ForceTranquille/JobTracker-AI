@@ -6,11 +6,17 @@ import { OptionsRequete, contexteOptions } from '../http/contexte-http';
 import {
   AjouterFavoriRadarRequete,
   CodeCnp,
+  ContactsEntreprise,
+  CourrielSpontane,
   EntrepriseRadar,
+  EvenementRadar,
   IdentifiantRessource,
+  ImportContacts,
   ModifierFavoriRadarRequete,
   RechercheRadar,
   RechercheRadarRequete,
+  ResumeContacts,
+  SignalContrats,
 } from '../models/api.models';
 
 /** Radar d'embauche : recherche des entreprises qui recrutent et entreprises gardées sous le radar. */
@@ -42,5 +48,37 @@ export class ServiceRadar {
 
   supprimerFavori(id: string, options?: OptionsRequete): Observable<void> {
     return this.http.delete<void>(`${this.url}/favoris/${id}`, { context: contexteOptions(options) });
+  }
+
+  noterDemarche(id: string, description: string, options?: OptionsRequete): Observable<EvenementRadar> {
+    return this.http.post<EvenementRadar>(`${this.url}/favoris/${id}/demarches`, { description }, { context: contexteOptions(options) });
+  }
+
+  redigerCourriel(id: string, options?: OptionsRequete): Observable<CourrielSpontane> {
+    return this.http.post<CourrielSpontane>(`${this.url}/favoris/${id}/courriel`, null, { context: contexteOptions(options) });
+  }
+
+  resumeContacts(): Observable<ResumeContacts> {
+    return this.http.get<ResumeContacts>(`${this.url}/contacts`);
+  }
+
+  importerContacts(fichier: File, options?: OptionsRequete): Observable<ImportContacts> {
+    const formulaire = new FormData();
+    formulaire.append('fichier', fichier, fichier.name);
+    return this.http.put<ImportContacts>(`${this.url}/contacts`, formulaire, { context: contexteOptions(options) });
+  }
+
+  supprimerContacts(): Observable<void> {
+    return this.http.delete<void>(`${this.url}/contacts`);
+  }
+
+  /** Relations LinkedIn par entreprise ; silencieux : un signal manquant ne doit pas gêner la page. */
+  contactsDans(noms: string[]): Observable<ContactsEntreprise[]> {
+    return this.http.post<ContactsEntreprise[]>(`${this.url}/contacts/correspondances`, { noms }, { context: contexteOptions({ silencieux: true }) });
+  }
+
+  /** Contrats publics récents par entreprise (SEAO) ; silencieux, pour la même raison. */
+  contrats(noms: string[]): Observable<SignalContrats> {
+    return this.http.post<SignalContrats>(`${this.url}/contrats`, { noms }, { context: contexteOptions({ silencieux: true }) });
   }
 }
