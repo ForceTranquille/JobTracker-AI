@@ -202,6 +202,7 @@ public class RadarHandlersTests
     [InlineData("21232", null, "ae", new[] { "software developer", "software programmer", ".NET developer" })]
     [InlineData("21232", null, "ma", new[] { "développeur logiciel", "programmeur", "software developer" })]
     [InlineData("21234", "banque", "fr", new[] { "développeur web banque", "développeur full stack banque", "web developer banque" })]
+    [InlineData("21222", null, "ca", new[] { "analyste des systèmes", "administrateur systèmes", "DevOps" })]
     [InlineData(null, null, "gb", new[] { "software developer", "IT analyst" })]
     [InlineData(null, null, "be", new[] { "développeur", "analyste informatique" })]
     public void Le_metier_se_cherche_dans_la_langue_des_offres_du_pays(string? cnp, string? secteur, string pays, string[] attendus)
