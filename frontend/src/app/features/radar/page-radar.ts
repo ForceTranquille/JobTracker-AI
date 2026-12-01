@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 
 import { messageErreur } from '../../core/http/message-erreur';
@@ -88,6 +88,7 @@ export class PageRadar {
   private readonly notifications = inject(ServiceNotifications);
   private readonly confirmation = inject(ServiceConfirmation);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -208,6 +209,8 @@ export class PageRadar {
       fiche
         ? () => {
             this.onglet.set('favoris');
+            // Le lien a servi : il est retiré de l'adresse, pour qu'un rechargement ne rouvre pas la fiche.
+            void this.router.navigate([], { relativeTo: this.route, queryParams: { fiche: null }, queryParamsHandling: 'merge', replaceUrl: true });
             this.ouvrirFiche(fiche);
           }
         : undefined,

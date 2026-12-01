@@ -36,6 +36,9 @@ public sealed class ConstructeurRecapitulatif(
         var aujourdhui = timeProvider.Aujourdhui();
         var scoreMin = Math.Clamp(parametres.ScoreMin, 0, 100);
 
+        // Jours écoulés, jamais négatifs (horloge légèrement en avance, date saisie dans le futur).
+        int JoursDepuis(DateOnly date) => Math.Max(0, aujourdhui.DayNumber - date.DayNumber);
+
         // Titre et employeur des candidatures : elles ne gardent que l'identifiant de l'offre.
         var offresParId = (await offres.ListerAsync(null, cancellationToken)).ToDictionary(o => o.Id);
         var nomsEntreprises = (await entreprises.ListerAsync(cancellationToken)).ToDictionary(e => e.Id, e => e.Nom);
@@ -44,7 +47,7 @@ public sealed class ConstructeurRecapitulatif(
             var offre = offresParId.GetValueOrDefault(c.OffreEmploiId);
             var entreprise = offre is null ? null : nomsEntreprises.GetValueOrDefault(offre.EntrepriseId);
             return new CandidatureRecapDto(
-                c.Id, offre?.Titre ?? "Offre supprimée", entreprise ?? "Entreprise inconnue", offre?.Url, depuis, aujourdhui.DayNumber - depuis.DayNumber);
+                c.Id, offre?.Titre ?? "Offre supprimée", entreprise ?? "Entreprise inconnue", offre?.Url, depuis, JoursDepuis(depuis));
         }
 
         var relances = (await candidatures.ListerAvecRelanceAsync(aujourdhui, cancellationToken))
@@ -55,7 +58,7 @@ public sealed class ConstructeurRecapitulatif(
 
         var brouillons = (await candidatures.ListerAsync(StatutCandidature.Brouillon, cancellationToken))
             .OrderBy(c => c.CreatedAtUtc)
-            .Select(c => Recap(c, DateOnly.FromDateTime(c.CreatedAtUtc)))
+            .Select(c => Recap(c, timeProvider.DateLocale(c.CreatedAtUtc)))
             .ToList();
 
         var etapes = (await radar.ListerAsync(cancellationToken))
@@ -67,7 +70,7 @@ public sealed class ConstructeurRecapitulatif(
 
         var limiteAge = aujourdhui.AddDays(-Math.Max(1, parametres.JoursMax));
         var retenues = (await suggestions.ListerAsync(StatutSuggestion.Nouvelle, scoreMin, cancellationToken))
-            .Where(o => o.Score is not null && DateOnly.FromDateTime(o.CollecteeLeUtc) >= limiteAge)
+            .Where(o => o.Score is not null && timeProvider.DateLocale(o.CollecteeLeUtc) >= limiteAge)
             .OrderByDescending(o => o.Score!.Valeur)
             .ThenByDescending(o => o.CollecteeLeUtc)
             .ToList();
@@ -75,7 +78,7 @@ public sealed class ConstructeurRecapitulatif(
             .Take(Math.Max(1, parametres.MaxOffres))
             .Select(o => new OffreRecapDto(
                 o.Id, o.Titre, o.NomEntreprise, o.Lieu, o.Score!.Valeur, o.Url, o.ModeTravail,
-                aujourdhui.DayNumber - DateOnly.FromDateTime(o.CollecteeLeUtc).DayNumber))
+                JoursDepuis(timeProvider.DateLocale(o.CollecteeLeUtc))))
             .ToList();
 
         return new RecapitulatifDto(aujourdhui, relances, etapes, brouillons, offresAPostuler, retenues.Count, scoreMin);
@@ -99,12 +102,20 @@ public sealed class ObtenirRecapitulatifQueryHandler(ConstructeurRecapitulatif c
 public sealed class EnvoyerRecapitulatifCommandHandler(
     ConstructeurRecapitulatif constructeur,
     IServiceAlertes alertes,
-    IOptions<OptionsRecapitulatif> options) : IRequestHandler<EnvoyerRecapitulatifCommand, EnvoiRecapitulatifDto>
+    IOptions<OptionsRecapitulatif> options,
+    IOptions<OptionsAlertes> optionsAlertes) : IRequestHandler<EnvoyerRecapitulatifCommand, EnvoiRecapitulatifDto>
 {
     /// <inheritdoc />
     public async Task<EnvoiRecapitulatifDto> Handle(EnvoyerRecapitulatifCommand request, CancellationToken cancellationToken)
     {
         var recapitulatif = await constructeur.ConstruireAsync(cancellationToken);
+
+        // Les alertes coupées (« Alertes:Active » à false) coupent aussi l'envoi automatique ; « Envoyer maintenant » reste possible.
+        if (!request.Force && !optionsAlertes.Value.Active)
+        {
+            return new EnvoiRecapitulatifDto(false, "Alertes désactivées : aucun récapitulatif envoyé.", [], recapitulatif);
+        }
+
         if (recapitulatif.EstVide && !request.Force && !options.Value.EnvoyerSiVide)
         {
             return new EnvoiRecapitulatifDto(false, "Rien à faire aujourd'hui : aucun récapitulatif envoyé.", [], recapitulatif);
