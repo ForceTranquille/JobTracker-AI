@@ -168,12 +168,44 @@ describe('DialogueFicheRadar', () => {
     expect(racine.querySelector('#fiche-annonce')?.textContent).toContain('Courriel rédigé');
   });
 
+  it('garde le statut choisi à la main quand une étape fait avancer celui de l’API', async () => {
+    statut('PasPourMoi').click();
+    racine.querySelector<HTMLInputElement>('input[name="chronologie-etape"][value="Entretien"]')!.click();
+    await fixture.whenStable();
+    bouton('Ajouter l’étape').click();
+    const entretien = { id: 'e3', etape: 'Entretien', description: null, automatique: false, survenuLeUtc: new Date().toISOString() };
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI, statut: 'EnDiscussion', evenements: [entretien] });
+    await fixture.whenStable();
+
+    expect(statut('PasPourMoi').checked).toBe(true);
+    soumettre();
+    const requete = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/radar/favoris/f1');
+    expect(requete.request.body.statut).toBe('PasPourMoi');
+    requete.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('après une étape qui a fait avancer le statut, Enregistrer n’ajoute pas un second changement', async () => {
+    racine.querySelector<HTMLInputElement>('input[name="chronologie-etape"][value="CvEnvoye"]')!.click();
+    await fixture.whenStable();
+    bouton('Ajouter l’étape').click();
+    const cv = { id: 'e4', etape: 'CvEnvoye', description: null, automatique: false, survenuLeUtc: new Date().toISOString() };
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI, statut: 'CandidatureEnvoyee', evenements: [cv] });
+    await fixture.whenStable();
+
+    soumettre();
+    const requete = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/radar/favoris/f1');
+    expect(requete.request.body.statut).toBe('CandidatureEnvoyee');
+    requete.flush(null, { status: 204, statusText: 'No Content' });
+    const resultat = fermer.mock.calls.at(-1)![0];
+    expect(resultat.favori.evenements.filter((e: { etape: string }) => e.etape === 'ChangementStatut')).toEqual([]);
+  });
+
   it('Échap après une étape notée la transmet quand même à la page', async () => {
     racine.querySelector<HTMLInputElement>('input[name="chronologie-etape"][value="Note"]')!.click();
     const detail = racine.querySelector<HTMLInputElement>('#chronologie-detail')!;
     detail.value = 'Vu au salon';
     detail.dispatchEvent(new Event('input'));
-    detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     const note = { id: 'e2', etape: 'Note', description: 'Vu au salon', automatique: false, survenuLeUtc: new Date().toISOString() };
     http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI, evenements: [note] });
     await fixture.whenStable();

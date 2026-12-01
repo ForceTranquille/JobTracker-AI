@@ -196,7 +196,10 @@ public sealed class EntrepriseRadar : BaseEntity
             && Statut != StatutRadar.PasPourMoi
             && Array.IndexOf(OrdreStatuts, vise) > Array.IndexOf(OrdreStatuts, Statut))
         {
-            ChangerStatut(vise, maintenantUtc);
+            // Le changement de statut est daté comme l'étape qui l'a provoqué (il reste à côté d'elle dans le fil),
+            // mais jamais avant le dernier changement de statut : l'ordre des statuts reste lisible.
+            var dernierStatut = _evenements.Where(e => e.Automatique).Select(e => e.SurvenuLeUtc).DefaultIfEmpty(DateTime.MinValue).Max();
+            ChangerStatut(vise, survenuLeUtc > dernierStatut ? survenuLeUtc : dernierStatut);
         }
 
         MarquerModifie();

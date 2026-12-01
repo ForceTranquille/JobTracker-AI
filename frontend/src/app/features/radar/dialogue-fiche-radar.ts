@@ -74,7 +74,7 @@ function ouNull(valeur: string): string | null {
 
         <section class="bloc bloc--parcours" aria-labelledby="fiche-titre-chronologie">
           <h3 id="fiche-titre-chronologie">Parcours</h3>
-          <app-chronologie-radar [favori]="favori" (change)="chronologieChangee($event)" />
+          <app-chronologie-radar [favori]="favori" (change)="chronologieChangee($event)" (occupe)="chronologieOccupee.set($event)" />
         </section>
 
         <fieldset class="groupe">
@@ -179,7 +179,7 @@ function ouNull(valeur: string): string | null {
           Retirer du radar
         </button>
         <button appBouton type="button" (click)="fermer()">Annuler</button>
-        <button appBouton variante="primaire" type="submit" [chargement]="envoi()" [disabled]="envoi()">Enregistrer</button>
+        <button appBouton variante="primaire" type="submit" [chargement]="envoi()" [disabled]="envoi() || chronologieOccupee()">Enregistrer</button>
       </div>
     </form>
   `,
@@ -221,7 +221,7 @@ function ouNull(valeur: string): string | null {
     .parcours__etape--atteinte { color: var(--couleur-texte); }
     .parcours__etape:has(input:checked) .parcours__libelle { font-weight: var(--graisse-demi); }
     .parcours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-    .parcours__etape:has(input:focus-visible)::before, .parcours__ecarter:has(input:focus-visible) { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
+    .parcours__etape:has(input:focus-visible), .parcours__ecarter:has(input:focus-visible) { outline: 2px solid var(--couleur-focus); outline-offset: 3px; border-radius: var(--rayon-sm, 4px); }
     .parcours__libelle { line-height: 1.25; }
     .parcours__ecarter {
       position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--espace-3);
@@ -256,6 +256,11 @@ export class DialogueFicheRadar {
   protected readonly annonce = signal('');
   /** Ce que la timeline a enregistré (étapes, statut suivi, prochaine étape) ; null tant qu'elle n'a rien changé. */
   private readonly chronologie = signal<ChangementChronologie | null>(null);
+  /**
+   * Vrai pendant un enregistrement de la timeline : « Enregistrer » attend sa réponse (sinon l'ancien statut
+   * pourrait annuler celui que l'étape vient de faire avancer). Fermer reste possible.
+   */
+  protected readonly chronologieOccupee = signal(false);
   /** Statut tel qu'enregistré dans l'API (la timeline peut le faire avancer). */
   private statutEnregistre: StatutRadar = this.favori.statut;
 
@@ -401,6 +406,7 @@ export class DialogueFicheRadar {
   }
 
   protected enregistrer(): void {
+    if (this.chronologieOccupee()) return;
     this.soumis.set(true);
     this.erreur.set(null);
     if (this.formulaire.invalid) {
