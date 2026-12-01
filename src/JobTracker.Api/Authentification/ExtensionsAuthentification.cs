@@ -1,6 +1,5 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -51,9 +50,7 @@ public static class ExtensionsAuthentification
                 };
             });
 
-        // Fermé par défaut : toute route sans [AllowAnonymous] exige un jeton, même si on oublie [Authorize].
-        services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        services.AddAuthorization();
 
         return services;
     }

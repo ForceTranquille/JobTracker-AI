@@ -300,7 +300,7 @@ Les erreurs sont renvoyées au format `application/problem+json` (RFC 9457) par 
 ### Protections HTTP
 
 - **Tentatives de connexion limitées** : 10 par minute (`Securite:Connexion:EssaisParMinute`), puis 429 avec `Retry-After`. La limite est globale et non par adresse IP : l'application n'a qu'un compte, et l'adresse transmise par un proxy peut être falsifiée.
-- **Fermé par défaut** : la politique d'autorisation par défaut exige un jeton. Une route sans `[Authorize]` n'est donc jamais ouverte par oubli ; seules la connexion, `/health`, l'application Angular et la documentation (en développement) sont anonymes.
+- **Fermé par défaut** : `MapControllers().RequireAuthorization()` exige un jeton sur tous les contrôleurs, même si on oublie `[Authorize]` ; seule la connexion (`[AllowAnonymous]`) y échappe. `/health` et l'application Angular restent anonymes, et une route inconnue répond toujours 404.
 - **En-têtes de sécurité** sur toutes les réponses (`Securite/ExtensionsSecurite.cs`) : `Content-Security-Policy` (scripts de la même origine seulement, aucun plugin, aucun cadre externe), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` ; HSTS hors développement. Pour respecter la CSP, le script du thème est un fichier (`public/theme-initial.js`) et l'intégration du CSS critique est désactivée au build (elle repose sur un `onload` en ligne).
 - **Textes longs bornés** : CV et description d'offre à 50 000 caractères au plus.
 

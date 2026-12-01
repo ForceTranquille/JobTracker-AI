@@ -73,9 +73,8 @@ app.VerifierConfigurationJwt();
 
 if (app.Environment.IsDevelopment())
 {
-    // Documentation de l'API : anonyme, et en développement seulement.
-    app.MapOpenApi().AllowAnonymous();
-    app.MapScalarApiReference(options => options.WithTitle("JobTracker-AI API")).AllowAnonymous();
+    app.MapOpenApi();
+    app.MapScalarApiReference(options => options.WithTitle("JobTracker-AI API"));
 }
 
 // Migrations au démarrage : activées par « Database:AppliquerMigrationsAuDemarrage » (true dans
@@ -123,7 +122,10 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+// Fermé par défaut : tout contrôleur exige un jeton, même si on oublie [Authorize] ; seule la connexion
+// ([AllowAnonymous]) y échappe. Une politique « fallback » globale aurait aussi transformé les 404 et 405
+// des routes inconnues en 401.
+app.MapControllers().RequireAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 

@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authorization.Infrastructure;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobTracker.Api.Tests;
@@ -49,15 +51,20 @@ public sealed class SecuriteTests(FabriqueApi fabrique) : IClassFixture<Fabrique
     }
 
     [Fact]
-    public async Task PolitiqueParDefaut_ExigeUnUtilisateurConnecte()
+    public void Controleurs_ExigentTousUnJeton_SaufLaConnexion()
     {
-        // Fermé par défaut : une route sans [Authorize] ne serait jamais ouverte par oubli.
-        var fournisseur = fabrique.Services.GetRequiredService<IAuthorizationPolicyProvider>();
+        // Fermé par défaut : un contrôleur ajouté sans [Authorize] ne serait jamais ouvert par oubli.
+        var actions = fabrique.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .Where(e => e.Metadata.GetMetadata<ControllerActionDescriptor>() is not null)
+            .ToList();
 
-        var politique = await fournisseur.GetFallbackPolicyAsync();
-
-        Assert.NotNull(politique);
-        Assert.Contains(politique.Requirements, e => e is DenyAnonymousAuthorizationRequirement);
+        Assert.NotEmpty(actions);
+        Assert.All(actions, e => Assert.NotEmpty(e.Metadata.GetOrderedMetadata<IAuthorizeData>()));
+        var anonymes = actions
+            .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(e => e.Metadata.GetMetadata<ControllerActionDescriptor>()!.ControllerName)
+            .Distinct();
+        Assert.Equal(new[] { "Auth" }, anonymes.ToArray());
     }
 }
 
