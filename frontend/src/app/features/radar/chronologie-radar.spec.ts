@@ -132,11 +132,21 @@ describe('ChronologieRadar', () => {
     const champ = racine.querySelector<HTMLInputElement>('#chronologie-prochaine-action')!;
     champ.value = 'Relancer Julie';
     champ.dispatchEvent(new Event('input'));
-    const entree = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    const entree = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
     champ.dispatchEvent(entree);
 
     expect(entree.defaultPrevented).toBe(true);
     http.expectOne((r) => r.method === 'PUT' && r.url === '/api/radar/favoris/f1/prochaine-etape').flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('Entrée sur une pastille ajoute l’étape au lieu d’enregistrer la fiche', async () => {
+    choisir('CvEnvoye');
+    await fixture.whenStable();
+    const entree = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+    racine.querySelector<HTMLInputElement>('input[value="CvEnvoye"]')!.dispatchEvent(entree);
+
+    expect(entree.defaultPrevented).toBe(true);
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI });
   });
 
   it('refuse une étape datée dans le futur et signale l’enregistrement en cours', async () => {

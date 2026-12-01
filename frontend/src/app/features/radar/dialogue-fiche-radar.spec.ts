@@ -205,7 +205,7 @@ describe('DialogueFicheRadar', () => {
     const detail = racine.querySelector<HTMLInputElement>('#chronologie-detail')!;
     detail.value = 'Vu au salon';
     detail.dispatchEvent(new Event('input'));
-    detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     const note = { id: 'e2', etape: 'Note', description: 'Vu au salon', automatique: false, survenuLeUtc: new Date().toISOString() };
     http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI, evenements: [note] });
     await fixture.whenStable();
