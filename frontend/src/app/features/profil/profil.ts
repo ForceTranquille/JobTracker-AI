@@ -30,6 +30,7 @@ import { EntetePage } from '../../shared/ui/entete-page';
 import { EtatVide } from '../../shared/ui/etat-vide';
 import { Icone } from '../../shared/ui/icone';
 import { Squelette } from '../../shared/ui/squelette';
+import { GabaritCvProfil } from './gabarit-cv-profil';
 
 type Etat = 'chargement' | 'pret' | 'erreur';
 
@@ -39,13 +40,13 @@ type FormulaireCompetence = FormGroup<{
 }>;
 
 /**
- * Profil : formulaire en sections (Identité, Expérience, CV, Compétences). Les compétences sont une liste
+ * Profil : formulaire en sections (Identité, Expérience, CV, Gabarit de CV, Compétences). Les compétences sont une liste
  * de puces modifiables (nom + années). Une barre d'enregistrement collante apparaît dès qu'il y a des
  * modifications ; quitter la page sans enregistrer demande confirmation (canDeactivate).
  */
 @Component({
   selector: 'app-page-profil',
-  imports: [ReactiveFormsModule, Bouton, EntetePage, EtatVide, Icone, Squelette],
+  imports: [ReactiveFormsModule, Bouton, EntetePage, EtatVide, GabaritCvProfil, Icone, Squelette],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profil.html',
   styleUrl: './profil.scss',
