@@ -178,7 +178,7 @@ function ouNull(valeur: string): string | null {
         <button appBouton variante="fantome" icone="supprimer" type="button" class="retirer" [disabled]="envoi()" (click)="retirer()">
           Retirer du radar
         </button>
-        <button appBouton type="button" [disabled]="chronologieOccupee()" (click)="fermer()">Annuler</button>
+        <button appBouton type="button" (click)="fermer()">Annuler</button>
         <button appBouton variante="primaire" type="submit" [chargement]="envoi()" [disabled]="envoi() || chronologieOccupee()">Enregistrer</button>
       </div>
     </form>
@@ -256,7 +256,10 @@ export class DialogueFicheRadar {
   protected readonly annonce = signal('');
   /** Ce que la timeline a enregistré (étapes, statut suivi, prochaine étape) ; null tant qu'elle n'a rien changé. */
   private readonly chronologie = signal<ChangementChronologie | null>(null);
-  /** Vrai pendant un enregistrement de la timeline : la fiche attend sa réponse avant d'enregistrer ou de se fermer. */
+  /**
+   * Vrai pendant un enregistrement de la timeline : « Enregistrer » attend sa réponse (sinon l'ancien statut
+   * pourrait annuler celui que l'étape vient de faire avancer). Fermer reste possible.
+   */
   protected readonly chronologieOccupee = signal(false);
   /** Statut tel qu'enregistré dans l'API (la timeline peut le faire avancer). */
   private statutEnregistre: StatutRadar = this.favori.statut;
@@ -280,13 +283,13 @@ export class DialogueFicheRadar {
   constructor() {
     // La fiche s'ouvre avec disableClose : Échap et le clic à côté passent par fermer(), comme « Annuler ».
     this.reference.keydownEvents.pipe(takeUntilDestroyed()).subscribe((evenement) => {
-      if (evenement.key === 'Escape' && !this.envoi() && !this.chronologieOccupee()) {
+      if (evenement.key === 'Escape' && !this.envoi()) {
         evenement.preventDefault();
         this.fermer();
       }
     });
     this.reference.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (!this.envoi() && !this.chronologieOccupee()) this.fermer();
+      if (!this.envoi()) this.fermer();
     });
   }
 

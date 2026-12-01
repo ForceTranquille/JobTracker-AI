@@ -44,6 +44,8 @@ export interface ChangementChronologie {
   selector: 'app-chronologie-radar',
   imports: [Bouton, Icone],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // La timeline est dans le formulaire de la fiche : Entrée dans un de ses champs ne doit jamais l'enregistrer.
+  host: { '(keydown.enter)': 'entree($event)' },
   template: `
     <fieldset class="ajout" [disabled]="ajoutEnCours()">
       <legend class="ajout__titre">Ajouter une étape</legend>
@@ -63,14 +65,13 @@ export interface ChangementChronologie {
           </label>
           <input id="chronologie-detail" class="saisie" type="text" maxlength="1000" autocomplete="off"
             [value]="detail()" (input)="detail.set($any($event.target).value)"
-            (keydown.enter)="$event.preventDefault(); ajouter()"
             [placeholder]="etape() === 'Entretien' ? 'Avec Julie Roy, 45 minutes' : 'Pour le poste de développeur .NET'" />
         </div>
         <div class="champ">
           <label class="champ__libelle" for="chronologie-date">Date</label>
           <input id="chronologie-date" class="saisie" type="date" [max]="aujourdhui" [value]="jour()"
             [attr.aria-invalid]="dateFuture() ? 'true' : null" [attr.aria-describedby]="dateFuture() ? 'chronologie-date-erreur' : null"
-            (change)="changerJour($any($event.target))" (keydown.enter)="$event.preventDefault(); ajouter()" />
+            (change)="changerJour($any($event.target))" />
           @if (dateFuture()) {
             <p class="champ__erreur" id="chronologie-date-erreur"><app-icone nom="alerte" />Une étape faite ne peut pas être dans le futur.</p>
           }
@@ -93,14 +94,12 @@ export interface ChangementChronologie {
                 <label class="champ__libelle" for="chronologie-prochaine-action">Prochaine étape</label>
                 <input id="chronologie-prochaine-action" class="saisie" type="text" maxlength="200" autocomplete="off"
                   placeholder="Relancer Julie, préparer l’entretien…" [value]="actionSaisie()"
-                  (input)="actionSaisie.set($any($event.target).value)"
-                  (keydown.enter)="$event.preventDefault(); prevoir(actionSaisie(), dateSaisie() || null)" />
+                  (input)="actionSaisie.set($any($event.target).value)" />
               </div>
               <div class="champ">
                 <label class="champ__libelle" for="chronologie-prochaine-date">Pour le <span class="champ__facultatif">facultatif</span></label>
                 <input id="chronologie-prochaine-date" class="saisie" type="date" [min]="aujourdhui" [value]="dateSaisie()"
-                  (change)="dateSaisie.set($any($event.target).value)"
-                  (keydown.enter)="$event.preventDefault(); prevoir(actionSaisie(), dateSaisie() || null)" />
+                  (change)="dateSaisie.set($any($event.target).value)" />
               </div>
               <div class="prochaine__boutons">
                 <button appBouton taille="sm" variante="primaire" type="button" [chargement]="prevision()" [disabled]="prevision()"
@@ -353,6 +352,21 @@ export class ChronologieRadar {
   protected dateCourteIso(iso: DateIso): string {
     const [a, m, j] = iso.split('-').map(Number);
     return dateCourte(new Date(a, m - 1, j));
+  }
+
+  /**
+   * Entrée dans la timeline : ajoute l'étape (pastille, détail, date) ou enregistre la prochaine étape (ses deux
+   * champs), sans jamais soumettre le formulaire de la fiche.
+   */
+  protected entree(evenement: Event): void {
+    const cible = evenement.target;
+    if (!(cible instanceof HTMLInputElement)) return;
+    evenement.preventDefault();
+    if (cible.id.startsWith('chronologie-prochaine')) {
+      this.prevoir(this.actionSaisie(), this.dateSaisie() || null);
+    } else {
+      this.ajouter();
+    }
   }
 
   /** Date vidée : retour à aujourd'hui, réaffiché même si la valeur ne change pas. */
