@@ -108,7 +108,6 @@
 </div>
 
 <div id="panneau-favoris" role="tabpanel" aria-labelledby="onglet-favoris" tabindex="0" [hidden]="onglet() !== 'favoris'">
-
   @if (erreurFavoris()) {
     <app-etat-vide variante="erreur" icone="horsLigne" titre="Impossible de charger vos entreprises" message="Vérifiez que l’API est démarrée, puis réessayez.">
       <button appBouton icone="rafraichir" type="button" (click)="chargerFavoris()">Réessayer</button>

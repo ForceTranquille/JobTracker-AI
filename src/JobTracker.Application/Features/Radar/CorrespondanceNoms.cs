@@ -2,7 +2,7 @@ namespace JobTracker.Application.Features.Radar;
 
 /// <summary>
 /// Comparaison de noms d'entreprise déjà normalisés (<see cref="Domain.Entities.EntrepriseSuivie.Normaliser"/>),
-/// pour croiser une entreprise du radar avec des noms venus d'ailleurs (relations LinkedIn, fournisseurs du SEAO).
+/// pour croiser une entreprise du radar avec des noms venus d'ailleurs (fournisseurs du SEAO).
 /// </summary>
 public static class CorrespondanceNoms
 {
