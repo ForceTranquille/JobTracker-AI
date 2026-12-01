@@ -106,7 +106,7 @@ export class PageRadar {
   protected readonly ajoutsEnCours = signal<ReadonlySet<string>>(new Set());
   protected readonly filtreStatut = signal<StatutRadar | 'tous'>('tous');
 
-  /** Relations LinkedIn et contrats publics par entreprise (clé : nom en minuscules). */
+  /** Contrat public le plus récent par entreprise (clé : nom en minuscules). */
   protected readonly contratsParNom = signal<ReadonlyMap<string, ContratPublic>>(new Map());
   protected readonly erreurContrats = signal<string | null>(null);
   /** Noms déjà demandés au signal des contrats publics. */

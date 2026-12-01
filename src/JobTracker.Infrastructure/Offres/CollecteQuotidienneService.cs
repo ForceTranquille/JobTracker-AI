@@ -174,7 +174,6 @@ public sealed class CollecteQuotidienneService(
                 "Collecte quotidienne terminée ({Fournisseur}) : {Nouvelles} nouvelles offres sur {Trouvees} trouvées, "
                 + "{Erreurs} erreurs.",
                 resultat.Fournisseur, resultat.Nouvelles, resultat.Trouvees, resultat.Erreurs.Count);
-
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

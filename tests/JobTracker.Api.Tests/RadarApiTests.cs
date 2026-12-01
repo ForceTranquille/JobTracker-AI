@@ -94,10 +94,9 @@ public sealed class RadarApiTests
     }
 }
 
-/// <summary>Phase 2 du radar par l'API : chronologie, relations LinkedIn, courriel spontané et contrats publics.</summary>
+/// <summary>Phase 2 du radar par l'API : chronologie, courriel spontané et contrats publics.</summary>
 public sealed class RadarSuiviApiTests
 {
-
     private static async Task<Guid> AjouterFavoriAsync(HttpClient client, string nom) =>
         (await (await client.PostAsJsonAsync("/api/radar/favoris", new { nom })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 

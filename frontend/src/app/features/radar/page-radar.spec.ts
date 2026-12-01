@@ -183,9 +183,9 @@ describe('PageRadar', () => {
 
     const carte = racine.querySelector('#panneau-recherche app-carte-entreprise-radar')!;
     expect(carte.textContent).toMatch(/Contrat public de 120\s000\s\$ avec SAAQ/);
-    const relations = [...carte.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Mes relations ici'))!;
+    const relations = [...carte.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Mes relations'))!;
     expect(relations.href).toContain('keywords=Desjardins');
-    expect(relations.textContent).toContain('chez Desjardins');
+    expect(relations.textContent).toContain('liées à Desjardins');
     expect(racine.textContent).not.toContain('Importer Connections.csv');
   });
 

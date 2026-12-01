@@ -116,10 +116,10 @@ export interface CarteRadar {
           {{ entreprise().statut ? 'Ouvrir la fiche' : 'Garder sous le radar' }}
         </button>
         <a class="lien" [href]="relations()" target="_blank" rel="noopener noreferrer">
-          <app-icone nom="profil" [taille]="14" />Mes relations ici<span class="cdk-visually-hidden"> chez {{ entreprise().nom }} sur LinkedIn (ouvre un nouvel onglet)</span>
+          <app-icone nom="relations" [taille]="14" />Mes relations<span class="cdk-visually-hidden"> liées à {{ entreprise().nom }} sur LinkedIn (ouvre un nouvel onglet)</span>
         </a>
         <a class="lien" [href]="recruteur()" target="_blank" rel="noopener noreferrer">
-          <app-icone nom="profil" [taille]="14" />Recruteur sur LinkedIn<span class="cdk-visually-hidden"> (ouvre un nouvel onglet)</span>
+          <app-icone nom="profil" [taille]="14" />Recruteur sur LinkedIn<span class="cdk-visually-hidden"> chez {{ entreprise().nom }} (ouvre un nouvel onglet)</span>
         </a>
         <a class="lien" [href]="carrieres()" target="_blank" rel="noopener noreferrer">
           <app-icone nom="entreprise" [taille]="14" />Page carrières<span class="cdk-visually-hidden"> (ouvre un nouvel onglet)</span>
