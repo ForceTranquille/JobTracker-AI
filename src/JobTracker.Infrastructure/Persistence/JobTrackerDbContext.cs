@@ -35,6 +35,9 @@ public sealed class JobTrackerDbContext(DbContextOptions<JobTrackerDbContext> op
     /// <summary>Entreprises suivies.</summary>
     public DbSet<EntrepriseSuivie> EntreprisesSuivies => Set<EntrepriseSuivie>();
 
+    /// <summary>Gabarit Word du CV (au plus un).</summary>
+    public DbSet<GabaritCv> GabaritsCv => Set<GabaritCv>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

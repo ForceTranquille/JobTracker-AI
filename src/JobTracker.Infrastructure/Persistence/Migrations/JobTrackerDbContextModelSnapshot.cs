@@ -160,6 +160,34 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("EvenementsCandidature", (string)null);
                 });
 
+            modelBuilder.Entity("JobTracker.Domain.Entities.GabaritCv", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Contenu")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NomFichier")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TailleOctets")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GabaritsCv", (string)null);
+                });
+
             modelBuilder.Entity("JobTracker.Domain.Entities.OffreEmploi", b =>
                 {
                     b.Property<Guid>("Id")
