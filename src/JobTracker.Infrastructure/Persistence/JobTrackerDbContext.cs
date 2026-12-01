@@ -1,5 +1,6 @@
 using JobTracker.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace JobTracker.Infrastructure.Persistence;
 
@@ -48,9 +49,28 @@ public sealed class JobTrackerDbContext(DbContextOptions<JobTrackerDbContext> op
     public DbSet<GabaritCv> GabaritsCv => Set<GabaritCv>();
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Toutes les dates <see cref="DateTime"/> de l'application sont en UTC, mais <c>datetime2</c> ne garde pas le
+    /// fuseau : relues sans conversion, elles seraient « non précisées » et sérialisées sans « Z », donc lues comme
+    /// heure locale par le navigateur (cinq heures d'écart au Québec, et des étapes rangées le mauvais jour).
+    /// </remarks>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        // S'applique aussi aux DateTime? (EF Core configure le type nullable avec le type de base).
+        configurationBuilder.Properties<DateTime>().HaveConversion<ConvertisseurDateUtc>();
+    }
+
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(JobTrackerDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }
 }
+
+/// <summary>Relit une date de la base comme UTC (le stockage ne garde pas le fuseau).</summary>
+internal sealed class ConvertisseurDateUtc() : ValueConverter<DateTime, DateTime>(
+    v => v,
+    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
