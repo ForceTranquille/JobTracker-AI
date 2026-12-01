@@ -55,8 +55,11 @@ describe('DialogueFicheRadar', () => {
 
   afterEach(() => http.verify());
 
+  const statut = (valeur: string) => racine.querySelector<HTMLInputElement>(`input[formcontrolname="statut"][value="${valeur}"]`)!;
+  const bouton = (texte: string) => [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === texte)!;
+
   it('enregistre le statut, le contact et les notes', async () => {
-    saisir('fiche-statut', 'CandidatureEnvoyee');
+    statut('CandidatureEnvoyee').click();
     saisir('fiche-contact-nom', '  Julie Roy ');
     saisir('fiche-contact-courriel', 'julie.roy@exemple.test');
     saisir('fiche-notes', 'Relancer lundi.');
@@ -110,22 +113,32 @@ describe('DialogueFicheRadar', () => {
     expect(fermer).toHaveBeenCalledWith({ action: 'retire', id: 'f1' });
   });
 
-  it('note une démarche dans la chronologie et la transmet à la fermeture', async () => {
-    const champ = racine.querySelector<HTMLInputElement>('#fiche-demarche')!;
-    champ.value = 'Appel avec Julie';
-    champ.dispatchEvent(new Event('input'));
+  it('montre le parcours rempli jusqu’au statut actuel', async () => {
+    statut('Contactee').click();
     await fixture.whenStable();
-    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Ajouter')!.click();
+
+    const atteintes = [...racine.querySelectorAll('.parcours__etape--atteinte')].map((e) => e.textContent?.trim());
+    expect(atteintes).toEqual(['À contacter', 'Contactée']);
+  });
+
+  it('une étape notée fait suivre le statut et remonte à la page, même avec Annuler', async () => {
+    racine.querySelector<HTMLInputElement>('input[name="chronologie-etape"][value="CvEnvoye"]')!.click();
+    await fixture.whenStable();
+    bouton('Ajouter l’étape').click();
 
     const requete = http.expectOne((r) => r.method === 'POST' && r.url === '/api/radar/favoris/f1/demarches');
-    expect(requete.request.body).toEqual({ description: 'Appel avec Julie' });
-    requete.flush({ id: 'e1', description: 'Appel avec Julie', automatique: false, survenuLeUtc: new Date().toISOString() });
+    expect(requete.request.body).toEqual(expect.objectContaining({ etape: 'CvEnvoye', description: null }));
+    const cv = { id: 'e1', etape: 'CvEnvoye', description: null, automatique: false, survenuLeUtc: new Date().toISOString() };
+    requete.flush({ ...FAVORI, statut: 'CandidatureEnvoyee', evenements: [cv] });
     await fixture.whenStable();
 
-    expect(racine.querySelector('.chronologie')?.textContent).toContain('Appel avec Julie');
-    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Annuler')!.click();
+    expect(statut('CandidatureEnvoyee').checked).toBe(true);
+    bouton('Annuler').click();
     expect(fermer).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'actualise', favori: expect.objectContaining({ evenements: [expect.objectContaining({ id: 'e1' })] }) }),
+      expect.objectContaining({
+        action: 'actualise',
+        favori: expect.objectContaining({ statut: 'CandidatureEnvoyee', evenements: [expect.objectContaining({ id: 'e1' })] }),
+      }),
     );
   });
 
@@ -147,21 +160,23 @@ describe('DialogueFicheRadar', () => {
     [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Rédiger un courriel'))!.click();
     http.expectOne('/api/radar/favoris/f1/courriel').flush({ objet: 'Candidature', corps: 'é'.repeat(400), destinataire: null });
     await fixture.whenStable();
+    await fixture.whenStable();
 
     const lien = [...racine.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Ouvrir dans ma messagerie'))!;
     expect(lien.getAttribute('href')).toBe('mailto:?subject=Candidature');
     expect(racine.textContent).toContain('Copiez le texte puis collez-le');
-    expect(racine.querySelector('[aria-live="polite"]')?.textContent).toContain('Courriel rédigé');
+    expect(racine.querySelector('#fiche-annonce')?.textContent).toContain('Courriel rédigé');
   });
 
-  it('Échap après une démarche notée la transmet quand même à la page', async () => {
-    const champ = racine.querySelector<HTMLInputElement>('#fiche-demarche')!;
-    champ.value = 'Relance envoyée';
-    champ.dispatchEvent(new Event('input'));
-    champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    http.expectOne('/api/radar/favoris/f1/demarches').flush({ id: 'e2', description: 'Relance envoyée', automatique: false, survenuLeUtc: new Date().toISOString() });
+  it('Échap après une étape notée la transmet quand même à la page', async () => {
+    racine.querySelector<HTMLInputElement>('input[name="chronologie-etape"][value="Note"]')!.click();
+    const detail = racine.querySelector<HTMLInputElement>('#chronologie-detail')!;
+    detail.value = 'Vu au salon';
+    detail.dispatchEvent(new Event('input'));
+    detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const note = { id: 'e2', etape: 'Note', description: 'Vu au salon', automatique: false, survenuLeUtc: new Date().toISOString() };
+    http.expectOne('/api/radar/favoris/f1/demarches').flush({ ...FAVORI, evenements: [note] });
     await fixture.whenStable();
-    expect(racine.querySelector('[aria-live="polite"]')?.textContent).toContain('Démarche ajoutée');
 
     touches.next(new KeyboardEvent('keydown', { key: 'Escape' }));
 

@@ -1,0 +1,463 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { messageErreur } from '../../core/http/message-erreur';
+import { DateIso, EntrepriseRadar, EvenementRadar } from '../../core/models/api.models';
+import { ETAPES_RADAR, EtapeRadar, StatutRadar } from '../../core/models/enums';
+import { ServiceRadar } from '../../core/services/radar.service';
+import { versDateIso } from '../../shared/dates';
+import { Bouton } from '../../shared/ui/bouton';
+import { Icone } from '../../shared/ui/icone';
+import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
+import { ETAPES, Suggestion, dateCourte, dateEtape, echeance, grouperParJour, suggestionApres, titreEtape } from './etapes-radar';
+
+/** Ce que la timeline a changé dans la fiche : la page et le formulaire de la fiche doivent suivre. */
+export interface ChangementChronologie {
+  evenements: EvenementRadar[];
+  statut: StatutRadar;
+  prochaineAction: string | null;
+  prochaineActionLe: DateIso | null;
+}
+
+/**
+ * Timeline de la démarche auprès d'une entreprise : ajouter une étape (CV envoyé, entretien…) à sa vraie date,
+ * prévoir la prochaine, et relire tout le parcours jour par jour. Chaque jalon a l'icône et la couleur de sa
+ * famille (ce que vous avez envoyé, ce qui revient, les entretiens et offres, la fin) ; les changements de statut
+ * restent discrets entre deux jalons. Chaque action est enregistrée tout de suite, sans attendre « Enregistrer ».
+ */
+@Component({
+  selector: 'app-chronologie-radar',
+  imports: [Bouton, Icone],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <fieldset class="ajout" [disabled]="ajoutEnCours()">
+      <legend class="ajout__titre">Ajouter une étape</legend>
+      <div class="pastilles">
+        @for (e of etapes; track e) {
+          <label class="pastille" [attr.data-famille]="definition(e).famille">
+            <input type="radio" name="chronologie-etape" [value]="e" [checked]="etape() === e" (change)="choisir(e)" />
+            <app-icone [nom]="definition(e).icone" [taille]="14" />{{ definition(e).court }}
+          </label>
+        }
+      </div>
+      <div class="ajout__details">
+        <div class="champ ajout__detail">
+          <label class="champ__libelle" for="chronologie-detail">
+            Détail @if (etape() !== 'Note') { <span class="champ__facultatif">facultatif</span> }
+          </label>
+          <input id="chronologie-detail" class="saisie" type="text" maxlength="1000" autocomplete="off"
+            [value]="detail()" (input)="detail.set($any($event.target).value)"
+            (keydown.enter)="$event.preventDefault(); ajouter()"
+            [placeholder]="etape() === 'Entretien' ? 'Avec Julie Roy, 45 minutes' : 'Pour le poste de développeur .NET'" />
+        </div>
+        <div class="champ">
+          <label class="champ__libelle" for="chronologie-date">Date</label>
+          <input id="chronologie-date" class="saisie" type="date" [max]="aujourdhui" [value]="jour()"
+            (change)="jour.set($any($event.target).value || aujourdhui)" />
+        </div>
+        <button appBouton variante="primaire" icone="ajouter" type="button" class="ajout__bouton"
+          [chargement]="ajoutEnCours()" [disabled]="!peutAjouter()" (click)="ajouter()">
+          Ajouter l’étape
+        </button>
+      </div>
+    </fieldset>
+
+    <ol class="fil" aria-label="Parcours avec l’entreprise, du plus récent au plus ancien">
+      <li class="jalon jalon--avenir">
+        <span class="jalon__date">{{ prochaineLe() ? dateCourteIso(prochaineLe()!) : 'À venir' }}</span>
+        <span class="jalon__noeud" aria-hidden="true"><app-icone nom="enAttente" [taille]="16" /></span>
+        <div class="jalon__contenu" id="chronologie-prochaine" tabindex="-1">
+          @if (edition()) {
+            <div class="prochaine__edition">
+              <div class="champ">
+                <label class="champ__libelle" for="chronologie-prochaine-action">Prochaine étape</label>
+                <input id="chronologie-prochaine-action" class="saisie" type="text" maxlength="200" autocomplete="off"
+                  placeholder="Relancer Julie, préparer l’entretien…" [value]="actionSaisie()"
+                  (input)="actionSaisie.set($any($event.target).value)" />
+              </div>
+              <div class="champ">
+                <label class="champ__libelle" for="chronologie-prochaine-date">Pour le <span class="champ__facultatif">facultatif</span></label>
+                <input id="chronologie-prochaine-date" class="saisie" type="date" [min]="aujourdhui" [value]="dateSaisie()"
+                  (change)="dateSaisie.set($any($event.target).value)" />
+              </div>
+              <div class="prochaine__boutons">
+                <button appBouton taille="sm" variante="primaire" type="button" [chargement]="prevision()" [disabled]="prevision()"
+                  (click)="prevoir(actionSaisie(), dateSaisie() || null)">Enregistrer</button>
+                <button appBouton taille="sm" type="button" (click)="annulerEdition()">Annuler</button>
+              </div>
+            </div>
+          } @else if (prochaineAction(); as action) {
+            <p class="jalon__titre">{{ action }}</p>
+            @if (delai(); as d) {
+              <p class="jalon__detail" [class.en-retard]="d.enRetard">
+                @if (d.enRetard) { <app-icone nom="alerte" [taille]="14" /> }{{ d.texte }}
+              </p>
+            }
+            <div class="jalon__actions">
+              <button appBouton taille="sm" variante="fantome" icone="modifier" type="button" (click)="modifier()">Modifier</button>
+              <button appBouton taille="sm" variante="fantome" icone="coche" type="button" [disabled]="prevision()" (click)="prevoir(null, null)">
+                C’est fait
+              </button>
+            </div>
+          } @else if (suggestion(); as s) {
+            <p class="jalon__titre">{{ s.action }} ?</p>
+            <p class="jalon__detail">Proposé pour le {{ dateCourteIso(s.le) }}</p>
+            <div class="jalon__actions">
+              <button appBouton taille="sm" variante="secondaire" icone="calendrier" type="button" [disabled]="prevision()"
+                (click)="prevoir(s.action, s.le)">Prévoir</button>
+              <button appBouton taille="sm" variante="fantome" type="button" (click)="suggestion.set(null)">Ignorer</button>
+            </div>
+          } @else {
+            <button appBouton taille="sm" variante="fantome" icone="calendrier" type="button" class="prochaine__vide" (click)="modifier()">
+              Prévoir la prochaine étape
+            </button>
+          }
+        </div>
+      </li>
+
+      @for (jour of jours(); track jour.cle) {
+        @for (e of jour.evenements; track e.id; let premier = $first) {
+          <li class="jalon" [class.jalon--statut]="e.automatique" [class.jalon--nouveau]="e.id === dernierAjout()" [attr.data-famille]="famille(e)">
+            <span class="jalon__date">
+              @if (premier) {
+                <time [attr.datetime]="jour.cle"><span aria-hidden="true">{{ jour.date }}</span><span class="cdk-visually-hidden">{{ jour.dateLongue }}</span></time>
+              }
+            </span>
+            <span class="jalon__noeud" aria-hidden="true">
+              @if (!e.automatique) { <app-icone [nom]="icone(e)" [taille]="16" /> }
+            </span>
+            <div class="jalon__contenu">
+              <p class="jalon__titre">{{ titre(e) }}</p>
+              @if (!e.automatique && e.description) {
+                <p class="jalon__detail">{{ e.description }}</p>
+              }
+              @if (!e.automatique) {
+                <button type="button" class="jalon__retirer" [disabled]="retraitEnCours() === e.id"
+                  [attr.aria-label]="'Retirer l’étape « ' + titre(e) + ' » du ' + jour.dateLongue" (click)="retirer(e, jour.dateLongue)">
+                  <app-icone nom="supprimer" [taille]="14" />
+                </button>
+              }
+            </div>
+          </li>
+        }
+      } @empty {
+        <li class="jalon jalon--vide">
+          <span class="jalon__date"></span>
+          <span class="jalon__noeud" aria-hidden="true"></span>
+          <p class="jalon__contenu aide">Rien encore. Notez votre première démarche : un CV envoyé, un appel, un message sur LinkedIn.</p>
+        </li>
+      }
+    </ol>
+
+    @if (erreur(); as m) {
+      <p class="champ__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
+    }
+    <p class="cdk-visually-hidden" aria-live="polite">{{ annonce() }}</p>
+  `,
+  styles: `
+    :host {
+      --colonne-date: 4.75rem;
+      --noeud: 30px;
+      --ecart: var(--espace-3);
+      display: flex; flex-direction: column; gap: var(--espace-4);
+    }
+
+    /* Sélecteur d'étape : des pastilles, la couleur de la famille apparaît au choix. */
+    .ajout { margin: 0; padding: var(--espace-3); border: 1px solid var(--couleur-bordure-discrete); border-radius: var(--rayon-lg);
+      background: var(--couleur-surface-creuse); display: flex; flex-direction: column; gap: var(--espace-3); min-width: 0; }
+    .ajout__titre { padding: 0; float: left; font-size: var(--texte-sm); font-weight: var(--graisse-demi); }
+    .pastilles { clear: both; display: flex; flex-wrap: wrap; gap: var(--espace-1-5); }
+    .pastille {
+      position: relative; display: inline-flex; align-items: center; gap: var(--espace-1); min-height: 32px;
+      padding: 0 var(--espace-2-5, 10px); border: 1px solid var(--couleur-bordure); border-radius: var(--rayon-plein);
+      background: var(--couleur-surface); font-size: var(--texte-sm); cursor: pointer; user-select: none;
+    }
+    .pastille input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    .pastille:hover { border-color: var(--couleur-bordure-forte); }
+    .pastille:has(input:focus-visible) { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
+    .pastille:has(input:checked) { border-color: transparent; background: var(--fond); color: var(--texte); font-weight: var(--graisse-moyenne);
+      box-shadow: inset 0 0 0 1.5px var(--point); }
+    .ajout__details { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem auto; gap: var(--espace-2); align-items: end; }
+    .ajout__details .champ__libelle { font-size: var(--texte-xs); }
+
+    /* Le fil : date à gauche, rail et jalons au centre, contenu à droite. */
+    .fil { margin: 0; padding: 0; list-style: none; }
+    .jalon {
+      position: relative; display: grid; grid-template-columns: var(--colonne-date) var(--noeud) minmax(0, 1fr);
+      column-gap: var(--ecart); padding-bottom: var(--espace-4);
+    }
+    .jalon::before {
+      content: ''; position: absolute; top: 0; bottom: 0; width: 2px;
+      left: calc(var(--colonne-date) + var(--ecart) + var(--noeud) / 2 - 1px); background: var(--couleur-bordure);
+    }
+    .jalon:first-child::before { top: calc(var(--noeud) / 2); }
+    .jalon:last-child::before { bottom: auto; height: calc(var(--noeud) / 2); }
+    .jalon:only-child::before { display: none; }
+    .jalon__date {
+      padding-top: 6px; text-align: right; font-size: var(--texte-sm); font-weight: var(--graisse-demi);
+      font-variant-numeric: tabular-nums; color: var(--couleur-texte); white-space: nowrap;
+    }
+    .jalon__noeud {
+      position: relative; z-index: 1; display: grid; place-items: center; width: var(--noeud); height: var(--noeud);
+      border-radius: 50%; background: var(--fond); color: var(--texte); box-shadow: 0 0 0 4px var(--couleur-surface);
+    }
+    .jalon__contenu { position: relative; min-width: 0; padding-top: 5px; padding-right: var(--espace-6); }
+    .jalon__contenu:focus { outline: none; }
+    .jalon__titre { font-weight: var(--graisse-demi); line-height: 1.35; }
+    .jalon__detail { margin-top: 2px; font-size: var(--texte-sm); color: var(--couleur-texte-secondaire); overflow-wrap: anywhere; }
+    .jalon__actions { display: flex; flex-wrap: wrap; gap: var(--espace-1); margin-top: var(--espace-1-5); margin-left: calc(-1 * var(--espace-2)); }
+    .jalon__retirer {
+      position: absolute; top: 2px; right: 0; display: grid; place-items: center; width: 28px; height: 28px;
+      border: 0; border-radius: var(--rayon-md); background: none; color: var(--couleur-texte-secondaire); cursor: pointer;
+    }
+    .jalon__retirer:hover { background: var(--couleur-surface-survol); color: var(--danger-texte); }
+    .jalon__retirer:focus-visible { outline: 2px solid var(--couleur-focus); outline-offset: 1px; }
+
+    /* Le jalon à venir : anneau en pointillé, rail en pointillé jusqu'au premier jalon passé. */
+    .jalon--avenir { --fond: var(--couleur-surface); --texte: var(--couleur-accent-texte); }
+    .jalon--avenir::before { background: repeating-linear-gradient(to bottom, var(--couleur-bordure-forte) 0 4px, transparent 4px 8px); }
+    .jalon--avenir .jalon__noeud { box-shadow: 0 0 0 4px var(--couleur-surface), inset 0 0 0 2px var(--couleur-accent-bordure); }
+    .jalon--avenir .jalon__date { color: var(--couleur-accent-texte); }
+    .en-retard { display: inline-flex; align-items: center; gap: var(--espace-1); color: var(--avertissement-texte); font-weight: var(--graisse-moyenne); }
+    .prochaine__vide { margin-left: calc(-1 * var(--espace-2)); }
+    .prochaine__edition { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gap: var(--espace-2); align-items: end; }
+    .prochaine__boutons { grid-column: 1 / -1; display: flex; gap: var(--espace-2); }
+
+    /* Changement de statut : un petit point sur le rail, texte discret. */
+    .jalon--statut { padding-bottom: var(--espace-3); }
+    .jalon--statut .jalon__noeud { width: 10px; height: 10px; margin: 6px auto 0; background: var(--couleur-bordure-forte); }
+    .jalon--statut .jalon__contenu { padding-top: 0; }
+    .jalon--statut .jalon__titre { font-size: var(--texte-sm); font-weight: var(--graisse-normale, 400); color: var(--couleur-texte-secondaire); }
+    .jalon--vide .jalon__noeud { width: 10px; height: 10px; margin: 6px auto 0; background: var(--couleur-bordure); }
+
+    /* Familles : mêmes teintes que les statuts de candidature, pour un vocabulaire visuel commun. */
+    [data-famille='envoi'] { --fond: var(--statut-postulee-fond); --texte: var(--statut-postulee-texte); --point: var(--statut-postulee-point); }
+    [data-famille='echange'] { --fond: var(--statut-acceptee-fond); --texte: var(--statut-acceptee-texte); --point: var(--statut-acceptee-point); }
+    [data-famille='entretien'] { --fond: var(--statut-entrevue-fond); --texte: var(--statut-entrevue-texte); --point: var(--statut-entrevue-point); }
+    [data-famille='offre'] { --fond: var(--statut-offre-fond); --texte: var(--statut-offre-texte); --point: var(--statut-offre-point); }
+    [data-famille='refus'] { --fond: var(--statut-refusee-fond); --texte: var(--statut-refusee-texte); --point: var(--statut-refusee-point); }
+    [data-famille='note'], [data-famille='statut'] { --fond: var(--statut-brouillon-fond); --texte: var(--statut-brouillon-texte); --point: var(--statut-brouillon-point); }
+
+    /* Les moments forts ressortent : jalon plus grand pour un entretien ou une offre. */
+    .jalon[data-famille='entretien'] .jalon__noeud, .jalon[data-famille='offre'] .jalon__noeud {
+      box-shadow: 0 0 0 4px var(--couleur-surface), 0 0 0 6px var(--point);
+    }
+
+    @media (max-width: 560px) {
+      :host { --colonne-date: 3.5rem; --ecart: var(--espace-2); }
+      .ajout__details, .prochaine__edition { grid-template-columns: 1fr; }
+      .ajout__bouton { justify-self: start; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .jalon--nouveau .jalon__noeud { animation: apparition 420ms var(--courbe-standard, ease-out); }
+    }
+    @keyframes apparition { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  `,
+})
+export class ChronologieRadar {
+  readonly favori = input.required<EntrepriseRadar>();
+  /** Statut et chronologie à jour, après chaque action. */
+  readonly change = output<ChangementChronologie>();
+
+  private readonly service = inject(ServiceRadar);
+  private readonly confirmation = inject(ServiceConfirmation);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injecteur = inject(Injector);
+
+  protected readonly etapes = ETAPES_RADAR;
+  protected readonly aujourdhui = versDateIso(new Date());
+
+  /** État local initialisé depuis le favori, puis tenu à jour par les réponses de l'API. */
+  private readonly etat = signal<ChangementChronologie | null>(null);
+  private readonly courant = computed<ChangementChronologie>(
+    () =>
+      this.etat() ?? {
+        evenements: this.favori().evenements ?? [],
+        statut: this.favori().statut,
+        prochaineAction: this.favori().prochaineAction ?? null,
+        prochaineActionLe: this.favori().prochaineActionLe ?? null,
+      },
+  );
+  protected readonly jours = computed(() => grouperParJour(this.courant().evenements));
+  protected readonly prochaineAction = computed(() => this.courant().prochaineAction);
+  protected readonly prochaineLe = computed(() => this.courant().prochaineActionLe);
+  protected readonly delai = computed(() => echeance(this.prochaineLe()));
+
+  protected readonly etape = signal<EtapeRadar | null>(null);
+  protected readonly detail = signal('');
+  protected readonly jour = signal<DateIso>(this.aujourdhui);
+  protected readonly ajoutEnCours = signal(false);
+  protected readonly peutAjouter = computed(
+    () => !this.ajoutEnCours() && this.etape() !== null && (this.etape() !== 'Note' || this.detail().trim().length > 0),
+  );
+
+  protected readonly suggestion = signal<Suggestion | null>(null);
+  protected readonly edition = signal(false);
+  protected readonly actionSaisie = signal('');
+  protected readonly dateSaisie = signal('');
+  protected readonly prevision = signal(false);
+  protected readonly retraitEnCours = signal<string | null>(null);
+  protected readonly erreur = signal<string | null>(null);
+  protected readonly annonce = signal('');
+  /** Dernière étape ajoutée : son jalon apparaît avec une courte animation (sauf mouvement réduit). */
+  protected readonly dernierAjout = signal<string | null>(null);
+
+  protected definition(etape: EtapeRadar) {
+    return ETAPES[etape];
+  }
+
+  protected famille(e: EvenementRadar): string {
+    return ETAPES[e.etape].famille;
+  }
+
+  protected icone(e: EvenementRadar) {
+    return ETAPES[e.etape].icone;
+  }
+
+  protected titre(e: EvenementRadar): string {
+    return titreEtape(e);
+  }
+
+  protected dateCourteIso(iso: DateIso): string {
+    const [a, m, j] = iso.split('-').map(Number);
+    return dateCourte(new Date(a, m - 1, j));
+  }
+
+  protected choisir(etape: EtapeRadar): void {
+    this.etape.set(etape);
+    this.erreur.set(null);
+  }
+
+  protected ajouter(): void {
+    const etape = this.etape();
+    if (!etape || !this.peutAjouter()) return;
+    const detail = this.detail().trim();
+    this.ajoutEnCours.set(true);
+    this.erreur.set(null);
+    this.service
+      .noterEtape(
+        this.favori().id,
+        { etape, description: detail || null, survenuLeUtc: dateEtape(this.jour()) },
+        { silencieux: true },
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (favori) => {
+          this.ajoutEnCours.set(false);
+          const statutAvant = this.courant().statut;
+          const connus = new Set(this.courant().evenements.map((x) => x.id));
+          this.dernierAjout.set((favori.evenements ?? []).find((x) => !connus.has(x.id) && x.etape === etape)?.id ?? null);
+          this.publier({ ...this.courant(), evenements: favori.evenements ?? [], statut: favori.statut });
+          this.etape.set(null);
+          this.detail.set('');
+          this.jour.set(this.aujourdhui);
+          if (!this.courant().prochaineAction) {
+            this.suggestion.set(suggestionApres(etape, this.favori().contactNom));
+          }
+          const suivi = favori.statut !== statutAvant ? ' Le statut a suivi.' : '';
+          this.annoncer(`Étape « ${ETAPES[etape].libelle} » ajoutée.${suivi}`);
+          this.focaliser('.pastilles input');
+        },
+        error: (e: unknown) => {
+          this.ajoutEnCours.set(false);
+          this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'L’étape n’a pas pu être ajoutée.');
+        },
+      });
+  }
+
+  protected retirer(e: EvenementRadar, date: string): void {
+    this.confirmation
+      .confirmer({
+        titre: 'Retirer cette étape ?',
+        message: `« ${titreEtape(e)} » du ${date} sera retirée du parcours.`,
+        libelleConfirmer: 'Retirer',
+        danger: true,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.retraitEnCours.set(e.id);
+        this.service
+          .retirerEtape(this.favori().id, e.id, { silencieux: true })
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: () => {
+              this.retraitEnCours.set(null);
+              this.publier({ ...this.courant(), evenements: this.courant().evenements.filter((x) => x.id !== e.id) });
+              this.annoncer('Étape retirée.');
+              this.focaliser('#chronologie-prochaine');
+            },
+            error: (err: unknown) => {
+              this.retraitEnCours.set(null);
+              this.erreur.set(err instanceof HttpErrorResponse ? messageErreur(err) : 'L’étape n’a pas pu être retirée.');
+            },
+          });
+      });
+  }
+
+  protected modifier(): void {
+    this.actionSaisie.set(this.prochaineAction() ?? '');
+    this.dateSaisie.set(this.prochaineLe() ?? '');
+    this.edition.set(true);
+    this.focaliser('#chronologie-prochaine-action');
+  }
+
+  protected annulerEdition(): void {
+    this.edition.set(false);
+    this.focaliser('#chronologie-prochaine');
+  }
+
+  /** Enregistre la prochaine étape (action vide : effacée, par exemple après « C'est fait »). */
+  protected prevoir(action: string | null, le: DateIso | null): void {
+    const texte = action?.trim() || null;
+    const date = texte ? le : null;
+    this.prevision.set(true);
+    this.erreur.set(null);
+    this.service
+      .prevoirProchaineEtape(this.favori().id, { action: texte, le: date }, { silencieux: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.prevision.set(false);
+          this.edition.set(false);
+          this.suggestion.set(null);
+          this.publier({ ...this.courant(), prochaineAction: texte, prochaineActionLe: date });
+          this.annoncer(texte ? `Prochaine étape prévue : ${texte}.` : 'Prochaine étape effacée.');
+          this.focaliser('#chronologie-prochaine');
+        },
+        error: (e: unknown) => {
+          this.prevision.set(false);
+          this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'La prochaine étape n’a pas pu être enregistrée.');
+        },
+      });
+  }
+
+  private publier(etat: ChangementChronologie): void {
+    this.etat.set(etat);
+    this.change.emit(etat);
+  }
+
+  /** Vide puis remplit la région vivante : le même message, répété, est quand même lu. */
+  private annoncer(message: string): void {
+    this.annonce.set('');
+    afterNextRender(() => this.annonce.set(message), { injector: this.injecteur });
+  }
+
+  private focaliser(selecteur: string): void {
+    afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>(selecteur)?.focus(), { injector: this.injecteur });
+  }
+}

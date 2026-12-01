@@ -9,10 +9,11 @@ import {
   ContactsEntreprise,
   CourrielSpontane,
   EntrepriseRadar,
-  EvenementRadar,
   IdentifiantRessource,
   ImportContacts,
   ModifierFavoriRadarRequete,
+  NoterEtapeRadarRequete,
+  ProchaineEtapeRadar,
   RechercheRadar,
   RechercheRadarRequete,
   ResumeContacts,
@@ -50,8 +51,17 @@ export class ServiceRadar {
     return this.http.delete<void>(`${this.url}/favoris/${id}`, { context: contexteOptions(options) });
   }
 
-  noterDemarche(id: string, description: string, options?: OptionsRequete): Observable<EvenementRadar> {
-    return this.http.post<EvenementRadar>(`${this.url}/favoris/${id}/demarches`, { description }, { context: contexteOptions(options) });
+  /** Note une étape ; retourne le favori à jour (le statut peut avoir suivi). */
+  noterEtape(id: string, requete: NoterEtapeRadarRequete, options?: OptionsRequete): Observable<EntrepriseRadar> {
+    return this.http.post<EntrepriseRadar>(`${this.url}/favoris/${id}/demarches`, requete, { context: contexteOptions(options) });
+  }
+
+  retirerEtape(id: string, evenementId: string, options?: OptionsRequete): Observable<void> {
+    return this.http.delete<void>(`${this.url}/favoris/${id}/demarches/${evenementId}`, { context: contexteOptions(options) });
+  }
+
+  prevoirProchaineEtape(id: string, prochaine: ProchaineEtapeRadar, options?: OptionsRequete): Observable<void> {
+    return this.http.put<void>(`${this.url}/favoris/${id}/prochaine-etape`, prochaine, { context: contexteOptions(options) });
   }
 
   redigerCourriel(id: string, options?: OptionsRequete): Observable<CourrielSpontane> {

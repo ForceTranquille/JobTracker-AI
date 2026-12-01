@@ -21,6 +21,7 @@ import {
   ContactLinkedIn,
   ContratPublic,
   EntrepriseRadar,
+  EvenementRadar,
   ImportContacts,
   RechercheRadar,
   ResultatRadar,
@@ -41,6 +42,7 @@ import { Squelette } from '../../shared/ui/squelette';
 import { LIBELLES_PAYS } from '../veilles/pays';
 import { CarteEntrepriseRadar, CarteRadar } from './carte-entreprise-radar';
 import { DialogueFicheRadar, ResultatFiche } from './dialogue-fiche-radar';
+import { titreEtape } from './etapes-radar';
 import { ORDRE_STATUTS } from './liens-radar';
 
 /** Villes proposées dans le champ Région, par pays (saisie libre possible). */
@@ -180,6 +182,8 @@ export class PageRadar {
           siteCarrieres: f.siteCarrieres,
           urlOffre: null,
           detail: f.contactNom ? `Contact : ${f.contactNom}` : f.secteur,
+          prochaineEtape: f.prochaineAction ? { action: f.prochaineAction, le: f.prochaineActionLe ?? null } : null,
+          derniereEtape: derniereEtape(f),
         },
       }));
   });
@@ -317,7 +321,7 @@ export class PageRadar {
         panelClass: 'dialogue-panneau',
         backdropClass: 'dialogue-fond',
         width: '640px',
-        autoFocus: '#fiche-statut',
+        autoFocus: 'input[formcontrolname="statut"]:checked',
         restoreFocus: true,
         // Échap et le clic à côté passent par la fiche : les démarches déjà notées remontent à la page.
         disableClose: true,
@@ -508,6 +512,14 @@ export class PageRadar {
       return copie;
     });
   }
+}
+
+/** Dernière étape notée à la main (« CV envoyé, il y a 3 j »), pour la carte du favori. */
+function derniereEtape(favori: EntrepriseRadar): string | null {
+  const derniere = (favori.evenements ?? [])
+    .filter((e) => !e.automatique)
+    .reduce<EvenementRadar | null>((max, e) => (!max || e.survenuLeUtc > max.survenuLeUtc ? e : max), null);
+  return derniere ? `${titreEtape(derniere)}, ${dateRelative(derniere.survenuLeUtc)}` : null;
 }
 
 /** « 312 relations LinkedIn importées (4 lignes ignorées). » */

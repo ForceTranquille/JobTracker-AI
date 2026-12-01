@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { ContactLinkedIn, ContratPublic } from '../../core/models/api.models';
+import { ContactLinkedIn, ContratPublic, DateIso } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 import { LIBELLES_STATUT_RADAR } from '../../shared/libelles';
 import { Avatar } from '../../shared/ui/avatar';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
+import { dateCourte, echeance } from './etapes-radar';
 import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, libelleOffres, tendance } from './liens-radar';
 
 let compteurCartes = 0;
@@ -22,6 +23,10 @@ export interface CarteRadar {
   urlOffre: string | null;
   /** Ligne secondaire facultative (contact noté, secteur…). */
   detail?: string | null;
+  /** Prochaine étape prévue (favoris). */
+  prochaineEtape?: { action: string; le: DateIso | null } | null;
+  /** Dernière étape notée (« CV envoyé, il y a 3 j »). */
+  derniereEtape?: string | null;
 }
 
 /**
@@ -70,6 +75,20 @@ export interface CarteRadar {
             <span class="detail">{{ d }}</span>
           }
         </p>
+      }
+
+      @if (entreprise().prochaineEtape || entreprise().derniereEtape) {
+        <div class="suivi">
+          @if (entreprise().derniereEtape; as d) {
+            <p class="suivi__derniere">{{ d }}</p>
+          }
+          @if (entreprise().prochaineEtape; as p) {
+            <p class="suivi__prochaine" [class.suivi__prochaine--retard]="delai()?.enRetard">
+              <app-icone [nom]="delai()?.enRetard ? 'alerte' : 'calendrier'" [taille]="14" />
+              <span>{{ p.action }}@if (p.le) {<span class="suivi__date">, {{ dateProchaine() }} ({{ delai()?.texte }})</span>}</span>
+            </p>
+          }
+        </div>
       }
 
       @if (texteContacts() || contrat()) {
@@ -156,6 +175,12 @@ export interface CarteRadar {
       font-size: var(--texte-sm); color: var(--couleur-texte-secondaire);
     }
     .detail::before { content: '·'; margin: 0 var(--espace-1); }
+    .suivi { display: grid; gap: 2px; padding-left: var(--espace-2-5); border-left: 2px solid var(--couleur-accent-bordure); font-size: var(--texte-sm); }
+    .suivi__derniere { color: var(--couleur-texte-secondaire); }
+    .suivi__prochaine { display: flex; align-items: flex-start; gap: var(--espace-1-5); font-weight: var(--graisse-moyenne); }
+    .suivi__prochaine app-icone { flex: none; margin-top: 2px; color: var(--couleur-accent-texte); }
+    .suivi__prochaine--retard, .suivi__prochaine--retard app-icone { color: var(--avertissement-texte); }
+    .suivi__date { font-weight: var(--graisse-normale); }
     .signaux { display: grid; gap: var(--espace-1); margin: 0; padding: 0; list-style: none; }
     .signal {
       display: flex; align-items: flex-start; gap: var(--espace-1-5); padding: var(--espace-1-5) var(--espace-2);
@@ -199,6 +224,14 @@ export class CarteEntrepriseRadar {
   protected readonly texteContrat = computed(() => {
     const c = this.contrat();
     return c ? libelleContrat(c, this.entreprise().nom) : '';
+  });
+
+  protected readonly delai = computed(() => echeance(this.entreprise().prochaineEtape?.le));
+  protected readonly dateProchaine = computed(() => {
+    const le = this.entreprise().prochaineEtape?.le;
+    if (!le) return '';
+    const [a, m, j] = le.split('-').map(Number);
+    return `le ${dateCourte(new Date(a, m - 1, j))}`;
   });
 
   protected libelleStatut(statut: StatutRadar): string {

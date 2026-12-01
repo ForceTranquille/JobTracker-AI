@@ -152,6 +152,25 @@ describe('PageRadar', () => {
     expect(noms('favoris')).toEqual(['CGI']);
   });
 
+  it('montre sur la carte la dernière étape et la prochaine, en retard s’il le faut', async () => {
+    await demarrer([
+      favori('2', 'CGI', 'CandidatureEnvoyee', {
+        evenements: [
+          { id: 'e2', etape: 'ChangementStatut', description: 'À contacter → Candidature envoyée', automatique: true, survenuLeUtc: new Date().toISOString() },
+          { id: 'e1', etape: 'CvEnvoye', description: null, automatique: false, survenuLeUtc: new Date().toISOString() },
+        ],
+        prochaineAction: 'Relancer Julie',
+        prochaineActionLe: '2020-01-06',
+      }),
+    ]);
+    racine.querySelector<HTMLButtonElement>('#onglet-favoris')!.click();
+    await fixture.whenStable();
+
+    const suivi = racine.querySelector('#panneau-favoris .suivi')!;
+    expect(suivi.textContent).toContain('CV envoyé');
+    expect(suivi.querySelector('.suivi__prochaine--retard')?.textContent).toContain('Relancer Julie');
+  });
+
   it('affiche les relations LinkedIn et le contrat public sur la carte', async () => {
     TestBed.configureTestingModule({
       imports: [PageRadar],
