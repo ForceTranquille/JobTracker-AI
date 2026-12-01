@@ -110,7 +110,7 @@ public sealed class ServiceContratsPublicsSeao(
             var ressources = ChoisirRessources(description, tailleMax);
             if (ressources.Count == 0)
             {
-                return Erreur("Aucun fichier JSON récent de taille raisonnable n'est publié pour le SEAO.");
+                return Erreur($"Aucun fichier JSON récent du SEAO ne respecte la limite de {parametres.TailleMaxMo} Mo (« Radar:Seao:TailleMaxMo »).");
             }
 
             // Du plus récent au plus ancien : un fichier trop gros (cumul annuel…) laisse la place au suivant.
@@ -148,7 +148,14 @@ public sealed class ServiceContratsPublicsSeao(
                 }
 
                 memoireFichier.Position = 0;
-                var contrats = LireContrats(OuvrirJson(memoireFichier, tailleMax));
+                using var json = OuvrirJson(memoireFichier, tailleMax);
+                if (json is null)
+                {
+                    logger.LogInformation("SEAO : « {Nom} » est trop gros une fois décompressé, fichier suivant.", ressource.Nom);
+                    continue;
+                }
+
+                var contrats = LireContrats(json);
                 return new ContratsPublicsRecents(contrats, $"SEAO (Données Québec) : {ressource.Nom}", null);
             }
 
@@ -216,8 +223,7 @@ public sealed class ServiceContratsPublicsSeao(
             }
 
             // Taille annoncée par Données Québec (« size », en octets) : un fichier trop gros n'est même pas tenté.
-            if (r.TryGetProperty("size", out var taille) && taille.ValueKind == JsonValueKind.Number
-                && taille.TryGetInt64(out var octets) && octets > tailleMax)
+            if (TailleAnnoncee(r) > tailleMax)
             {
                 continue;
             }
@@ -227,6 +233,25 @@ public sealed class ServiceContratsPublicsSeao(
         }
 
         return candidates.OrderByDescending(c => c.Date).Select(c => (c.Url, c.Nom)).ToList();
+    }
+
+    /// <summary>Taille annoncée par CKAN (« size » : nombre, ou texte numérique), ou <c>null</c>.</summary>
+    private static long? TailleAnnoncee(JsonElement ressource)
+    {
+        if (!ressource.TryGetProperty("size", out var taille))
+        {
+            return null;
+        }
+
+        if (taille.ValueKind == JsonValueKind.Number && taille.TryGetInt64(out var nombre))
+        {
+            return nombre;
+        }
+
+        return taille.ValueKind == JsonValueKind.String
+            && long.TryParse(taille.GetString(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var texte)
+                ? texte
+                : null;
     }
 
     /// <summary>Lit les contrats octroyés d'un document OCDS (tableau de releases, « releases » ou « records »).</summary>
@@ -297,8 +322,11 @@ public sealed class ServiceContratsPublicsSeao(
         return [racine];
     }
 
-    /// <summary>Ouvre le JSON : directement, ou le plus gros fichier .json d'une archive ZIP.</summary>
-    private static Stream OuvrirJson(MemoryStream contenu, long tailleMax)
+    /// <summary>
+    /// Ouvre le JSON : directement, ou le plus gros fichier .json d'une archive ZIP ; <c>null</c> si ce fichier
+    /// décompressé dépasse quatre fois la taille maximale.
+    /// </summary>
+    private static Stream? OuvrirJson(MemoryStream contenu, long tailleMax)
     {
         var debut = new byte[2];
         _ = contenu.Read(debut, 0, 2);
@@ -318,7 +346,11 @@ public sealed class ServiceContratsPublicsSeao(
         var json = new MemoryStream();
         using (var lecture = entree.Open())
         {
-            CopierAvecLimiteAsync(lecture, json, tailleMax * 4, CancellationToken.None).GetAwaiter().GetResult();
+            if (!CopierAvecLimiteAsync(lecture, json, tailleMax * 4, CancellationToken.None).GetAwaiter().GetResult())
+            {
+                json.Dispose();
+                return null;
+            }
         }
 
         json.Position = 0;

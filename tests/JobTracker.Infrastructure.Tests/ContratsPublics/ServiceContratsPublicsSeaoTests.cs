@@ -148,19 +148,23 @@ public sealed class ServiceContratsPublicsSeaoTests
             {
               "result": {
                 "resources": [
-                  { "name": "Cumul 2026", "format": "JSON", "url": "https://donnees.test/cumul.json", "created": "2026-11-30T00:00:00", "size": 943718400 },
+                  { "name": "Cumul 2026", "format": "JSON", "url": "https://donnees.test/cumul.json", "created": "2026-11-30T00:00:00", "size": "943718400" },
                   { "name": "Hebdo 2026-11-23", "format": "JSON", "url": "https://donnees.test/gros.json", "created": "2026-11-24T00:00:00" },
                   { "name": "Hebdo 2026-11-16", "format": "JSON", "url": "https://donnees.test/hebdo-16.json", "created": "2026-11-17T00:00:00" }
                 ]
               }
             }
             """;
+        // « gros.json » arrive sans longueur annoncée : c'est la lecture qui s'arrête à la limite.
         var gestionnaire = new GestionnaireSimule(new()
         {
             [UrlPaquet] = Encoding.UTF8.GetBytes(paquet),
             ["https://donnees.test/gros.json"] = new byte[(1024 * 1024) + 10],
             ["https://donnees.test/hebdo-16.json"] = Encoding.UTF8.GetBytes(Releases),
-        });
+        })
+        {
+            SansLongueur = { "https://donnees.test/gros.json" },
+        };
         var service = new ServiceContratsPublicsSeao(
             new HttpClient(gestionnaire),
             Options.Create(new OptionsSeao { Active = true, UrlPaquet = UrlPaquet, HotesAutorises = ["donnees.test"], TailleMaxMo = 1 }),
@@ -266,6 +270,9 @@ public sealed class ServiceContratsPublicsSeaoTests
 
         public int NombreAppels => Volatile.Read(ref _nombreAppels);
 
+        /// <summary>Adresses dont le corps est envoyé sans longueur annoncée (flux non positionnable).</summary>
+        public HashSet<string> SansLongueur { get; } = [];
+
         /// <summary>Adresses qui répondent par une redirection (302) vers la valeur.</summary>
         public Dictionary<string, string> Redirections { get; } = [];
 
@@ -288,9 +295,42 @@ public sealed class ServiceContratsPublicsSeaoTests
                 return redirection;
             }
 
+            if (SansLongueur.Contains(url) && reponses.TryGetValue(url, out var flux))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FluxSansLongueur(flux)), RequestMessage = request };
+            }
+
             return reponses.TryGetValue(url, out var corps)
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(corps), RequestMessage = request }
                 : new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request };
         }
+    }
+
+    /// <summary>Flux en lecture seule, non positionnable : sa longueur n'est pas connue d'avance.</summary>
+    private sealed class FluxSansLongueur(byte[] contenu) : Stream
+    {
+        private readonly MemoryStream _interne = new(contenu);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) => _interne.Read(buffer, offset, count);
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }
