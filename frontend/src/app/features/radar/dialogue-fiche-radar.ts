@@ -1,23 +1,36 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { messageErreur } from '../../core/http/message-erreur';
-import { EntrepriseRadar } from '../../core/models/api.models';
+import { CourrielSpontane, DateIso, EntrepriseRadar, EvenementRadar } from '../../core/models/api.models';
 import { StatutRadar } from '../../core/models/enums';
 import { ServiceRadar } from '../../core/services/radar.service';
 import { LIBELLES_STATUT_RADAR } from '../../shared/libelles';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
-import { ORDRE_STATUTS, lienCarrieres, lienPageLinkedIn, lienRecruteur, lienRh } from './liens-radar';
+import { ChangementChronologie, ChronologieRadar } from './chronologie-radar';
+import { lienCarrieres, lienPageLinkedIn, lienRecruteur, lienRh } from './liens-radar';
 
-/** Résultat de la fiche : favori enregistré, retiré du radar, ou rien (fermée sans changement). */
-export type ResultatFiche = { action: 'enregistre'; favori: EntrepriseRadar } | { action: 'retire'; id: string };
+/** Statuts d'une démarche active, dans l'ordre du parcours ; « Pas pour moi » est à part. */
+const PARCOURS: readonly StatutRadar[] = ['AContacter', 'Contactee', 'CandidatureEnvoyee', 'EnDiscussion'];
+
+/**
+ * Résultat de la fiche : favori enregistré, chronologie complétée sans enregistrer la fiche (« actualise »),
+ * retiré du radar, ou rien (fermée sans changement).
+ */
+export type ResultatFiche =
+  | { action: 'enregistre'; favori: EntrepriseRadar }
+  | { action: 'actualise'; favori: EntrepriseRadar }
+  | { action: 'retire'; id: string };
 
 const URL_HTTP = /^https?:\/\/\S+$/i;
+
+/** Au-delà, certaines messageries tronquent ou refusent un lien mailto: : le corps est alors à copier. */
+export const LONGUEUR_MAX_MAILTO = 1800;
 
 /** Valeur nettoyée, ou null si vide. */
 function ouNull(valeur: string): string | null {
@@ -31,7 +44,7 @@ function ouNull(valeur: string): string | null {
  */
 @Component({
   selector: 'app-dialogue-fiche-radar',
-  imports: [Bouton, Icone, ReactiveFormsModule],
+  imports: [Bouton, ChronologieRadar, Icone, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [formGroup]="formulaire" (ngSubmit)="enregistrer()" novalidate>
@@ -43,14 +56,26 @@ function ouNull(valeur: string): string | null {
       </div>
 
       <div class="dialogue__corps">
-        <div class="champ">
-          <label class="champ__libelle" for="fiche-statut">Statut</label>
-          <select id="fiche-statut" class="saisie" formControlName="statut">
-            @for (s of statuts; track s) {
-              <option [value]="s">{{ libelles[s] }}</option>
+        <fieldset class="parcours" [class.parcours--ecartee]="statutChoisi() === 'PasPourMoi'">
+          <legend class="champ__libelle">Statut</legend>
+          <div class="parcours__etapes">
+            @for (s of parcours; track s; let i = $index) {
+              <label class="parcours__etape" [class.parcours__etape--atteinte]="i <= rangChoisi()">
+                <input type="radio" formControlName="statut" [value]="s" [attr.value]="s" />
+                <span class="parcours__libelle">{{ libelles[s] }}</span>
+              </label>
             }
-          </select>
-        </div>
+          </div>
+          <label class="parcours__ecarter">
+            <input type="radio" formControlName="statut" value="PasPourMoi" />
+            <span>Pas pour moi</span>
+          </label>
+        </fieldset>
+
+        <section class="bloc bloc--parcours" aria-labelledby="fiche-titre-chronologie">
+          <h3 id="fiche-titre-chronologie">Parcours</h3>
+          <app-chronologie-radar [favori]="favori" (change)="chronologieChangee($event)" />
+        </section>
 
         <fieldset class="groupe">
           <legend>Contact</legend>
@@ -118,21 +143,52 @@ function ouNull(valeur: string): string | null {
             placeholder="Appelée le 2 décembre, relancer dans une semaine…"></textarea>
         </div>
 
+        <section class="bloc" aria-labelledby="fiche-titre-courriel">
+          <h3 id="fiche-titre-courriel">Candidature spontanée</h3>
+          @if (courriel(); as c) {
+            <div class="courriel" id="fiche-courriel" tabindex="-1" role="region" aria-label="Courriel rédigé">
+              <p class="courriel__objet"><span class="neutre">Objet :</span> {{ c.objet }}</p>
+              <p class="courriel__corps">{{ c.corps }}</p>
+            </div>
+            <div class="rangee">
+              <button appBouton taille="sm" icone="copier" type="button" (click)="copierCourriel(c)">Copier</button>
+              <a appBouton taille="sm" variante="secondaire" icone="lienExterne" [href]="lienMail(c)">
+                Ouvrir dans ma messagerie
+              </a>
+            </div>
+            <p class="aide">Une fois envoyé, ajoutez « Courriel » au parcours : une relance vous sera proposée.</p>
+            @if (corpsTropLong(c)) {
+              <p class="aide">Le courriel est long : votre messagerie s’ouvrira avec l’objet seulement. Copiez le texte puis collez-le.</p>
+            }
+          } @else {
+            <p class="aide">L’IA rédige un court courriel à partir de votre profil{{ favori.contactNom ? ', adressé à ' + favori.contactNom : '' }}.</p>
+            <button appBouton taille="sm" icone="analyser" type="button" [chargement]="redaction()" [disabled]="redaction()" (click)="rediger()">
+              {{ redaction() ? 'Rédaction…' : 'Rédiger un courriel' }}
+            </button>
+          }
+        </section>
+
         @if (erreur(); as m) {
           <p class="champ__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
         }
+        <p class="cdk-visually-hidden" id="fiche-annonce" aria-live="polite">{{ annonce() }}</p>
       </div>
 
       <div class="dialogue__pied pied">
         <button appBouton variante="fantome" icone="supprimer" type="button" class="retirer" [disabled]="envoi()" (click)="retirer()">
           Retirer du radar
         </button>
-        <button appBouton type="button" (click)="reference.close()">Annuler</button>
+        <button appBouton type="button" (click)="fermer()">Annuler</button>
         <button appBouton variante="primaire" type="submit" [chargement]="envoi()" [disabled]="envoi()">Enregistrer</button>
       </div>
     </form>
   `,
   styles: `
+    /* La fiche ne dépasse pas l'écran : le corps défile, l'en-tête et les boutons restent visibles. */
+    :host { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); }
+    form { display: flex; flex-direction: column; min-height: 0; }
+    .courriel:focus { outline: none; }
+    .courriel:focus-visible { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
     .dialogue__entete p { margin-top: var(--espace-1); color: var(--couleur-texte-secondaire); }
     .dialogue__corps { display: flex; flex-direction: column; gap: var(--espace-4); }
     .groupe { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--espace-3); }
@@ -140,6 +196,39 @@ function ouNull(valeur: string): string | null {
     .aide { font-size: var(--texte-sm); color: var(--couleur-texte-secondaire); }
     .grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espace-3); }
     .pied .retirer { margin-right: auto; }
+    .bloc { display: flex; flex-direction: column; gap: var(--espace-2); padding-top: var(--espace-3); border-top: 1px solid var(--couleur-bordure-discrete); }
+    .bloc h3 { font-size: var(--texte-base); font-weight: var(--graisse-demi); }
+    .rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
+    .rangee--saisie { flex-wrap: nowrap; }
+    .rangee--saisie input { flex: 1; min-width: 0; }
+    .neutre { color: var(--couleur-texte-secondaire); }
+    .courriel { padding: var(--espace-3); border: 1px solid var(--couleur-bordure-discrete); border-radius: var(--rayon-md); background: var(--couleur-surface-creuse); }
+    .courriel__objet { font-weight: var(--graisse-moyenne); margin-bottom: var(--espace-2); }
+    .courriel__corps { white-space: pre-line; font-size: var(--texte-sm); }
+    .bloc > button { align-self: flex-start; }
+    .bloc--parcours { gap: var(--espace-3); }
+
+    /* Statut : le parcours en quatre segments qui se remplissent ; « Pas pour moi » à part. */
+    .parcours { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--espace-2) var(--espace-4); }
+    .parcours legend { padding: 0; margin-bottom: var(--espace-1-5); }
+    .parcours__etapes { flex: 1 1 22rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espace-1); }
+    .parcours__etape {
+      position: relative; display: flex; flex-direction: column; gap: var(--espace-1-5); padding-top: 4px; cursor: pointer;
+      font-size: var(--texte-sm); color: var(--couleur-texte-secondaire);
+    }
+    .parcours__etape::before { content: ''; height: 6px; border-radius: var(--rayon-plein); background: var(--couleur-surface-active); }
+    .parcours__etape--atteinte::before { background: var(--couleur-accent); }
+    .parcours__etape--atteinte { color: var(--couleur-texte); }
+    .parcours__etape:has(input:checked) .parcours__libelle { font-weight: var(--graisse-demi); }
+    .parcours input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    .parcours__etape:has(input:focus-visible)::before, .parcours__ecarter:has(input:focus-visible) { outline: 2px solid var(--couleur-focus); outline-offset: 2px; }
+    .parcours__libelle { line-height: 1.25; }
+    .parcours__ecarter {
+      position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--espace-3);
+      border: 1px solid var(--couleur-bordure); border-radius: var(--rayon-plein); font-size: var(--texte-sm); cursor: pointer;
+    }
+    .parcours__ecarter:has(input:checked) { background: var(--statut-abandonnee-fond); color: var(--statut-abandonnee-texte); border-color: var(--couleur-bordure-forte); font-weight: var(--graisse-demi); }
+    .parcours--ecartee .parcours__etape--atteinte::before { background: var(--couleur-bordure-forte); }
     @media (max-width: 560px) { .grille { grid-template-columns: 1fr; } }
   `,
 })
@@ -150,8 +239,10 @@ export class DialogueFicheRadar {
   private readonly confirmation = inject(ServiceConfirmation);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injecteur = inject(Injector);
 
-  protected readonly statuts = ORDRE_STATUTS;
+  protected readonly parcours = PARCOURS;
   protected readonly libelles = LIBELLES_STATUT_RADAR;
   protected readonly recruteur = lienRecruteur(this.favori.nom);
   protected readonly rh = lienRh(this.favori.nom);
@@ -159,6 +250,14 @@ export class DialogueFicheRadar {
   protected readonly envoi = signal(false);
   protected readonly erreur = signal<string | null>(null);
   protected readonly soumis = signal(false);
+  protected readonly courriel = signal<CourrielSpontane | null>(null);
+  protected readonly redaction = signal(false);
+  /** Message lu par les lecteurs d'écran après une action (« Courriel rédigé »). */
+  protected readonly annonce = signal('');
+  /** Ce que la timeline a enregistré (étapes, statut suivi, prochaine étape) ; null tant qu'elle n'a rien changé. */
+  private readonly chronologie = signal<ChangementChronologie | null>(null);
+  /** Statut tel qu'enregistré dans l'API (la timeline peut le faire avancer). */
+  private statutEnregistre: StatutRadar = this.favori.statut;
 
   protected readonly formulaire = this.fb.group({
     statut: this.fb.control<StatutRadar>(this.favori.statut),
@@ -169,6 +268,122 @@ export class DialogueFicheRadar {
     siteCarrieres: [this.favori.siteCarrieres ?? '', [Validators.pattern(URL_HTTP), Validators.maxLength(2000)]],
     notes: [this.favori.notes ?? '', Validators.maxLength(4000)],
   });
+
+  protected readonly statutChoisi = toSignal(this.formulaire.controls.statut.valueChanges, { initialValue: this.favori.statut });
+  protected readonly rangChoisi = computed(() => {
+    const statut = this.statutChoisi();
+    return statut === 'PasPourMoi' ? PARCOURS.length - 1 : PARCOURS.indexOf(statut);
+  });
+
+  constructor() {
+    // La fiche s'ouvre avec disableClose : Échap et le clic à côté passent par fermer(), comme « Annuler ».
+    this.reference.keydownEvents.pipe(takeUntilDestroyed()).subscribe((evenement) => {
+      if (evenement.key === 'Escape' && !this.envoi()) {
+        evenement.preventDefault();
+        this.fermer();
+      }
+    });
+    this.reference.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.envoi()) this.fermer();
+    });
+  }
+
+  /** Annuler : la fiche n'est pas enregistrée, mais ce que la timeline a enregistré est transmis à la page. */
+  protected fermer(): void {
+    const c = this.chronologie();
+    this.reference.close(c ? { action: 'actualise', favori: { ...this.favori, ...c } } : undefined);
+  }
+
+  /**
+   * La timeline a enregistré quelque chose. Si le statut a suivi (CV envoyé → « Candidature envoyée ») et que
+   * l'utilisateur n'avait pas déjà choisi un autre statut, le parcours affiché suit aussi.
+   */
+  protected chronologieChangee(c: ChangementChronologie): void {
+    const statutControle = this.formulaire.controls.statut;
+    if (c.statut !== this.statutEnregistre && statutControle.value === this.statutEnregistre) {
+      statutControle.setValue(c.statut);
+    }
+    this.statutEnregistre = c.statut;
+    this.chronologie.set(c);
+  }
+
+  protected rediger(): void {
+    this.redaction.set(true);
+    this.erreur.set(null);
+    this.service
+      .redigerCourriel(this.favori.id, { silencieux: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (courriel) => {
+          this.redaction.set(false);
+          this.courriel.set(courriel);
+          this.annoncer('Courriel rédigé.');
+          // Le bouton « Rédiger » disparaît : le focus va au courriel.
+          this.focaliser('#fiche-courriel');
+        },
+        error: (e: unknown) => {
+          this.redaction.set(false);
+          this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'Le courriel n’a pas pu être rédigé.');
+        },
+      });
+  }
+
+  /** Vide puis remplit la région vivante : le même message, répété, est quand même lu. */
+  private annoncer(message: string): void {
+    this.annonce.set('');
+    afterNextRender(() => this.annonce.set(message), { injector: this.injecteur });
+  }
+
+  private focaliser(selecteur: string): void {
+    afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>(selecteur)?.focus(), { injector: this.injecteur });
+  }
+
+  /** Lien mailto: vers le contact (s'il a un courriel), avec l'objet et, s'il n'est pas trop long, le corps. */
+  protected lienMail(c: CourrielSpontane): string {
+    const debut = this.debutMail(c);
+    return this.corpsTropLong(c) ? debut : `${debut}&body=${encodeURIComponent(c.corps)}`;
+  }
+
+  protected corpsTropLong(c: CourrielSpontane): boolean {
+    return this.debutMail(c).length + encodeURIComponent(c.corps).length + 6 > LONGUEUR_MAX_MAILTO;
+  }
+
+  private debutMail(c: CourrielSpontane): string {
+    // « @ » reste lisible : certaines messageries ne décodent pas %40 dans l'adresse.
+    const destinataire = c.destinataire ? encodeURIComponent(c.destinataire).replace(/%40/g, '@') : '';
+    return `mailto:${destinataire}?subject=${encodeURIComponent(c.objet)}`;
+  }
+
+  protected async copierCourriel(c: CourrielSpontane): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(`Objet : ${c.objet}\n\n${c.corps}`);
+      this.erreur.set(null);
+    } catch {
+      this.erreur.set('Copie impossible : sélectionnez le texte et copiez-le manuellement.');
+    }
+  }
+
+  /** Chronologie affichée après un enregistrement : le changement de statut y apparaît tout de suite. */
+  private evenementsApresEnregistrement(statut: StatutRadar): EvenementRadar[] {
+    const evenements = this.chronologie()?.evenements ?? this.favori.evenements ?? [];
+    if (statut === this.statutEnregistre) return evenements;
+    const changement: EvenementRadar = {
+      id: `local-${Date.now()}`,
+      etape: 'ChangementStatut',
+      description: `${LIBELLES_STATUT_RADAR[this.statutEnregistre]} → ${LIBELLES_STATUT_RADAR[statut]}`,
+      automatique: true,
+      survenuLeUtc: new Date().toISOString(),
+    };
+    return [changement, ...evenements];
+  }
+
+  /** Prochaine étape à garder dans la page après un enregistrement de la fiche. */
+  private prochaine(): { prochaineAction: string | null; prochaineActionLe: DateIso | null } {
+    const c = this.chronologie();
+    return c
+      ? { prochaineAction: c.prochaineAction, prochaineActionLe: c.prochaineActionLe }
+      : { prochaineAction: this.favori.prochaineAction ?? null, prochaineActionLe: this.favori.prochaineActionLe ?? null };
+  }
 
   protected carrieres(): string {
     return lienCarrieres(this.favori.nom, this.formulaire.controls.siteCarrieres.value);
@@ -209,7 +424,11 @@ export class DialogueFicheRadar {
       .modifierFavori(this.favori.id, requete, { silencieux: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.reference.close({ action: 'enregistre', favori: { ...this.favori, ...requete } }),
+        next: () =>
+          this.reference.close({
+            action: 'enregistre',
+            favori: { ...this.favori, ...requete, ...this.prochaine(), evenements: this.evenementsApresEnregistrement(v.statut) },
+          }),
         error: (e: unknown) => {
           this.envoi.set(false);
           this.erreur.set(e instanceof HttpErrorResponse ? messageErreur(e) : 'La fiche n’a pas pu être enregistrée.');

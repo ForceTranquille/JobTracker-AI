@@ -12,11 +12,11 @@
       <input id="radar-lieu" class="saisie" type="text" formControlName="lieu" list="radar-villes"
         placeholder="Montréal" autocomplete="off" aria-describedby="radar-lieu-aide" />
       <datalist id="radar-villes">
-        @for (ville of villes; track ville) {
+        @for (ville of villes(); track ville) {
           <option [value]="ville"></option>
         }
       </datalist>
-      <p class="champ__aide" id="radar-lieu-aide">Vide : tout le pays.</p>
+      <p class="champ__aide" id="radar-lieu-aide">Une ville, ou vide pour tout le pays.</p>
     </div>
     <div class="champ">
       <label class="champ__libelle" for="radar-cnp">Métier (code CNP)</label>
@@ -71,6 +71,9 @@
             à partir de {{ r.nombreOffres }} {{ r.nombreOffres > 1 ? 'offres' : 'offre' }}.
             <span class="neutre">Recherche faite avec : {{ r.motsCles.join(' · ') }}.</span>
           </p>
+          @if (erreurContrats(); as m) {
+            <p class="neutre note-source"><app-icone nom="info" />Contrats publics : {{ m }}</p>
+          }
           @if (r.erreurs.length > 0) {
             <div class="alerte alerte--avertissement">
               <app-icone nom="avertissement" />
@@ -89,6 +92,8 @@
                 <li>
                   <app-carte-entreprise-radar
                     [entreprise]="item.carte"
+                    [contacts]="contactsDe(item.resultat.nom)"
+                    [contrat]="contratDe(item.resultat.nom)"
                     [ajoutEnCours]="enAjout(item.resultat.nom)"
                     (garder)="garder(item.resultat)"
                     (ouvrirFiche)="ouvrirFiche(item.resultat.favoriId)"
@@ -104,6 +109,40 @@
 </div>
 
 <div id="panneau-favoris" role="tabpanel" aria-labelledby="onglet-favoris" tabindex="0" [hidden]="onglet() !== 'favoris'">
+  <section class="relations" aria-labelledby="titre-relations">
+    <input #selecteurContacts class="cdk-visually-hidden" type="file" accept=".csv,text/csv" tabindex="-1" aria-hidden="true"
+      (change)="fichierContacts($event)" />
+    <div class="relations__texte">
+      <h2 id="titre-relations">Relations LinkedIn</h2>
+      @if (resumeContacts()?.nombre; as n) {
+        <p>{{ n }} {{ n > 1 ? 'relations importées' : 'relation importée' }}{{ resumeContacts()?.importeLeUtc ? ' ' + quand(resumeContacts()!.importeLeUtc!) : '' }}. Les cartes indiquent qui vous connaissez dans chaque entreprise.</p>
+      } @else {
+        <p>Importez vos relations pour voir, sur chaque carte, qui vous connaissez déjà dans l’entreprise.</p>
+      }
+    </div>
+    <div class="relations__actions">
+      <button appBouton taille="sm" icone="televerser" type="button" [chargement]="importContacts()" [disabled]="importContacts()"
+        (click)="choisirContacts(selecteurContacts)">
+        {{ resumeContacts()?.nombre ? 'Remplacer' : 'Importer Connections.csv' }}
+      </button>
+      @if (resumeContacts()?.nombre) {
+        <button appBouton taille="sm" variante="fantome" icone="supprimer" type="button" (click)="supprimerContacts()">Supprimer</button>
+      }
+    </div>
+    @if (messageContacts(); as m) {
+      <p class="champ__erreur relations__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
+    }
+    <details class="relations__aide">
+      <summary>Comment obtenir le fichier ?</summary>
+      <ol>
+        <li>Sur LinkedIn, ouvrez <strong>Préférences → Confidentialité des données → Obtenir une copie de vos données</strong>.</li>
+        <li>Cochez seulement <strong>Relations</strong>, puis demandez l’archive.</li>
+        <li>LinkedIn l’envoie par courriel en quelques minutes : décompressez-la et importez <strong>Connections.csv</strong>.</li>
+      </ol>
+      <p class="neutre">Le fichier reste dans votre application : il ne sert qu’à faire le lien avec les entreprises du radar.</p>
+    </details>
+  </section>
+
   @if (erreurFavoris()) {
     <app-etat-vide variante="erreur" icone="horsLigne" titre="Impossible de charger vos entreprises" message="Vérifiez que l’API est démarrée, puis réessayez.">
       <button appBouton icone="rafraichir" type="button" (click)="chargerFavoris()">Réessayer</button>
@@ -132,7 +171,12 @@
       <ul class="grille" aria-label="Mes entreprises sous le radar">
         @for (item of favorisAffiches(); track item.favori.id) {
           <li>
-            <app-carte-entreprise-radar [entreprise]="item.carte" (ouvrirFiche)="ouvrirFiche(item.favori.id)" />
+            <app-carte-entreprise-radar
+              [entreprise]="item.carte"
+              [contacts]="contactsDe(item.favori.nom)"
+              [contrat]="contratDe(item.favori.nom)"
+              (ouvrirFiche)="ouvrirFiche(item.favori.id)"
+            />
           </li>
         }
       </ul>

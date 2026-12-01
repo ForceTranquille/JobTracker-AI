@@ -1,9 +1,11 @@
 using JobTracker.Application.Abstractions.Alertes;
+using JobTracker.Application.Abstractions.ContratsPublics;
 using JobTracker.Application.Abstractions.Ia;
 using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Application.Abstractions.Persistence;
 using JobTracker.Application.Common.Options;
 using JobTracker.Infrastructure.Alertes;
+using JobTracker.Infrastructure.ContratsPublics;
 using JobTracker.Infrastructure.Ia;
 using JobTracker.Infrastructure.Offres;
 using JobTracker.Infrastructure.Persistence;
@@ -58,10 +60,12 @@ public static class DependencyInjection
         services.AddScoped<IEntrepriseSuivieRepository, EntrepriseSuivieRepository>();
         services.AddScoped<IGabaritCvRepository, GabaritCvRepository>();
         services.AddScoped<IEntrepriseRadarRepository, EntrepriseRadarRepository>();
+        services.AddScoped<IContactLinkedInRepository, ContactLinkedInRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         AjouterServiceIa(services, configuration);
         AjouterOffresSuggerees(services, configuration);
+        AjouterContratsPublics(services, configuration);
         AjouterAlertes(services, configuration);
 
         return services;
@@ -118,6 +122,23 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IServiceAlertes, ServiceAlertes>();
+    }
+
+    /// <summary>
+    /// Signal « contrats publics » du radar : données ouvertes du SEAO, lues au besoin et gardées en mémoire.
+    /// </summary>
+    private static void AjouterContratsPublics(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<OptionsSeao>(configuration.GetSection(OptionsSeao.Section));
+        services.AddSingleton<MemoireContratsPublics>();
+        services.AddHttpClient<IServiceContratsPublics, ServiceContratsPublicsSeao>(client =>
+        {
+            // Le délai est celui du service (OptionsSeao.DelaiMaxSecondes), propre au téléchargement.
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("JobTracker-AI/1.0");
+        })
+        // Les redirections sont suivies à la main : chaque adresse est vérifiée avant d'être appelée.
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
     }
 
     private static void AjouterOffresSuggerees(IServiceCollection services, IConfiguration configuration)

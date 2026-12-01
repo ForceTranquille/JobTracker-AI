@@ -38,6 +38,12 @@ public sealed class JobTrackerDbContext(DbContextOptions<JobTrackerDbContext> op
     /// <summary>Entreprises gardées sous le radar de recrutement.</summary>
     public DbSet<EntrepriseRadar> EntreprisesRadar => Set<EntrepriseRadar>();
 
+    /// <summary>Chronologie des démarches auprès des entreprises du radar.</summary>
+    public DbSet<EvenementRadar> EvenementsRadar => Set<EvenementRadar>();
+
+    /// <summary>Relations LinkedIn importées.</summary>
+    public DbSet<ContactLinkedIn> ContactsLinkedIn => Set<ContactLinkedIn>();
+
     /// <summary>Gabarit Word du CV (au plus un).</summary>
     public DbSet<GabaritCv> GabaritsCv => Set<GabaritCv>();
 

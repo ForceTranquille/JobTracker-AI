@@ -88,7 +88,7 @@ public class RadarHandlersTests
         var favori = EntrepriseRadar.Creer("Desjardins");
         favori.EnregistrerOffresActives(
             1, RechercherEntreprisesRadarCommandHandler.CleCriteres("ca", null, null, null), new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc));
-        favori.ChangerStatut(StatutRadar.Contactee);
+        favori.ChangerStatut(StatutRadar.Contactee, _temps.GetUtcNow().UtcDateTime);
         _favoris.Entreprises.Add(favori);
         _fournisseur.Offres.AddRange([Offre("1", "Desjardins inc."), Offre("2", "Desjardins"), Offre("3", "CGI")]);
 
@@ -223,20 +223,21 @@ public class RadarHandlersTests
         var favori = EntrepriseRadar.Creer("CGI");
         _favoris.Entreprises.Add(favori);
 
-        await new ModifierFavoriRadarCommandHandler(_favoris, _unitOfWork).Handle(
+        await new ModifierFavoriRadarCommandHandler(_favoris, _unitOfWork, _temps).Handle(
             new ModifierFavoriRadarCommand(favori.Id, StatutRadar.CandidatureEnvoyee, "Montréal", null, null,
                 "Julie Roy", "Recruteuse", "julie.roy@exemple.com", null, "Candidature spontanée envoyée."),
             CancellationToken.None);
 
         Assert.Equal(StatutRadar.CandidatureEnvoyee, favori.Statut);
         Assert.Equal("Julie Roy", favori.ContactNom);
+        Assert.Equal("À contacter → Candidature envoyée", Assert.Single(favori.Evenements).Description);
         Assert.Equal(1, _unitOfWork.NombreSauvegardes);
     }
 
     [Fact]
     public async Task Modifier_ou_supprimer_un_favori_inconnu_leve_NotFound()
     {
-        await Assert.ThrowsAsync<NotFoundException>(() => new ModifierFavoriRadarCommandHandler(_favoris, _unitOfWork).Handle(
+        await Assert.ThrowsAsync<NotFoundException>(() => new ModifierFavoriRadarCommandHandler(_favoris, _unitOfWork, _temps).Handle(
             new ModifierFavoriRadarCommand(Guid.NewGuid(), StatutRadar.AContacter, null, null, null, null, null, null, null, null),
             CancellationToken.None));
         await Assert.ThrowsAsync<NotFoundException>(() => new SupprimerFavoriRadarCommandHandler(_favoris, _unitOfWork).Handle(

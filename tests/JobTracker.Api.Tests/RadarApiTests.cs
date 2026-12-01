@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 namespace JobTracker.Api.Tests;
@@ -91,5 +92,119 @@ public sealed class RadarApiTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/radar/favoris")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/radar/recherche", new { })).StatusCode);
+    }
+}
+
+/// <summary>Phase 2 du radar par l'API : chronologie, relations LinkedIn, courriel spontané et contrats publics.</summary>
+public sealed class RadarSuiviApiTests
+{
+    private const string Export = "Notes:\nTexte\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nJulie,Roy,https://www.linkedin.com/in/julie,,CGI inc.,Recruteuse TI,12 Mar 2024\n";
+
+    private static async Task<Guid> AjouterFavoriAsync(HttpClient client, string nom) =>
+        (await (await client.PostAsJsonAsync("/api/radar/favoris", new { nom })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+    [Fact]
+    public async Task La_chronologie_garde_les_statuts_et_les_demarches()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+        var id = await AjouterFavoriAsync(client, "CGI");
+
+        await client.PutAsJsonAsync($"/api/radar/favoris/{id}", new { statut = "Contactee" });
+        var demarche = await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Note", description = "Appel avec Julie" });
+        Assert.Equal(HttpStatusCode.OK, demarche.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Note", description = "" })).StatusCode);
+        // Date dans le futur : refusée par le domaine (règle métier, 422).
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Entretien", survenuLeUtc = DateTime.UtcNow.AddDays(2) })).StatusCode);
+
+        var favori = (await client.GetFromJsonAsync<JsonElement>("/api/radar/favoris")).EnumerateArray().Single();
+        var evenements = favori.GetProperty("evenements").EnumerateArray().Select(e => e.GetProperty("description").GetString()).ToList();
+        Assert.Equal(["Appel avec Julie", "À contacter → Contactée"], evenements);
+    }
+
+    [Fact]
+    public async Task Un_entretien_fait_avancer_le_statut_et_la_prochaine_etape_est_gardee()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+        var id = await AjouterFavoriAsync(client, "Mirego");
+
+        var reponse = await client.PostAsJsonAsync($"/api/radar/favoris/{id}/demarches", new { etape = "Entretien", description = "Avec Julie" });
+        var favori = await reponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("EnDiscussion", favori.GetProperty("statut").GetString());
+        var entretien = favori.GetProperty("evenements").EnumerateArray().Single(e => e.GetProperty("etape").GetString() == "Entretien");
+
+        var prevue = await client.PutAsJsonAsync($"/api/radar/favoris/{id}/prochaine-etape", new { action = "Envoyer un remerciement", le = "2026-12-08" });
+        Assert.Equal(HttpStatusCode.NoContent, prevue.StatusCode);
+        var retrait = await client.DeleteAsync($"/api/radar/favoris/{id}/demarches/{entretien.GetProperty("id").GetGuid()}");
+        Assert.Equal(HttpStatusCode.NoContent, retrait.StatusCode);
+
+        var relu = (await client.GetFromJsonAsync<JsonElement>("/api/radar/favoris")).EnumerateArray().Single();
+        Assert.Equal("Envoyer un remerciement", relu.GetProperty("prochaineAction").GetString());
+        Assert.Equal("2026-12-08", relu.GetProperty("prochaineActionLe").GetString());
+        Assert.DoesNotContain(relu.GetProperty("evenements").EnumerateArray(), e => e.GetProperty("etape").GetString() == "Entretien");
+    }
+
+    [Fact]
+    public async Task Import_des_relations_linkedin_puis_correspondances()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+
+        var formulaire = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes(Export)), "fichier", "Connections.csv" } };
+        var import = await client.PutAsync("/api/radar/contacts", formulaire);
+        Assert.Equal(HttpStatusCode.OK, import.StatusCode);
+        Assert.Equal(1, (await import.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("nombreImportes").GetInt32());
+
+        Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>("/api/radar/contacts")).GetProperty("nombre").GetInt32());
+        var correspondances = await (await client.PostAsJsonAsync("/api/radar/contacts/correspondances", new { noms = new[] { "CGI", "Mirego" } }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var cgi = correspondances.EnumerateArray().Single();
+        Assert.Equal("Julie Roy", cgi.GetProperty("contacts")[0].GetProperty("nomComplet").GetString());
+
+        var mauvais = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes("a,b\n1,2")), "fichier", "autre.csv" } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsync("/api/radar/contacts", mauvais)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/api/radar/contacts")).StatusCode);
+        Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>("/api/radar/contacts")).GetProperty("nombre").GetInt32());
+    }
+
+    [Fact]
+    public async Task Courriel_spontane_avec_l_ia_factice()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+        var id = await AjouterFavoriAsync(client, "Mirego");
+
+        // Sans profil : refus explicite.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync($"/api/radar/favoris/{id}/courriel", null)).StatusCode);
+
+        await client.PutAsJsonAsync("/api/profil", new
+        {
+            nomComplet = "Rabi Marhoum",
+            titre = "Développeur full stack .NET",
+            resumeCv = "Développeur .NET et Angular.",
+            anneesExperience = 5,
+            competences = new[] { new { nom = "C#", anneesExperience = 5 } },
+        });
+        var reponse = await client.PostAsync($"/api/radar/favoris/{id}/courriel", null);
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        var courriel = await reponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Candidature spontanée – Développeur full stack .NET", courriel.GetProperty("objet").GetString());
+        Assert.Contains("Mirego", courriel.GetProperty("corps").GetString());
+    }
+
+    [Fact]
+    public async Task Contrats_publics_desactives_pendant_les_tests()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+
+        var signal = await (await client.PostAsJsonAsync("/api/radar/contrats", new { noms = new[] { "CGI" } })).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(0, signal.GetProperty("entreprises").GetArrayLength());
+        Assert.Contains("désactivé", signal.GetProperty("erreur").GetString());
+        Assert.True(signal.GetProperty("desactive").GetBoolean());
     }
 }

@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import axe from 'axe-core';
 
 import { EntrepriseRadar, RechercheRadar } from '../../core/models/api.models';
-import { PageRadar } from './page-radar';
+import { PageRadar, messageImport } from './page-radar';
 
 const CNP = [{ code: '21232', titre: 'Développeurs et programmeurs de logiciels' }];
 const RECHERCHE: RechercheRadar = {
@@ -51,7 +51,14 @@ describe('PageRadar', () => {
     racine = fixture.nativeElement;
     http.expectOne('/api/radar/cnp').flush(CNP);
     http.expectOne('/api/radar/favoris').flush(favoris);
+    http.expectOne('/api/radar/contacts').flush({ nombre: 0, importeLeUtc: null });
+    viderSignaux();
     await fixture.whenStable();
+  }
+
+  /** Répond aux demandes de contrats publics en attente (aucun contrat). */
+  function viderSignaux(): void {
+    http.match('/api/radar/contrats').forEach((r) => r.flush({ entreprises: [], source: null, erreur: null, desactive: false }));
   }
 
   async function chercher(): Promise<void> {
@@ -61,10 +68,14 @@ describe('PageRadar', () => {
     requete.flush(RECHERCHE);
     // Un favori a été retrouvé : la liste est rechargée (nouvelle tendance).
     http.expectOne('/api/radar/favoris').flush([favori('f-cgi', 'CGI', 'Contactee', { contactNom: 'Julie Roy', tendance: 1 })]);
+    viderSignaux();
     await fixture.whenStable();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    viderSignaux();
+    http.verify();
+  });
 
   it('invite à lancer une recherche et propose les codes CNP', async () => {
     await demarrer();
@@ -139,6 +150,120 @@ describe('PageRadar', () => {
 
     expect(filtre.getAttribute('aria-pressed')).toBe('true');
     expect(noms('favoris')).toEqual(['CGI']);
+  });
+
+  it('montre sur la carte la dernière étape et la prochaine, en retard s’il le faut', async () => {
+    await demarrer([
+      favori('2', 'CGI', 'CandidatureEnvoyee', {
+        evenements: [
+          { id: 'e2', etape: 'ChangementStatut', description: 'À contacter → Candidature envoyée', automatique: true, survenuLeUtc: new Date().toISOString() },
+          { id: 'e1', etape: 'CvEnvoye', description: null, automatique: false, survenuLeUtc: new Date().toISOString() },
+        ],
+        prochaineAction: 'Relancer Julie',
+        prochaineActionLe: '2020-01-06',
+      }),
+    ]);
+    racine.querySelector<HTMLButtonElement>('#onglet-favoris')!.click();
+    await fixture.whenStable();
+
+    const suivi = racine.querySelector('#panneau-favoris .suivi')!;
+    expect(suivi.textContent).toContain('CV envoyé');
+    expect(suivi.querySelector('.suivi__prochaine--retard')?.textContent).toContain('Relancer Julie');
+  });
+
+  it('affiche les relations LinkedIn et le contrat public sur la carte', async () => {
+    TestBed.configureTestingModule({
+      imports: [PageRadar],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    fixture = TestBed.createComponent(PageRadar);
+    http = TestBed.inject(HttpTestingController);
+    racine = fixture.nativeElement;
+    http.expectOne('/api/radar/cnp').flush(CNP);
+    http.expectOne('/api/radar/contacts').flush({ nombre: 12, importeLeUtc: '2026-11-30T12:00:00Z' });
+    http.expectOne('/api/radar/favoris').flush([]);
+    await fixture.whenStable();
+
+    racine.querySelector<HTMLFormElement>('form.recherche')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/radar/recherche').flush({ ...RECHERCHE, entreprises: [RECHERCHE.entreprises[0]] });
+    const contacts = http.expectOne('/api/radar/contacts/correspondances');
+    expect(contacts.request.body).toEqual({ noms: ['Desjardins'] });
+    contacts.flush([{ nom: 'Desjardins', contacts: [{ nomComplet: 'Marc Tremblay', poste: 'Développeur', url: 'https://www.linkedin.com/in/marc' }] }]);
+    http.expectOne('/api/radar/contrats').flush({
+      entreprises: [{ nom: 'Desjardins', contrats: [{ fournisseur: 'Desjardins', acheteur: 'SAAQ', titre: 'Portail', montant: 120000, date: '2026-11-18' }] }],
+      source: 'SEAO', erreur: null, desactive: false,
+    });
+    await fixture.whenStable();
+
+    const carte = racine.querySelector('#panneau-recherche app-carte-entreprise-radar')!;
+    expect(carte.textContent).toContain('Vous connaissez Marc Tremblay');
+    expect(carte.querySelector('a[href="https://www.linkedin.com/in/marc"]')).not.toBeNull();
+    expect(carte.textContent).toMatch(/Contrat public de 120\s000\s\$ avec SAAQ/);
+    expect(racine.textContent).toContain('12 relations importées');
+  });
+
+  it('demande les relations des favoris quand le résumé arrive après eux', async () => {
+    TestBed.configureTestingModule({
+      imports: [PageRadar],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    fixture = TestBed.createComponent(PageRadar);
+    http = TestBed.inject(HttpTestingController);
+    racine = fixture.nativeElement;
+    http.expectOne('/api/radar/cnp').flush(CNP);
+    http.expectOne('/api/radar/favoris').flush([favori('f-cgi', 'CGI', 'Contactee')]);
+    viderSignaux();
+    http.expectNone('/api/radar/contacts/correspondances');
+
+    http.expectOne('/api/radar/contacts').flush({ nombre: 1, importeLeUtc: '2026-11-30T12:00:00Z' });
+
+    const contacts = http.expectOne('/api/radar/contacts/correspondances');
+    expect(contacts.request.body).toEqual({ noms: ['CGI'] });
+    contacts.flush([]);
+    await fixture.whenStable();
+    expect(racine.textContent).toContain('1 relation importée');
+  });
+
+  it('résume un import de relations, au singulier comme au pluriel', () => {
+    expect(messageImport({ nombreImportes: 1, nombreIgnores: 0 })).toBe('1 relation LinkedIn importée.');
+    expect(messageImport({ nombreImportes: 312, nombreIgnores: 4 })).toBe('312 relations LinkedIn importées (4 lignes ignorées, sans nom).');
+  });
+
+  it('masque le message d’un signal de contrats désactivé', async () => {
+    await demarrer();
+    racine.querySelector<HTMLFormElement>('form.recherche')!.dispatchEvent(new Event('submit'));
+    http.expectOne('/api/radar/recherche').flush(RECHERCHE);
+    http.match('/api/radar/favoris').forEach((r) => r.flush([favori('f-cgi', 'CGI', 'Contactee')]));
+    http.match('/api/radar/contrats').forEach((r) =>
+      r.flush({ entreprises: [], source: null, erreur: 'Le signal des contrats publics est désactivé.', desactive: true }),
+    );
+    await fixture.whenStable();
+
+    expect(racine.textContent).not.toContain('Contrats publics :');
+  });
+
+  it('propose les villes du pays choisi', async () => {
+    await demarrer();
+    const pays = racine.querySelector<HTMLSelectElement>('#radar-pays')!;
+
+    pays.value = 'ma';
+    pays.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    const villes = [...racine.querySelectorAll('#radar-villes option')].map((o) => o.getAttribute('value'));
+    expect(villes).toContain('Casablanca');
+    expect(villes).not.toContain('Joliette');
+  });
+
+  it('refuse un fichier de relations qui n’est pas un CSV', async () => {
+    await demarrer();
+    const champ = racine.querySelector<HTMLInputElement>('#panneau-favoris input[type=file]')!;
+    Object.defineProperty(champ, 'files', { value: [new File(['x'], 'relations.xlsx')] });
+
+    champ.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    expect(racine.querySelector('.relations [role="alert"]')?.textContent).toContain('Connections.csv');
   });
 
   it('retire la ville du Québec quand le pays change', async () => {
