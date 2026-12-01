@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using JobTracker.Application.Abstractions.Alertes;
+using JobTracker.Application.Dtos;
 using Microsoft.Extensions.Options;
 
 namespace JobTracker.Infrastructure.Alertes;
@@ -16,16 +17,50 @@ public sealed class CanalNtfy(HttpClient client, IOptions<OptionsNtfy> options) 
     /// <summary>Nombre maximal de boutons « Ouvrir » (limite de ntfy).</summary>
     public const int MaxActions = 3;
 
+    /// <summary>Nombre maximal de lignes du récapitulatif dans une notification.</summary>
+    public const int MaxLignesRecapitulatif = 8;
+
     /// <inheritdoc />
     public string Nom => NomCanal;
 
     /// <inheritdoc />
-    public async Task EnvoyerAsync(IReadOnlyList<OffreAlerte> offres, int seuil, CancellationToken cancellationToken)
+    public Task EnvoyerAsync(IReadOnlyList<OffreAlerte> offres, int seuil, CancellationToken cancellationToken) =>
+        PublierAsync(ConstruireCharge(offres, seuil, options.Value.Sujet), cancellationToken);
+
+    /// <inheritdoc />
+    public Task EnvoyerRecapitulatifAsync(RecapitulatifDto recapitulatif, CancellationToken cancellationToken) =>
+        PublierAsync(ConstruireChargeRecapitulatif(recapitulatif, options.Value.Sujet), cancellationToken);
+
+    /// <summary>
+    /// Charge JSON du récapitulatif : titre, les éléments les plus urgents (au plus <see cref="MaxLignesRecapitulatif"/>),
+    /// priorité normale, clic vers la meilleure offre s'il y en a une.
+    /// </summary>
+    public static Dictionary<string, object> ConstruireChargeRecapitulatif(RecapitulatifDto recapitulatif, string sujet)
+    {
+        ArgumentNullException.ThrowIfNull(recapitulatif);
+        var lignes = MessageRecapitulatif.LignesCourtes(recapitulatif, MaxLignesRecapitulatif);
+        var charge = new Dictionary<string, object>
+        {
+            ["topic"] = sujet.Trim(),
+            ["title"] = MessageRecapitulatif.Titre(recapitulatif),
+            ["message"] = recapitulatif.EstVide ? "Rien n'attend de réponse aujourd'hui." : string.Join("\n", lignes),
+            ["priority"] = 3,
+            ["tags"] = new[] { "clipboard" },
+        };
+        if (recapitulatif.OffresAPostuler.FirstOrDefault() is { } meilleure)
+        {
+            charge["click"] = meilleure.Url;
+        }
+
+        return charge;
+    }
+
+    private async Task PublierAsync(Dictionary<string, object> charge, CancellationToken cancellationToken)
     {
         var configuration = options.Value;
         using var requete = new HttpRequestMessage(HttpMethod.Post, string.Empty)
         {
-            Content = JsonContent.Create(ConstruireCharge(offres, seuil, configuration.Sujet)),
+            Content = JsonContent.Create(charge),
         };
 
         if (!string.IsNullOrWhiteSpace(configuration.Jeton))

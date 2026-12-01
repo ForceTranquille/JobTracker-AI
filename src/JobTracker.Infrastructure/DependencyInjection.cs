@@ -96,6 +96,7 @@ public static class DependencyInjection
     private static void AjouterAlertes(IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<OptionsAlertes>(configuration.GetSection(OptionsAlertes.Section));
+        services.Configure<OptionsRecapitulatif>(configuration.GetSection(OptionsRecapitulatif.Section));
 
         var sectionCourriel = configuration.GetSection(OptionsCourriel.Section);
         services.Configure<OptionsCourriel>(sectionCourriel);

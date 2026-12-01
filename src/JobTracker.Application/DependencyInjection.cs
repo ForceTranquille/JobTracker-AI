@@ -25,6 +25,7 @@ public static class DependencyInjection
         });
 
         services.AddValidatorsFromAssembly(assembly);
+        services.AddScoped<Features.Recapitulatif.ConstructeurRecapitulatif>();
 
         // Horloge système par défaut ; les tests peuvent enregistrer leur propre TimeProvider avant cet appel.
         services.TryAddSingleton(TimeProvider.System);

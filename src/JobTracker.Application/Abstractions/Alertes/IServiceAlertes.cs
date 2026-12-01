@@ -1,3 +1,5 @@
+using JobTracker.Application.Dtos;
+
 namespace JobTracker.Application.Abstractions.Alertes;
 
 /// <summary>
@@ -22,5 +24,11 @@ public interface IServiceAlertes
     Task<IReadOnlyList<string>> EnvoyerAsync(
         IReadOnlyList<OffreAlerte> offres,
         int seuil,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Envoie le récapitulatif du jour sur chaque canal configuré.</summary>
+    /// <returns>Un message par canal en échec ; vide si tout a été envoyé.</returns>
+    Task<IReadOnlyList<string>> EnvoyerRecapitulatifAsync(
+        RecapitulatifDto recapitulatif,
         CancellationToken cancellationToken = default);
 }

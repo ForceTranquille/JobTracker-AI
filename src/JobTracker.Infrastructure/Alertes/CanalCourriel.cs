@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
 using JobTracker.Application.Abstractions.Alertes;
+using JobTracker.Application.Dtos;
 using Microsoft.Extensions.Options;
 
 namespace JobTracker.Infrastructure.Alertes;
@@ -18,8 +19,39 @@ public sealed class CanalCourriel(IOptions<OptionsCourriel> options) : ICanalAle
     /// <inheritdoc />
     public async Task EnvoyerAsync(IReadOnlyList<OffreAlerte> offres, int seuil, CancellationToken cancellationToken)
     {
+        using var message = ConstruireMessage(offres, seuil, options.Value);
+        await EnvoyerMessageAsync(message, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task EnvoyerRecapitulatifAsync(RecapitulatifDto recapitulatif, CancellationToken cancellationToken)
+    {
+        using var message = ConstruireRecapitulatif(recapitulatif, options.Value);
+        await EnvoyerMessageAsync(message, cancellationToken);
+    }
+
+    /// <summary>Construit le courriel du récapitulatif sans l'envoyer.</summary>
+    public static MailMessage ConstruireRecapitulatif(RecapitulatifDto recapitulatif, OptionsCourriel configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var message = new MailMessage(
+            new MailAddress(configuration.De.Trim(), "JobTracker-AI"),
+            new MailAddress(configuration.A.Trim()))
+        {
+            Subject = $"JobTracker-AI · {MessageRecapitulatif.Titre(recapitulatif)}",
+            Body = MessageRecapitulatif.CorpsTexte(recapitulatif),
+            IsBodyHtml = false,
+            SubjectEncoding = System.Text.Encoding.UTF8,
+            BodyEncoding = System.Text.Encoding.UTF8,
+        };
+        message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+            MessageRecapitulatif.CorpsHtml(recapitulatif), System.Text.Encoding.UTF8, MediaTypeNames.Text.Html));
+        return message;
+    }
+
+    private async Task EnvoyerMessageAsync(MailMessage message, CancellationToken cancellationToken)
+    {
         var configuration = options.Value;
-        using var message = ConstruireMessage(offres, seuil, configuration);
         using var client = new SmtpClient(configuration.Hote.Trim(), configuration.Port)
         {
             EnableSsl = configuration.Ssl,
