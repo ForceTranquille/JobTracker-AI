@@ -187,7 +187,7 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
     /// <summary>
     /// Intitulés cherchés : ceux du métier (code CNP) dans la langue des offres du pays, complétés par le secteur ;
     /// le secteur seul s'il n'y a pas de métier ; sinon des intitulés généraux. Au Canada, deux intitulés français
-    /// et un anglais ; dans les pays francophones, deux français et un anglais ; ailleurs, trois intitulés anglais.
+    /// et un anglais, comme dans les pays francophones ; ailleurs, trois intitulés anglais.
     /// </summary>
     public static IReadOnlyList<string> Intitules(string? codeCnp, string? secteur, string? pays = null)
     {
@@ -195,12 +195,8 @@ public sealed class RechercherEntreprisesRadarCommandHandler(
         var complement = secteur?.Trim() ?? string.Empty;
         var anglais = PaysRecherche.LangueOffres(pays) == "en";
 
-        IEnumerable<string> metier = cnp is null
-            ? []
-            : anglais
-                ? cnp.MotsClesAnglais
-                : cnp.MotsCles.Where(m => !cnp.MotsClesAnglais.Contains(m, StringComparer.OrdinalIgnoreCase)).Take(2)
-                    .Concat(cnp.MotsClesAnglais.Take(1));
+        // Les intitulés « français » contiennent déjà un intitulé anglais (au Canada, les offres sont dans les deux).
+        IEnumerable<string> metier = cnp is null ? [] : anglais ? cnp.MotsClesAnglais : cnp.MotsCles;
 
         IEnumerable<string> intitules = cnp is not null
             ? metier.Select(m => complement.Length > 0 ? $"{m} {complement}" : m)
