@@ -189,7 +189,7 @@ import { LIBELLES_NIVEAU, niveauScore } from '../../../shared/ui/niveau-score';
       border: 1px solid var(--couleur-bordure);
     }
     .echantillon--accent {
-      border-color: transparent;
+      border-color: var(--couleur-accent-bordure);
       background: var(--couleur-accent-discret-survol);
     }
     .echantillon + .echantillon,

@@ -22,7 +22,7 @@
 .section__intro {
   margin: 0 0 var(--espace-3);
   color: var(--couleur-texte-secondaire);
-  font-size: var(--texte-sm);
+  font-size: var(--texte-md);
 }
 
 .grille {
@@ -79,8 +79,8 @@
   }
 }
 
-.veille--pause .veille__textes {
-  opacity: 0.7;
+.veille--pause .veille__nom {
+  color: var(--couleur-texte-secondaire);
 }
 
 .veille__nom {

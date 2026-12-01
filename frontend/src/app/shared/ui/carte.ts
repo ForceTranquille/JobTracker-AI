@@ -41,7 +41,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     }
     .titres { min-width: 0; }
     .titre { font-size: var(--texte-md); font-weight: var(--graisse-demi); letter-spacing: var(--approche-titre); }
-    .description { margin-top: 2px; font-size: var(--texte-sm); color: var(--couleur-texte-secondaire); }
+    .description { margin-top: 2px; font-size: var(--texte-base); color: var(--couleur-texte-secondaire); }
     .corps { padding: var(--espace-3) var(--espace-5) var(--espace-5); }
     .corps.sans-marge { padding: var(--espace-1) 0 var(--espace-1); }
   `,

@@ -240,8 +240,8 @@
                       <span class="ligne__textes">
                         <span class="ligne__titre">{{ l.titre }}</span>
                         <span class="ligne__sous-titre">
-                          {{ l.entreprise }} – prévue le
-                          {{ l.candidature.dateRelance | date: 'd MMM' }}
+                          {{ l.entreprise }}@if (l.candidature.dateRelance) { – prévue le
+                          {{ l.candidature.dateRelance | date: 'd MMM' }}}
                         </span>
                       </span>
                     </a>

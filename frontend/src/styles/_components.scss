@@ -111,6 +111,28 @@
   width: 100%;
 }
 
+// Écrans tactiles (iPhone) : cibles d'au moins 44 px, recommandation d'Apple et WCAG 2.5.5.
+// Les petits boutons gardent leur allure, une zone invisible élargit la surface touchable.
+@media (pointer: coarse) {
+  .btn {
+    --btn-hauteur: 44px;
+  }
+
+  .btn--sm {
+    --btn-hauteur: 36px;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
+  }
+
+  .saisie {
+    min-height: 44px;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Champs de formulaire
 // ---------------------------------------------------------------------------

@@ -153,6 +153,14 @@
 }
 
 @media (max-width: 640px) {
+  // Sur téléphone, les onglets (Entrevue, Lettre…) passent avant le score et le salaire.
+  .mise-en-page {
+    grid-template-areas:
+      'entete'
+      'contenu'
+      'score';
+  }
+
   .titre {
     font-size: var(--texte-xl);
   }

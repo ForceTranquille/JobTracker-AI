@@ -124,7 +124,7 @@ import { PreparationEntrevue, preparationEnTexte } from './preparation-entrevue'
       line-height: var(--interligne);
     }
     .liste--secondaire {
-      font-size: var(--texte-base);
+      font-size: var(--texte-md);
       color: var(--couleur-texte-secondaire);
     }
     .questions {
@@ -206,7 +206,7 @@ import { PreparationEntrevue, preparationEnTexte } from './preparation-entrevue'
       display: flex;
       gap: var(--espace-1-5);
       margin-top: var(--espace-3);
-      font-size: var(--texte-sm);
+      font-size: var(--texte-base);
       color: var(--couleur-texte-secondaire);
     }
     .conseil app-icone {
