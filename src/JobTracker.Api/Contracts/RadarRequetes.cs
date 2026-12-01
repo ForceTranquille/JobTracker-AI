@@ -19,3 +19,9 @@ public sealed record ModifierFavoriRadarRequete(
     string? ContactCourriel,
     string? ContactLinkedIn,
     string? Notes);
+
+/// <summary>Démarche à noter dans la chronologie d'un favori.</summary>
+public sealed record NoterDemarcheRadarRequete(string Description);
+
+/// <summary>Noms d'entreprises pour lesquels chercher des signaux (contacts, contrats publics).</summary>
+public sealed record NomsEntreprisesRequete(IReadOnlyList<string> Noms);

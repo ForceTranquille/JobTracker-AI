@@ -114,9 +114,49 @@ public class EntrepriseRadarTests
     {
         var entreprise = EntrepriseRadar.Creer("Desjardins");
 
-        entreprise.ChangerStatut(StatutRadar.CandidatureEnvoyee);
+        entreprise.ChangerStatut(StatutRadar.CandidatureEnvoyee, Lundi);
         Assert.Equal(StatutRadar.CandidatureEnvoyee, entreprise.Statut);
-        Assert.Throws<DomainException>(() => entreprise.ChangerStatut((StatutRadar)99));
+        Assert.Throws<DomainException>(() => entreprise.ChangerStatut((StatutRadar)99, Lundi));
+    }
+
+    [Fact]
+    public void Un_changement_de_statut_est_ajoute_a_la_chronologie()
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+
+        entreprise.ChangerStatut(StatutRadar.Contactee, Lundi);
+        entreprise.ChangerStatut(StatutRadar.Contactee, Lundi.AddDays(1));
+
+        var evenement = Assert.Single(entreprise.Evenements);
+        Assert.Equal("Statut : À contacter → Contactée", evenement.Description);
+        Assert.True(evenement.Automatique);
+        Assert.Equal(entreprise.Id, evenement.EntrepriseRadarId);
+    }
+
+    [Fact]
+    public void NoterDemarche_ajoute_une_etape_manuelle()
+    {
+        var entreprise = EntrepriseRadar.Creer("Desjardins");
+
+        var evenement = entreprise.NoterDemarche("  Appel avec la recruteuse ", Lundi);
+
+        Assert.Equal("Appel avec la recruteuse", evenement.Description);
+        Assert.False(evenement.Automatique);
+        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(" ", Lundi));
+        Assert.Throws<DomainException>(() => entreprise.NoterDemarche(new string('x', EvenementRadar.LongueurMaxDescription + 1), Lundi));
+    }
+
+    [Fact]
+    public void Un_contact_linkedin_garde_un_profil_valide_et_tronque_les_textes_trop_longs()
+    {
+        var contact = ContactLinkedIn.Creer(" Julie ", "Roy", new string('a', 300), "Recruteuse TI", "javascript:alert(1)", null);
+
+        Assert.Equal("Julie Roy", contact.NomComplet);
+        Assert.Equal(ContactLinkedIn.LongueurMaxTexte, contact.Entreprise!.Length);
+        Assert.Null(contact.Url);
+        Assert.Equal("https://www.linkedin.com/in/julie", ContactLinkedIn.Creer("Julie", null, null, null, "https://www.linkedin.com/in/julie", null).Url);
+        Assert.Equal("Roy", ContactLinkedIn.Creer(null, "Roy", null, null, null, null).NomComplet);
+        Assert.Throws<DomainException>(() => ContactLinkedIn.Creer(" ", null, "CGI", null, null, null));
     }
 
     [Fact]

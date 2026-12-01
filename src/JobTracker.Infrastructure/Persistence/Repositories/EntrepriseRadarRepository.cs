@@ -12,13 +12,13 @@ public sealed class EntrepriseRadarRepository(JobTrackerDbContext context) : IEn
     /// <remarks>Entités suivies : la recherche du radar y enregistre le nombre d'offres observé.</remarks>
     public async Task<IReadOnlyList<EntrepriseRadar>> ListerAsync(CancellationToken cancellationToken = default)
     {
-        var entreprises = await context.EntreprisesRadar.ToListAsync(cancellationToken);
+        var entreprises = await context.EntreprisesRadar.Include(e => e.Evenements).ToListAsync(cancellationToken);
         return entreprises.OrderBy(e => e.Nom, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     /// <inheritdoc />
     public Task<EntrepriseRadar?> ObtenirParIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        context.EntreprisesRadar.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+        context.EntreprisesRadar.Include(e => e.Evenements).FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
 
     /// <inheritdoc />
     public Task AjouterAsync(EntrepriseRadar entreprise, CancellationToken cancellationToken = default)

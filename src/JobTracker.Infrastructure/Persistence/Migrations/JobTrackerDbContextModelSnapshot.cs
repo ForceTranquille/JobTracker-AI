@@ -67,6 +67,46 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("Candidatures", (string)null);
                 });
 
+            modelBuilder.Entity("JobTracker.Domain.Entities.ContactLinkedIn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("ConnecteLe")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Entreprise")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Nom")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Poste")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Prenom")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ContactsLinkedIn", (string)null);
+                });
+
             modelBuilder.Entity("JobTracker.Domain.Entities.Entreprise", b =>
                 {
                     b.Property<Guid>("Id")
@@ -229,6 +269,38 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.HasIndex("CandidatureId");
 
                     b.ToTable("EvenementsCandidature", (string)null);
+                });
+
+            modelBuilder.Entity("JobTracker.Domain.Entities.EvenementRadar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Automatique")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("EntrepriseRadarId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SurvenuLeUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EntrepriseRadarId");
+
+                    b.ToTable("EvenementsRadar", (string)null);
                 });
 
             modelBuilder.Entity("JobTracker.Domain.Entities.GabaritCv", b =>
@@ -513,6 +585,15 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("JobTracker.Domain.Entities.EvenementRadar", b =>
+                {
+                    b.HasOne("JobTracker.Domain.Entities.EntrepriseRadar", null)
+                        .WithMany("Evenements")
+                        .HasForeignKey("EntrepriseRadarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JobTracker.Domain.Entities.OffreEmploi", b =>
                 {
                     b.HasOne("JobTracker.Domain.Entities.Entreprise", null)
@@ -729,6 +810,11 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("JobTracker.Domain.Entities.Candidature", b =>
                 {
                     b.Navigation("Historique");
+                });
+
+            modelBuilder.Entity("JobTracker.Domain.Entities.EntrepriseRadar", b =>
+                {
+                    b.Navigation("Evenements");
                 });
 #pragma warning restore 612, 618
         }
