@@ -197,6 +197,18 @@ public class RadarHandlersTests
         Assert.Equal(attendus, RechercherEntreprisesRadarCommandHandler.Intitules(cnp, secteur));
     }
 
+    [Theory]
+    [InlineData("21232", null, "us", new[] { "software developer", "software programmer", ".NET developer" })]
+    [InlineData("21232", null, "ae", new[] { "software developer", "software programmer", ".NET developer" })]
+    [InlineData("21232", null, "ma", new[] { "développeur logiciel", "programmeur", "software developer" })]
+    [InlineData("21234", "banque", "fr", new[] { "développeur web banque", "développeur full stack banque", "web developer banque" })]
+    [InlineData(null, null, "gb", new[] { "software developer", "IT analyst" })]
+    [InlineData(null, null, "be", new[] { "développeur", "analyste informatique" })]
+    public void Le_metier_se_cherche_dans_la_langue_des_offres_du_pays(string? cnp, string? secteur, string pays, string[] attendus)
+    {
+        Assert.Equal(attendus, RechercherEntreprisesRadarCommandHandler.Intitules(cnp, secteur, pays));
+    }
+
     [Fact]
     public void Le_validateur_refuse_un_code_cnp_ou_un_pays_inconnu()
     {
