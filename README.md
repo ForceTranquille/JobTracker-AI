@@ -42,9 +42,7 @@ Avant le premier lancement, configurer la clé JWT et le compte (voir [API et au
 
 Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
-> **Étape 10 : nouvelle migration à générer.** Les veilles, les entreprises suivies, le pays, la veille et le mode de travail des offres suggérées et le CV adapté ajoutent des tables et des colonnes : générer la migration `Etape10VeillesEtCv` (voir [Migration de l'étape 10](#migration-de-létape-10)).
-
-> **Étape 9 : migration à générer avant de lancer l'API.** Cette version ajoute les tables des offres suggérées, mais la migration n'est pas versionnée : elle doit être créée sur le poste de développement (voir [Migration requise](#migration-requise)). Sans elle, `Migrate()` au démarrage échoue (EF Core 9+ refuse un modèle qui diffère de la dernière migration). Les tests (SQLite, `EnsureCreated`) n'en dépendent pas.
+> **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
 
 Sans SDK .NET ni SQL Server installés, l'application complète (API, frontend et base) se lance aussi avec Docker : voir [Docker](#docker).
 
@@ -514,16 +512,15 @@ Avec docker compose, renseigner `ADZUNA_APP_ID` et `ADZUNA_APP_KEY` dans `.env` 
 
 `FakeServiceIa` reconnaît une soixantaine de technologies et leurs variantes (« Windows Forms » → WinForms, « K8s » → Kubernetes, « T-SQL » → SQL Server…), sans confondre Java et JavaScript, C# et C++, `.NET` et `ASP.NET`. Il lit l'offre ligne par ligne : les titres « Exigences », « Profil recherché », « Qualifications », « Skills »… rendent les compétences **obligatoires** ; « Atouts », « Un plus », « Nice to have », « Additional Skills »… et « Environnement technologique », « Stack », « Outils » les rendent **souhaitées** ; avant tout titre et sous « Responsabilités », elles sont obligatoires. Une marque sur la ligne (« (atout) », « is a plus », « requis ») l'emporte. « 5 ans », « 3+ years », « 3 à 5 ans » donnent le nombre minimal d'années (la mention la plus proche, valeurs de 0 à 30). Une compétence vue plusieurs fois est obligatoire si une occurrence l'est et garde le plus grand nombre d'années.
 
-### Migration requise
+### Migrations
 
-Le modèle EF Core contient deux nouvelles tables, mais **la migration n'est pas incluse** : la générer, puis mettre la base à jour, avant de lancer l'API en développement :
+Les tables des offres suggérées sont créées par la migration versionnée `Etape10VeillesEtCv`. Pour mettre la base à jour sans démarrer l'API :
 
 ```bash
-dotnet ef migrations add AjoutOffresSuggerees --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api --output-dir Persistence/Migrations
 dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api
 ```
 
-Les commandes `dotnet ef` passent par `FabriqueContexteConception` (`IDesignTimeDbContextFactory`) : elles ne démarrent plus l'API et n'ont besoin ni de la clé JWT ni des secrets. La chaîne de connexion est `ConnectionStrings__DefaultConnection` (variable d'environnement) si elle est définie, sinon la base LocalDB de développement ; `--connection "…"` permet d'en viser une autre. La CI exécute `dotnet ef migrations has-pending-model-changes` (non bloquant tant que cette migration n'est pas versionnée).
+Les commandes `dotnet ef` passent par `FabriqueContexteConception` (`IDesignTimeDbContextFactory`) : elles ne démarrent plus l'API et n'ont besoin ni de la clé JWT ni des secrets. La chaîne de connexion est `ConnectionStrings__DefaultConnection` (variable d'environnement) si elle est définie, sinon la base LocalDB de développement ; `--connection "…"` permet d'en viser une autre. La CI exécute `dotnet ef migrations has-pending-model-changes`.
 
 ## Veilles, Jooble et CV adapté (étape 10)
 
@@ -564,12 +561,7 @@ Onglet **CV adapté** d'une candidature : l'IA réécrit le CV du profil pour l'
 
 ### Migration de l'étape 10
 
-```bash
-dotnet ef migrations add Etape10VeillesEtCv --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api --output-dir Persistence/Migrations
-dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api
-```
-
-Nouvelles tables `Veilles` et `EntreprisesSuivies` ; nouvelles colonnes `Pays`, `NomVeille` et `ModeTravail` dans `OffresSuggerees`, et `CvAdapte` dans `Candidatures`.
+Versionnée sous le nom `Etape10VeillesEtCv`. Nouvelles tables `Veilles` et `EntreprisesSuivies` ; nouvelles colonnes `Pays`, `NomVeille` et `ModeTravail` dans `OffresSuggerees`, et `CvAdapte` dans `Candidatures`.
 
 ## Alertes des offres à 80 % ou plus (étape 11)
 
@@ -654,9 +646,7 @@ Tout est prêt pour Azure App Service (plan F1 gratuit) et Azure SQL (offre grat
   - [x] Intégration continue (GitHub Actions)
   - [ ] Déploiement Azure (prêt, à lancer)
 - [x] 9. Offres suggérées (Adzuna, collecte quotidienne, IA factice par sections)
-  - [ ] Migration `AjoutOffresSuggerees` à générer et versionner
 - [x] 10. Veilles personnalisées, pays, Jooble, entreprises suivies, filtres, CV adapté (Word/PDF)
-  - [ ] Migration `Etape10VeillesEtCv` à générer et versionner
 - [x] Étape 11 : alertes des offres à 80 % ou plus (courriel et ntfy)
 - [ ] 11. Portfolio
 
