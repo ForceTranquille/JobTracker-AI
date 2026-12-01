@@ -58,8 +58,8 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
     public string Nom => NomSource;
 
     /// <inheritdoc />
-    /// <remarks>Un pays est pris en charge s'il a une clé (dédiée ou commune).</remarks>
-    public bool PrendEnCharge(string pays) => _options.CleDuPays(pays) is not null;
+    /// <remarks>Un pays est pris en charge s'il a une clé et un site Jooble (pas de site pour le Luxembourg ni Oman).</remarks>
+    public bool PrendEnCharge(string pays) => _options.CleDuPays(pays) is not null && _options.UrlDuPays(pays) is not null;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<OffreExterne>> RechercherAsync(
@@ -72,7 +72,10 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
             ?? throw new FournisseurOffresIndisponibleException(
                 $"Aucune clé Jooble pour le pays « {critere.Pays} » : configurez « Offres:Jooble:Cles:{critere.Pays} ».");
 
-        using var requete = new HttpRequestMessage(HttpMethod.Post, Uri.EscapeDataString(cle))
+        // Chaque clé ne vaut que sur l'API du site de son pays (ma.jooble.org pour le Maroc…).
+        var api = _options.UrlDuPays(critere.Pays)
+            ?? throw new FournisseurOffresIndisponibleException($"Jooble n'a pas de site pour le pays « {critere.Pays} ».");
+        using var requete = new HttpRequestMessage(HttpMethod.Post, new Uri(api, Uri.EscapeDataString(cle)))
         {
             Content = JsonContent.Create(ConstruireCorps(critere)),
         };
@@ -85,7 +88,7 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
         catch (HttpRequestException ex)
         {
             throw new FournisseurOffresIndisponibleException(
-                "Impossible de joindre l'API Jooble (erreur réseau). Vérifiez la connexion et « Offres:Jooble:UrlBase ».",
+                $"Impossible de joindre le site Jooble du pays « {critere.Pays} » (erreur réseau). Vérifiez la connexion.",
                 ex);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -142,7 +145,7 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
         var precision = code switch
         {
             400 => " : requête refusée (vérifiez les critères de la veille)",
-            401 or 403 or 404 => " : clé Jooble invalide pour ce pays (vérifiez « Offres:Jooble:Cles »)",
+            401 or 403 or 404 => " : clé Jooble refusée pour ce pays (une clé ne vaut que pour le site Jooble du pays où elle a été demandée ; vérifiez « Offres:Jooble:Cles »)",
             429 => " : limite de requêtes atteinte, réessayez plus tard",
             >= 500 => " : erreur du service, réessayez plus tard",
             _ => string.Empty,

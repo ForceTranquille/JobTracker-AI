@@ -182,10 +182,9 @@ public static class DependencyInjection
         {
             services.AddHttpClient<IFournisseurOffres, JoobleFournisseurOffres>(
                 JoobleFournisseurOffres.NomSource,
-                (fournisseurServices, client) =>
+                client =>
                 {
-                    var options = fournisseurServices.GetRequiredService<IOptions<OptionsJooble>>().Value;
-                    client.BaseAddress = new Uri(options.UrlBase, UriKind.Absolute);
+                    // Pas d'adresse de base : chaque requête vise le site Jooble de son pays (OptionsJooble.UrlDuPays).
                     client.Timeout = TimeSpan.FromSeconds(30);
                 })
                 // La clé fait partie de l'URL : aucun journal d'IHttpClientFactory (qui écrit l'URL).

@@ -19,13 +19,16 @@
       <p class="champ__aide" id="radar-lieu-aide">Une ville, ou vide pour tout le pays.</p>
     </div>
     <div class="champ">
-      <label class="champ__libelle" for="radar-cnp">Métier (code CNP)</label>
-      <select id="radar-cnp" class="saisie" formControlName="codeCnp">
+      <label class="champ__libelle" for="radar-cnp">{{ auCanada() ? 'Métier (code CNP)' : 'Métier' }}</label>
+      <select id="radar-cnp" class="saisie" formControlName="codeCnp" [attr.aria-describedby]="auCanada() ? null : 'radar-cnp-aide'">
         <option value="">Tous les métiers des TI</option>
         @for (c of codesCnp(); track c.code) {
-          <option [value]="c.code">{{ c.code }} · {{ c.titre }}</option>
+          <option [value]="c.code">{{ auCanada() ? c.code + ' · ' : '' }}{{ c.titre }}</option>
         }
       </select>
+      @if (!auCanada()) {
+        <p class="champ__aide" id="radar-cnp-aide">Cherché avec les intitulés de poste du pays ({{ langueOffres() }}).</p>
+      }
     </div>
     <div class="champ">
       <label class="champ__libelle" for="radar-secteur">Secteur ou mots-clés <span class="champ__facultatif">facultatif</span></label>
