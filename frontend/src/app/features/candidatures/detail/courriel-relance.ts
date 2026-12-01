@@ -1,9 +1,11 @@
 import { DateIso } from '../../../core/models/api.models';
 import { StatutCandidature } from '../../../core/models/enums';
 import { depuisDateIso } from '../../../shared/dates';
+import { de } from '../../../shared/texte';
 
 export interface DonneesRelance {
-  poste: string;
+  /** Titre du poste, ou null si l'offre n'est pas chargée. */
+  poste: string | null;
   entreprise: string | null;
   nomComplet: string | null;
   statut: StatutCandidature;
@@ -29,15 +31,19 @@ function dateLongue(date: DateIso | null): string | null {
  */
 export function redigerCourrielRelance(d: DonneesRelance): CourrielRelance {
   const chez = d.entreprise ? ` chez ${d.entreprise}` : '';
+  // « du poste d’Analyste QA », ou « de ce poste » quand le titre manque.
+  const duPoste = d.poste ? `du poste ${de(d.poste)}` : 'de ce poste';
+  const lePoste = d.poste ? `le poste ${de(d.poste)}` : 'ce poste';
+  const objetPoste = d.poste ? ` – ${d.poste}` : '';
   const date = dateLongue(d.dateCandidature);
   const signature = d.nomComplet ? `\n\n${d.nomComplet}` : '';
 
   if (d.statut === 'Entrevue') {
     return {
-      objet: `Suivi de notre entrevue – ${d.poste}`,
+      objet: `Suivi de notre entrevue${objetPoste}`,
       corps:
         `Bonjour,\n\n` +
-        `Merci encore pour notre échange au sujet du poste de ${d.poste}${chez}. ` +
+        `Merci encore pour notre échange au sujet ${duPoste}${chez}. ` +
         `Notre discussion a confirmé mon intérêt pour le poste et pour l’équipe.\n\n` +
         `Je me permets de vous écrire pour savoir où en est le processus et s’il vous manque quelque chose de ma part ` +
         `(références, exemples de travaux, disponibilités).\n\n` +
@@ -47,10 +53,10 @@ export function redigerCourrielRelance(d: DonneesRelance): CourrielRelance {
 
   if (d.statut === 'Offre') {
     return {
-      objet: `Offre pour le poste de ${d.poste}`,
+      objet: d.poste ? `Offre pour le poste ${de(d.poste)}` : 'Votre offre d’emploi',
       corps:
         `Bonjour,\n\n` +
-        `Merci pour votre offre concernant le poste de ${d.poste}${chez}. ` +
+        `Merci pour votre offre concernant ${lePoste}${chez}. ` +
         `Je l’étudie avec beaucoup d’intérêt.\n\n` +
         `Pourriez-vous me faire parvenir l’offre écrite (salaire, avantages, date d’entrée en fonction) ` +
         `afin que je puisse vous donner une réponse rapidement ?\n\n` +
@@ -59,12 +65,12 @@ export function redigerCourrielRelance(d: DonneesRelance): CourrielRelance {
   }
 
   return {
-    objet: `Suivi de ma candidature – ${d.poste}`,
+    objet: `Suivi de ma candidature${objetPoste}`,
     corps:
       `Bonjour,\n\n` +
-      `J’ai soumis ma candidature pour le poste de ${d.poste}${chez}${date ? ` le ${date}` : ''}. ` +
+      `J’ai soumis ma candidature pour ${lePoste}${chez}${date ? ` le ${date}` : ''}. ` +
       `Je souhaitais confirmer qu’elle vous est bien parvenue et vous redire mon intérêt pour ce poste.\n\n` +
-      `Mon expérience correspond aux besoins décrits dans l’annonce, et je serais heureux d’en discuter avec vous ` +
+      `Mon expérience correspond aux besoins décrits dans l’annonce, et j’aimerais beaucoup en discuter avec vous ` +
       `lors d’un appel ou d’une rencontre.\n\n` +
       `Merci de votre attention,${signature}`,
   };

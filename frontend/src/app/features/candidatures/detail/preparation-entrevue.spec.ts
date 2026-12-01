@@ -1,5 +1,6 @@
 import { OffreEmploi, Profil } from '../../../core/models/api.models';
-import { phrasesCv, preparationEnTexte, preparerEntrevue } from './preparation-entrevue';
+import { enMinuscule, phrasesCv, preparationEnTexte, preparerEntrevue } from './preparation-entrevue';
+import { contientMot } from '../../../shared/texte';
 
 const offre: OffreEmploi = {
   id: 'o1', titre: 'Développeur .NET', description: '', url: null, entrepriseId: 'e1', localisation: 'Montréal',
@@ -61,5 +62,42 @@ describe('préparation d’entrevue', () => {
 
   it('produit une version texte', () => {
     expect(preparationEnTexte(p, 'Développeur .NET')).toContain('1. Parlez-moi de vous. (Présentation)');
+  });
+});
+
+describe('préparation d’entrevue : cas limites', () => {
+  it('cherche des mots entiers', () => {
+    expect(contientMot('Front-end en JavaScript', 'Java')).toBe(false);
+    expect(contientMot('Stage chez Google', 'Go')).toBe(false);
+    expect(contientMot('API en C# et .NET 8', 'C#')).toBe(true);
+    expect(contientMot('API en C# et .NET 8', '.NET')).toBe(true);
+    expect(contientMot('Projet en Java 17', 'Java')).toBe(true);
+    expect(contientMot('Firmware en C pour capteurs', 'C')).toBe(true);
+    expect(contientMot('Chez CGI', 'C')).toBe(false);
+  });
+
+  it('garde les sigles', () => {
+    expect(enMinuscule('Développeur .NET')).toBe('développeur .NET');
+    expect(enMinuscule('QA analyste')).toBe('QA analyste');
+  });
+
+  it('ne prête pas au candidat des compétences absentes de son profil', () => {
+    const p = preparerEntrevue({
+      offre: { ...offre, titre: 'Analyste QA', competences: [{ nom: 'Java', importance: 'Obligatoire', anneesMinimum: null }] },
+      profil: { ...profil, resumeCv: 'Interfaces web en JavaScript pour un grand client.' },
+      entreprise: null, score: null, salaireADemander: null,
+    });
+    const intro = p.questions[0].reponse ?? '';
+    expect(intro).not.toContain('Java,');
+    expect(intro).not.toContain('surtout avec Java');
+    expect(intro).toContain('poste d’Analyste QA');
+    const java = p.questions.find((q) => q.question.includes('Java'));
+    expect(java?.star?.situation).toMatch(/^\[/);
+  });
+
+  it('reste correct sans profil', () => {
+    const p = preparerEntrevue({ offre, profil: null, entreprise: null, score: null, salaireADemander: null });
+    expect(p.questions[0].reponse).toContain('[Votre titre et vos années d’expérience.]');
+    expect(p.questions[0].reponse).not.toContain('mon expérience.');
   });
 });

@@ -30,3 +30,19 @@ export function idUnique(prefixe: string): string {
 export function pluriel(nombre: number, singulier: string, plurielForme = `${singulier}s`): string {
   return `${nombre} ${nombre > 1 ? plurielForme : singulier}`;
 }
+
+/** « de » ou « d’ » selon le mot qui suit : « d’Analyste QA », « de Développeur .NET », « d’hôpital ». */
+export function de(mot: string): string {
+  return /^[aeiouyhàâäéèêëîïôöùûü]/i.test(mot.trim()) ? `d’${mot.trim()}` : `de ${mot.trim()}`;
+}
+
+/**
+ * Vrai si le texte cite le terme comme mot entier : « Java » ne trouve pas « JavaScript »,
+ * « Go » ne trouve pas « Google », « C » ne trouve pas « chez » ; « C# », « C++ » et « .NET » restent reconnus.
+ */
+export function contientMot(texte: string, terme: string): boolean {
+  const cle = normaliser(terme);
+  if (!cle) return false;
+  const motif = cle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9+#.])${motif}(?![a-z0-9+#])`).test(normaliser(texte));
+}

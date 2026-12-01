@@ -10,9 +10,9 @@ export class ServiceOffresEmploi {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/offres-emploi';
 
-  lister(entrepriseId?: string): Observable<OffreEmploi[]> {
+  lister(entrepriseId?: string, options?: OptionsRequete): Observable<OffreEmploi[]> {
     const params = entrepriseId ? new HttpParams().set('entrepriseId', entrepriseId) : undefined;
-    return this.http.get<OffreEmploi[]>(this.url, { params });
+    return this.http.get<OffreEmploi[]>(this.url, { params, context: contexteOptions(options) });
   }
 
   obtenir(id: string): Observable<OffreEmploi> {

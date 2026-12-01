@@ -21,6 +21,9 @@ const AVEC_REPONSE: readonly StatutCandidature[] = ['Entrevue', 'Offre', 'Accept
 /** Source sans offre suggérée liée : candidature saisie à la main. */
 export const SOURCE_MANUELLE = 'Ajout manuel';
 
+/** Sous ce nombre d'envois, un taux (« 100 % ») ne veut pas dire grand-chose : il est signalé. */
+export const MINIMUM_ENVOIS_FIABLE = 5;
+
 export interface StatistiqueSource {
   source: string;
   envoyees: number;
@@ -31,7 +34,8 @@ export interface StatistiqueSource {
 
 /**
  * Taux de réponse par source : la source vient de l'offre suggérée ajoutée aux candidatures (Adzuna, Jooble…),
- * sinon « Ajout manuel ». Les brouillons ne comptent pas. Tri : meilleur taux, puis plus d'envois.
+ * sinon « Ajout manuel ». Seules les candidatures vraiment envoyées comptent (date de candidature connue) :
+ * un brouillon abandonné ne fait pas baisser le taux. Tri : meilleur taux, puis plus d'envois.
  */
 export function statistiquesParSource(
   candidatures: readonly Candidature[],
@@ -42,7 +46,7 @@ export function statistiquesParSource(
   );
   const parSource = new Map<string, StatistiqueSource>();
   for (const c of candidatures) {
-    if (c.statut === 'Brouillon') continue;
+    if (c.statut === 'Brouillon' || !c.dateCandidature) continue;
     const source = sourceDe.get(c.id) ?? SOURCE_MANUELLE;
     const stat = parSource.get(source) ?? { source, envoyees: 0, reponses: 0, taux: null };
     stat.envoyees += 1;
