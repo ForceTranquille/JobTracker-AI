@@ -15,7 +15,7 @@ Les offres arrivent chaque matin, déjà classées selon le profil. Chaque candi
 [![Tests](https://img.shields.io/badge/tests-560%2B-2EA44F)](#qualité)
 [![WCAG 2.2 AA](https://img.shields.io/badge/accessibilit%C3%A9-WCAG_2.2_AA-0071E3)](#qualité)
 
-![Offres suggérées classées par score de correspondance](docs/captures/offres-suggerees.jpg)
+![Radar d'embauche : entreprises qui recrutent à Montréal, avec offres actives, tendance, relations LinkedIn et contrats publics](docs/captures/radar-recherche.jpg)
 
 <sub>Captures faites avec des données de démonstration.</sub>
 
@@ -62,9 +62,9 @@ J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger
 
 ![Récapitulatif du jour sur le tableau de bord](docs/captures/recapitulatif.jpg)
 
-**Radar d'embauche** : chaque carte donne les offres actives, la tendance, les relations LinkedIn et les contrats publics récents.
+**Offres suggérées** : collectées chaque matin et classées par score, avec les points forts et les compétences à travailler.
 
-![Radar d'embauche : entreprises qui recrutent à Montréal](docs/captures/radar-recherche.jpg)
+![Offres suggérées classées par score de correspondance](docs/captures/offres-suggerees.jpg)
 
 **Parcours d'une démarche** : la fiche d'une entreprise retrace chaque étape et affiche la prochaine action.
 
