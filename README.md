@@ -4,6 +4,26 @@
 
 JobTracker-AI est une application de suivi des candidatures qui aide les chercheurs d'emploi à centraliser leurs offres, leurs démarches et leurs relances, tout en calculant un **score de correspondance IA** entre leur CV et chaque offre. Le backend repose sur **.NET 10** en Clean Architecture, le frontend sur **Angular 21**, et l'analyse intelligente sur l'**API Claude** d'Anthropic.
 
+## Aperçu
+
+Captures faites avec des données de démonstration.
+
+**Offres suggérées** : chaque matin, les nouvelles offres sont collectées et classées selon le profil, avec leurs points forts et les compétences à travailler.
+
+![Offres suggérées classées par score de correspondance](docs/captures/offres-suggerees.jpg)
+
+**À faire aujourd'hui** : le récapitulatif du tableau de bord, envoyé aussi par courriel et en notification sur le cellulaire. On y trouve les relances dues, les étapes du radar, les candidatures préparées et les meilleures offres sans candidature.
+
+![Récapitulatif du jour sur le tableau de bord](docs/captures/recapitulatif.jpg)
+
+**Radar d'embauche** : les entreprises qui recrutent dans une région, par métier. Chaque carte indique les offres actives, la tendance, les relations LinkedIn et les contrats publics récents.
+
+![Radar d'embauche : entreprises qui recrutent à Montréal](docs/captures/radar-recherche.jpg)
+
+**Parcours d'une démarche** : la fiche d'une entreprise retrace chaque étape (appel, CV, réponse, entretien) et affiche la prochaine action à faire.
+
+![Fiche entreprise avec la timeline de la démarche](docs/captures/radar-timeline.jpg)
+
 ## Architecture
 
 Les dépendances pointent uniquement vers l'intérieur : la couche Domain ne dépend de rien.
@@ -40,7 +60,7 @@ dotnet run --project src/JobTracker.Api
 
 Avant le premier lancement, configurer la clé JWT et le compte (voir [API et authentification](#api-et-authentification)) : sans clé, l'API refuse de démarrer.
 
-Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
+L'API écoute en HTTPS sur le port 7080 (celui que vise le frontend) et en HTTP sur le port 5080 ; `--launch-profile http` la lance sur le port 5080 seulement. Au premier lancement, approuver le certificat HTTPS de développement : `dotnet dev-certs https --trust`. Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
 > **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV, puis `AjoutRadar` et `AjoutRadarSuivi` pour le radar d'embauche). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
 
@@ -372,8 +392,8 @@ Le dossier `frontend/` contient l'interface web : **Angular 21** (composants aut
 Prérequis : [Node.js 22 LTS](https://nodejs.org/) (22.18 ou plus récent pour le script de contraste) et npm 10 ou plus.
 
 ```bash
-# 1. Lancer l'API sur le profil https (port 7080), visé par le proxy de développement
-dotnet run --project src/JobTracker.Api --launch-profile https
+# 1. Lancer l'API : le profil https (ports 7080 et 5080) est celui par défaut, visé par le proxy de développement
+dotnet run --project src/JobTracker.Api
 
 # 2. Dans un autre terminal
 cd frontend

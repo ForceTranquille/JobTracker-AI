@@ -102,14 +102,84 @@ public class JoobleFournisseurOffresTests
         Assert.Equal(new Uri("https://ma.jooble.org/api/cle-maroc"), gestionnaire.Adresse);
     }
 
-    private sealed class GestionnaireEnregistreur : HttpMessageHandler
+    [Fact]
+    public async Task Ecarte_les_offres_d_un_autre_site_jooble()
+    {
+        const string Melange = """
+            { "jobs": [
+              { "id": 1, "title": "Développeur .NET", "company": "OCP", "location": "Casablanca", "link": "https://ma.jooble.org/desc/1" },
+              { "id": 2, "title": "Developer", "company": "Riverside", "location": "Kankakee, IL", "link": "https://jooble.org/desc/2" }
+            ] }
+            """;
+
+        var offres = await Jooble(Melange).RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma"));
+
+        Assert.Equal("OCP", Assert.Single(offres).NomEntreprise);
+    }
+
+    [Fact]
+    public async Task Signale_une_cle_d_un_autre_pays_quand_toutes_les_offres_viennent_d_ailleurs()
+    {
+        const string Americaines = """
+            { "jobs": [ { "id": 2, "title": "Developer", "company": "Riverside", "location": "Kankakee, IL", "link": "https://jooble.org/desc/2" } ] }
+            """;
+
+        var erreur = await Assert.ThrowsAsync<FournisseurOffresIndisponibleException>(
+            () => Jooble(Americaines).RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
+
+        Assert.Contains("ma.jooble.org", erreur.Message);
+        Assert.DoesNotContain("cle-ma", erreur.Message);
+    }
+
+    [Fact]
+    public async Task Aux_etats_unis_les_offres_d_un_site_de_pays_sont_ecartees()
+    {
+        const string Melange = """
+            { "jobs": [
+              { "id": 1, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/desc/1" },
+              { "id": 2, "title": "Développeur", "company": "OCP", "link": "https://ma.jooble.org/desc/2" },
+              { "id": 3, "title": "Engineer", "company": "Fabrikam", "link": "https://www.jooble.org/desc/3" }
+            ] }
+            """;
+
+        var offres = await Jooble(Melange, "us").RechercherAsync(new CritereRecherche("developer", "", 30, 10, "us"));
+
+        Assert.Equal(["Riverside", "Fabrikam"], offres.Select(o => o.NomEntreprise));
+    }
+
+    [Fact]
+    public async Task Une_reponse_vide_ou_une_url_configuree_ne_declenchent_pas_le_garde_fou()
+    {
+        Assert.Empty(await Jooble("""{ "jobs": [] }""").RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
+
+        const string Americaines = """
+            { "jobs": [ { "id": 2, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/desc/2" } ] }
+            """;
+        var proxy = Jooble(Americaines, urlBase: "https://proxy.test/jooble/");
+        Assert.Single(await proxy.RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
+    }
+
+    private static JoobleFournisseurOffres Jooble(string reponse, string pays = "ma", string? urlBase = null)
+    {
+        var options = new OptionsJooble();
+        options.Cles[pays] = $"cle-{pays}";
+        if (urlBase is not null)
+        {
+            options.UrlBase = urlBase;
+        }
+
+        return new JoobleFournisseurOffres(
+            new HttpClient(new GestionnaireEnregistreur(reponse)), Options.Create(options), TimeProvider.System, NullLogger<JoobleFournisseurOffres>.Instance);
+    }
+
+    private sealed class GestionnaireEnregistreur(string reponse = """{ "totalCount": 0, "jobs": [] }""") : HttpMessageHandler
     {
         public Uri? Adresse { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Adresse = request.RequestUri;
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("""{ "totalCount": 0, "jobs": [] }""") });
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(reponse) });
         }
     }
 
