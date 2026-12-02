@@ -123,7 +123,7 @@ export class PageKanban {
     return typeof id === 'string' && id ? id : null;
   });
 
-  /** Données brutes de l'API. Les déplacements les modifient sur place (mise à jour optimiste). */
+  /** Données brutes de l'API. Un déplacement met la liste à jour tout de suite, avant la réponse (mise à jour optimiste). */
   private readonly candidatures = signal<Candidature[]>([]);
   private readonly offres = signal<OffreEmploi[]>([]);
   private readonly entreprises = signal<Entreprise[]>([]);

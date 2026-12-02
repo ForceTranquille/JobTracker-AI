@@ -61,7 +61,6 @@ export class AnneauScore {
   /** Mot sous le nombre, repris au début du nom accessible. */
   readonly libelle = input('Correspondance');
 
-  /** Rayon du cercle, exposé au gabarit. */
   protected readonly rayon = RAYON;
   /** Longueur du tiret de l'arc (stroke-dasharray). */
   protected readonly circonference = CIRCONFERENCE;

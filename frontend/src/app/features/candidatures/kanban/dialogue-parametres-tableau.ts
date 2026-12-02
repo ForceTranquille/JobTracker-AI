@@ -168,7 +168,6 @@ export class DialogueParametresTableau {
 
   /** Copie profonde des paramètres reçus, modifiée librement : l'appelant ne voit rien changer avant « Enregistrer ». */
   protected readonly brouillon = signal<ParametresTableau>(structuredClone(this.initiaux));
-  /** Listes et libellés exposés au gabarit. */
   protected readonly champs = CHAMPS_CARTE;
   protected readonly libellesChamps = LIBELLES_CHAMPS;
   protected readonly statutsLimite = STATUTS_AVEC_LIMITE;

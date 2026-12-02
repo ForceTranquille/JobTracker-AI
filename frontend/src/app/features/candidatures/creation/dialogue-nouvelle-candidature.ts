@@ -84,7 +84,6 @@ export class DialogueNouvelleCandidature {
     options: idUnique('nc-options'),
   };
 
-  /** Listes de choix et libellés exposés au gabarit. */
   protected readonly typesEmploi = TYPES_EMPLOI;
   protected readonly modesTravail = MODES_TRAVAIL;
   protected readonly etapes = ETAPES;

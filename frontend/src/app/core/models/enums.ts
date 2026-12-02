@@ -27,7 +27,7 @@ export const MODES_TRAVAIL = ['Presentiel', 'Hybride', 'Teletravail'] as const;
 /** Mode de travail d'une offre. */
 export type ModeTravail = (typeof MODES_TRAVAIL)[number];
 
-/** Importance d'une compétence requise : les obligatoires pèsent 0,60 du score, les souhaitées 0,25. */
+/** Importance d'une compétence requise : les obligatoires pèsent 0,60 du score, les souhaitées 0,25 et l'expérience 0,15 (poids redistribués si une catégorie est vide). */
 export const IMPORTANCES_COMPETENCE = ['Obligatoire', 'Souhaitee'] as const;
 /** Importance d'une compétence demandée par une offre. */
 export type ImportanceCompetence = (typeof IMPORTANCES_COMPETENCE)[number];

@@ -161,7 +161,6 @@ export class CarteKanban {
   /** Statut choisi dans le menu « Déplacer vers… ». Le parent traite ce choix comme un glisser-déposer. */
   readonly deplacer = output<StatutCandidature>();
 
-  /** Libellés exposés au gabarit. */
   protected readonly libelles = LIBELLES_STATUT;
   protected readonly libellesMode = LIBELLES_MODE_TRAVAIL;
   /** Statuts permis depuis le statut actuel. Vide pour une candidature terminée : le menu affiche alors un élément désactivé. */

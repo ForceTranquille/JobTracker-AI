@@ -139,7 +139,6 @@ export class PageRadar {
   );
   /** Le pays choisi n'a aucune source d'offres : la recherche ne trouverait rien. */
   protected readonly paysSansSource = computed(() => this.pays().find((p) => p.code === this.paysChoisi())?.sansSource ?? false);
-  /** Libellés des statuts, exposés au gabarit. */
   protected readonly libellesStatut = LIBELLES_STATUT_RADAR;
 
   /** Onglet affiché : « recherche » ou « favoris ». */

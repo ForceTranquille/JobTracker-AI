@@ -103,7 +103,6 @@ export class PageTableauDeBord {
 
   /** Statuts dans l'ordre du parcours. */
   protected readonly statuts = STATUTS_CANDIDATURE;
-  /** Libellés des statuts, exposés au gabarit. */
   protected readonly libellesStatut = LIBELLES_STATUT;
   /** Chiffres clés calculés à partir des candidatures. */
   protected readonly indicateurs = computed(() => calculerIndicateurs(this.candidatures()));

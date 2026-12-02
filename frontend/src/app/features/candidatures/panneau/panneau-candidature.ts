@@ -126,7 +126,6 @@ export class PanneauCandidature {
   /** Sert au bouton Fermer ; la page appelante réagit à la fermeture pour nettoyer l'adresse. */
   protected readonly reference = inject(DialogRef);
 
-  /** Identifiant du titre exposé au gabarit. */
   protected readonly idTitre = ID_TITRE_PANNEAU;
   /** Numéro court, connu tout de suite à partir de l'identifiant. */
   protected readonly numero = computed(() => idCourt(this.donnees.id));

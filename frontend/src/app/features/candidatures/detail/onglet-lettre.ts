@@ -192,7 +192,6 @@ export class OngletLettre {
   /** Message d'erreur d'un export Word ou PDF, affiché par le parent. */
   readonly echecExport = output<string>();
 
-  /** Tons exposés au gabarit. */
   protected readonly tons = TONS_LETTRE;
   /** Ton choisi ; null pour le ton par défaut. */
   protected readonly ton = new FormControl<string | null>(null);
