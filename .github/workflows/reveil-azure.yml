@@ -1,0 +1,43 @@
+# Garde l'application éveillée autour de la collecte de 7 h 30 (heure de Montréal).
+#
+# Le plan App Service F1 n'a pas « Always On » : sans visite pendant une vingtaine de minutes,
+# l'application s'arrête, et la collecte, les alertes et le récapitulatif du matin (qui tournent
+# dans l'application) ne partent pas. Ce workflow appelle /health toutes les dix minutes entre
+# 7 h 05 et 7 h 35. Les crons de GitHub sont en UTC : les heures 11 et 12 couvrent l'heure
+# d'été (UTC-4) et l'heure normale (UTC-5). Les minutes évitent :00, où GitHub retarde souvent
+# les tâches planifiées.
+
+name: Réveil Azure
+
+on:
+  schedule:
+    - cron: "5,15,25,35 11,12 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reveiller:
+    name: Réveiller l'application
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+    steps:
+      - name: Appeler /health
+        run: |
+          if [ -z "$AZURE_WEBAPP_NAME" ]; then
+            echo "::notice::Variable AZURE_WEBAPP_NAME absente : l'application n'est pas encore déployée, rien à réveiller."
+            exit 0
+          fi
+          url="https://${AZURE_WEBAPP_NAME}.azurewebsites.net/health"
+          # Un réveil à froid (application et base en pause) peut prendre une à deux minutes.
+          for essai in 1 2 3 4; do
+            if curl --fail --silent --show-error --max-time 90 "$url"; then
+              echo
+              echo "Application éveillée (essai $essai)."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::$url ne répond pas après 4 essais."
