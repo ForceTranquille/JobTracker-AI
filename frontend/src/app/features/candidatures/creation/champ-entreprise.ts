@@ -7,6 +7,7 @@ import { Avatar } from '../../../shared/ui/avatar';
 import { Icone } from '../../../shared/ui/icone';
 import { ChoixEntreprise } from './service-creation-candidature';
 
+/** Option de la liste. « id » est l'identifiant DOM visé par aria-activedescendant, pas celui de l'entreprise. */
 interface OptionEntreprise {
   id: string;
   libelle: string;
@@ -95,19 +96,33 @@ interface OptionEntreprise {
   `,
 })
 export class ChampEntreprise implements ControlValueAccessor {
+  /** Entreprises existantes parmi lesquelles chercher. */
   readonly entreprises = input<Entreprise[]>([]);
+  /** Identifiant du champ, fourni par le parent pour que son libellé y soit relié par « for ». */
   readonly idChamp = input.required<string>();
+  /** Identifiant de l'aide ou du message d'erreur à lier par aria-describedby (vide : aucun). */
   readonly decritPar = input('');
+  /** Le parent décide quand l'erreur est montrée ; le champ ne fait que poser aria-invalid. */
   readonly invalide = input(false);
 
+  /** Texte tapé dans le champ. */
   protected readonly texte = signal('');
+  /** Choix courant, qui sert à cocher l'entreprise sélectionnée dans la liste. */
   protected readonly valeur = signal<ChoixEntreprise | null>(null);
+  /** Liste affichée ou non. */
   protected readonly ouvert = signal(false);
+  /** Option mise en évidence au clavier ou à la souris. Le focus reste dans le champ (aria-activedescendant). */
   protected readonly indexActif = signal(0);
+  /** Reflète l'état désactivé du contrôle de formulaire, par exemple pendant la création. */
   protected readonly desactive = signal(false);
 
+  /** Identifiant de la liste, cible d'aria-controls. */
   protected readonly idListe = computed(() => `${this.idChamp()}-liste`);
 
+  /**
+   * Jusqu'à huit entreprises qui correspondent au texte, puis l'option « Créer » si aucun nom n'est identique
+   * (accents et casse ignorés). On évite ainsi de proposer de créer un doublon.
+   */
   protected readonly options = computed<OptionEntreprise[]>(() => {
     const texte = this.texte().trim();
     const existantes = this.entreprises()
@@ -131,28 +146,38 @@ export class ChampEntreprise implements ControlValueAccessor {
     return existantes;
   });
 
+  /** Option active ; null si la liste a rétréci sous l'index courant. */
   protected readonly actif = computed(() => this.options()[this.indexActif()] ?? null);
 
+  /** Rappels fournis par les formulaires réactifs. */
   private auChangement: (valeur: ChoixEntreprise | null) => void = () => undefined;
   private auToucher: () => void = () => undefined;
 
+  /** Valeur posée par le formulaire (initialisation ou reset) : le texte affiché suit. */
   writeValue(valeur: ChoixEntreprise | null): void {
     this.valeur.set(valeur);
     this.texte.set(valeur?.nom ?? '');
   }
 
+  /** Branche le rappel de changement du formulaire. */
   registerOnChange(fn: (valeur: ChoixEntreprise | null) => void): void {
     this.auChangement = fn;
   }
 
+  /** Branche le rappel « touché » du formulaire, appelé en quittant le champ. */
   registerOnTouched(fn: () => void): void {
     this.auToucher = fn;
   }
 
+  /** Désactive le champ quand le formulaire le demande. */
   setDisabledState(desactive: boolean): void {
     this.desactive.set(desactive);
   }
 
+  /**
+   * Chaque frappe met la valeur à jour sans attendre un choix dans la liste : taper le nom exact d'une
+   * entreprise existante la sélectionne, taper un autre nom prépare sa création. Un champ vide donne null (requis).
+   */
   protected saisir(evenement: Event): void {
     const texte = (evenement.target as HTMLInputElement).value;
     this.texte.set(texte);
@@ -163,6 +188,10 @@ export class ChampEntreprise implements ControlValueAccessor {
     this.emettre(nom ? (existante ? { id: existante.id, nom: existante.nom } : { id: null, nom }) : null);
   }
 
+  /**
+   * Navigation clavier du motif combobox de l'APG : flèches pour parcourir (en boucle), Entrée pour choisir,
+   * Échap pour fermer la liste, Tab pour la fermer en laissant le focus avancer.
+   */
   protected clavier(evenement: KeyboardEvent): void {
     const total = this.options().length;
     switch (evenement.key) {
@@ -179,6 +208,7 @@ export class ChampEntreprise implements ControlValueAccessor {
         if (total > 0) this.indexActif.update((i) => (i - 1 + total) % total);
         break;
       case 'Enter': {
+        // Sans option active, Entrée garde son effet normal et soumet le formulaire.
         const actif = this.actif();
         if (this.ouvert() && actif) {
           evenement.preventDefault();
@@ -200,17 +230,20 @@ export class ChampEntreprise implements ControlValueAccessor {
     }
   }
 
+  /** Retient l'option choisie et ferme la liste. */
   protected choisir(option: OptionEntreprise): void {
     this.texte.set(option.choix.nom);
     this.emettre(option.choix);
     this.ouvert.set(false);
   }
 
+  /** Perte du focus : ferme la liste et marque le champ comme touché, ce qui peut afficher son erreur. */
   protected quitter(): void {
     this.ouvert.set(false);
     this.auToucher();
   }
 
+  /** Met à jour la valeur locale et prévient le formulaire. */
   private emettre(valeur: ChoixEntreprise | null): void {
     this.valeur.set(valeur);
     this.auChangement(valeur);

@@ -39,6 +39,7 @@ import {
   ServiceCreationCandidature,
 } from './service-creation-candidature';
 
+/** État de chaque étape en mots, lu par les lecteurs d'écran à côté de l'icône. */
 const LIBELLES_ETAT: Record<EtatEtape, string> = {
   attente: 'à venir',
   enCours: 'en cours',
@@ -71,6 +72,7 @@ export class DialogueNouvelleCandidature {
   private readonly injecteur = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** Identifiants uniques des champs, pour relier libellés, aides et erreurs même si le dialogue est ouvert deux fois. */
   protected readonly ids = {
     entreprise: idUnique('nc-entreprise'),
     titre: idUnique('nc-titre'),
@@ -82,20 +84,30 @@ export class DialogueNouvelleCandidature {
     options: idUnique('nc-options'),
   };
 
+  /** Listes de choix et libellés exposés au gabarit. */
   protected readonly typesEmploi = TYPES_EMPLOI;
   protected readonly modesTravail = MODES_TRAVAIL;
   protected readonly etapes = ETAPES;
   protected readonly libellesEtat = LIBELLES_ETAT;
 
+  /** Entreprises existantes, triées par nom, proposées dans le champ Entreprise. */
   protected readonly entreprises = signal<Entreprise[]>([]);
+  /** Section « Plus d'options » dépliée ou non. Elle est repliée par défaut : seuls trois champs sont obligatoires. */
   protected readonly optionsVisibles = signal(false);
+  /** Vrai après le premier clic sur « Créer et analyser » : à partir de là, toutes les erreurs s'affichent. */
   protected readonly soumis = signal(false);
+  /** Création en cours : on bloque la fermeture et le bouton Annuler pour ne pas laisser une création à moitié faite. */
   protected readonly enCours = signal(false);
+  /** Message de l'étape bloquante qui a échoué, affiché au-dessus du bouton pour inviter à réessayer. */
   protected readonly echec = signal<string | null>(null);
 
+  /** Exécution réutilisée d'un essai à l'autre, pour que « Réessayer » reprenne là où ça a bloqué. */
   private execution: ExecutionCreation | null = null;
+  /** Même exécution, exposée en signal pour que la liste de progression apparaisse au premier essai. */
   protected readonly executionCourante = signal<ExecutionCreation | null>(null);
+  /** État des étapes, ou null tant que rien n'a été lancé (la progression reste alors cachée). */
   protected readonly etats = computed(() => this.executionCourante()?.etats() ?? null);
+  /** Texte de la région aria-live : on annonce seulement l'étape en cours, pas chaque changement d'état. */
   protected readonly annonceEtape = computed(() => {
     const etats = this.etats();
     if (!etats) return '';
@@ -103,6 +115,10 @@ export class DialogueNouvelleCandidature {
     return courante ? `${courante.libelle} : en cours…` : '';
   });
 
+  /**
+   * Formulaire du dialogue. Les longueurs maximales reprennent celles de l'API (OffreEmploi côté domaine).
+   * Temps plein et Hybride sont les valeurs par défaut les plus courantes pour les offres visées.
+   */
   protected readonly formulaire = inject(NonNullableFormBuilder).group({
     entreprise: inject(NonNullableFormBuilder).control<ChoixEntreprise | null>(
       null,
@@ -116,6 +132,10 @@ export class DialogueNouvelleCandidature {
     modeTravail: ['Hybride' as ModeTravail],
   });
 
+  /**
+   * Charge la liste des entreprises. Si l'appel échoue, la liste reste vide :
+   * on peut toujours saisir un nom d'entreprise, qui sera créée.
+   */
   constructor() {
     this.serviceEntreprises
       .lister()
@@ -147,11 +167,16 @@ export class DialogueNouvelleCandidature {
     return 'Valeur invalide.';
   }
 
+  /** Vrai si le nom saisi ne correspond à aucune entreprise existante : elle sera créée, et une aide le dit. */
   protected entrepriseNouvelle(): boolean {
     const valeur = this.formulaire.controls.entreprise.value;
     return !!valeur && valeur.id === null;
   }
 
+  /**
+   * Valide le formulaire puis lance ou reprend la création. Au succès, le dialogue se ferme et on ouvre
+   * la nouvelle candidature ; les étapes facultatives ratées donnent un avertissement plutôt qu'un succès.
+   */
   protected creer(): void {
     this.soumis.set(true);
     if (this.formulaire.invalid) {
@@ -161,15 +186,18 @@ export class DialogueNouvelleCandidature {
         `${nombre} champ${nombre > 1 ? 's' : ''} à corriger.`,
         'assertive',
       );
+      // Le focus va au premier champ en erreur, que l'annonce vient de signaler.
       focaliserPremiereErreur(this.hote, this.injecteur);
       return;
     }
 
     const v = this.formulaire.getRawValue();
+    // Au premier essai seulement : une reprise doit garder les identifiants déjà obtenus.
     this.execution ??= this.creation.nouvelleExecution();
     this.executionCourante.set(this.execution);
     this.echec.set(null);
     this.enCours.set(true);
+    // Échap et le clic sur le fond ne doivent pas interrompre la création en plein milieu.
     this.reference.disableClose = true;
     this.formulaire.disable({ emitEvent: false });
 
@@ -218,6 +246,7 @@ export class DialogueNouvelleCandidature {
       });
   }
 
+  /** Ferme le dialogue, sauf pendant une création. */
   protected annuler(): void {
     if (!this.enCours()) {
       this.reference.close();

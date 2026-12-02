@@ -7,6 +7,7 @@ import { Icone } from '../../../shared/ui/icone';
 import { genererDocxLettre, imprimerLettre, nomFichierLettre } from './export-lettre';
 import { telecharger } from './export-cv';
 
+/** Tons proposés. Les valeurs sont envoyées telles quelles à l'API, qui les glisse dans la consigne de l'IA. */
 export const TONS_LETTRE = [
   { valeur: 'formel', libelle: 'Formel' },
   { valeur: 'chaleureux', libelle: 'Chaleureux' },
@@ -176,22 +177,35 @@ export const TONS_LETTRE = [
   `,
 })
 export class OngletLettre {
+  /** Lettre reçue du parent (enregistrée ou fraîchement générée). Une nouvelle valeur écrase les retouches locales. */
   readonly lettre = input<string | null>(null);
+  /** Génération en cours chez le parent. */
   readonly enCours = input(false);
+  /** Demande de génération, avec le ton choisi (null : ton par défaut). */
   readonly generer = output<string | null>();
+  /** Le presse-papiers a refusé la copie. */
   readonly echecCopie = output<void>();
   /** Intitulé du poste et entreprise, pour le nom du fichier téléchargé. */
   readonly poste = input<string | null>(null);
+  /** Entreprise, pour le nom du fichier téléchargé. */
   readonly entreprise = input<string | null>(null);
+  /** Message d'erreur d'un export Word ou PDF, affiché par le parent. */
   readonly echecExport = output<string>();
 
+  /** Tons exposés au gabarit. */
   protected readonly tons = TONS_LETTRE;
+  /** Ton choisi ; null pour le ton par défaut. */
   protected readonly ton = new FormControl<string | null>(null);
+  /** Texte affiché, retouches comprises. C'est lui qui est copié et exporté, pas la version du serveur. */
   protected readonly texte = signal<string | null>(null);
+  /** Mode retouche (zone de texte) ou mode lecture. */
   protected readonly edition = signal(false);
+  /** Vrai quelques secondes après une copie réussie ; alimente aussi le message aria-live. */
   protected readonly copiee = signal(false);
+  /** Génération du .docx en cours (la bibliothèque est chargée à la demande, ce qui peut prendre un moment). */
   protected readonly exportWord = signal(false);
 
+  /** À chaque nouvelle lettre du parent, on repart du texte reçu en mode lecture. */
   constructor() {
     effect(() => {
       this.texte.set(this.lettre());
@@ -199,14 +213,17 @@ export class OngletLettre {
     });
   }
 
+  /** Nombre de mots, affiché pendant la retouche pour garder la lettre courte. */
   protected mots(): number {
     return (this.texte() ?? '').split(/\s+/).filter(Boolean).length;
   }
 
+  /** Retouche locale seulement : rien n'est envoyé à l'API. */
   protected retoucher(evenement: Event): void {
     this.texte.set((evenement.target as HTMLTextAreaElement).value);
   }
 
+  /** Télécharge la lettre en Word. Le bouton reste en chargement jusqu'à la fin, même en cas d'erreur. */
   protected async word(): Promise<void> {
     this.exportWord.set(true);
     try {
@@ -219,12 +236,17 @@ export class OngletLettre {
     }
   }
 
+  /**
+   * Ouvre la boîte d'impression du navigateur, d'où l'on choisit « Enregistrer en PDF ».
+   * Si le cadre d'impression ne peut pas être créé, on le signale.
+   */
   protected pdf(): void {
     if (!imprimerLettre(this.texte() ?? '', nomFichierLettre(this.poste(), this.entreprise()))) {
       this.echecExport.emit('La fenêtre d’impression n’a pas pu s’ouvrir.');
     }
   }
 
+  /** Copie le texte affiché, retouches comprises. */
   protected async copier(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.texte() ?? '');

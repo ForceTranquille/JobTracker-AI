@@ -76,17 +76,22 @@ import { CourrielRelance, lienMailto } from './courriel-relance';
   `,
 })
 export class BrouillonRelance {
+  /** Courriel à afficher ; null masque tout le composant (relance sans objet pour ce statut). */
   readonly courriel = input<CourrielRelance | null>(null);
   /** Ouvert d'office quand la relance est due ; replié sinon, pour ne pas encombrer l'Aperçu. */
   readonly ouvert = input(false);
+  /** Le presse-papiers est refusé (contexte non sécurisé, permission) : le parent affiche l'erreur. */
   readonly echecCopie = output<void>();
 
+  /** Vrai pendant deux secondes après une copie réussie, le temps d'afficher « Copié ». */
   protected readonly copie = signal(false);
+  /** Lien mailto: sans destinataire : l'adresse de la personne qui recrute n'est pas connue de l'application. */
   protected readonly mailto = computed(() => {
     const c = this.courriel();
     return c ? lienMailto(c) : '';
   });
 
+  /** Copie l'objet et le texte d'un seul bloc, prêts à coller dans n'importe quel client de courriel. */
   protected async copier(): Promise<void> {
     const c = this.courriel();
     if (!c) return;
