@@ -148,7 +148,6 @@ import { EstimationSalaire, formaterFourchette, formaterMontant } from './salair
 export class PanneauSalaire {
   /** Estimation calculée par le parent ; null tant que l'offre n'est pas chargée, avec un message d'attente. */
   readonly estimation = input<EstimationSalaire | null>(null);
-  /** Fonctions de mise en forme exposées au gabarit. */
   protected readonly fourchette = formaterFourchette;
   protected readonly montant = formaterMontant;
 }

@@ -10,7 +10,7 @@ export function normaliser(texte: string): string {
 }
 
 /**
- * Vrai si tous les mots de la requête apparaissent dans l'un des champs.
+ * Vrai si chaque mot de la requête apparaît dans au moins un des champs.
  * Les champs sont réunis avant la recherche : un mot peut se trouver dans le titre, un autre dans
  * l'entreprise. Recherche par sous-chaîne (« dev » trouve « développeur ») ; une requête vide correspond à tout.
  */

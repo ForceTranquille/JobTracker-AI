@@ -223,7 +223,6 @@ export class BarreFiltres {
   /** Émet toujours l'objet de filtres complet, jamais un fragment, pour que le parent n'ait qu'à le remplacer. */
   readonly filtresChange = output<FiltresTableau>();
 
-  /** Constantes exposées au gabarit. */
   protected readonly optionsTypes = OPTIONS_TYPES;
   protected readonly optionsModes = OPTIONS_MODES;
   protected readonly seuils = SEUILS_SCORE;

@@ -25,7 +25,7 @@ export type ParamsBruts = Readonly<Record<string, string | readonly string[] | n
 /** Paramètres à fusionner dans l'adresse ; null retire le paramètre. */
 export type ParamsAdresse = Record<string, string | null>;
 
-/** Accepte « a,b » comme « a&a=b » : découpe, retire les espaces et les doublons, ignore les entrées vides. */
+/** Accepte « ?p=a,b » comme « ?p=a&p=b » : découpe sur la virgule, retire les espaces et les doublons, ignore les entrées vides. */
 function valeurs(brut: string | readonly string[] | null | undefined): string[] {
   const liste = brut == null ? [] : typeof brut === 'string' ? [brut] : [...brut];
   return [

@@ -61,7 +61,6 @@ export class PageVeilles {
   protected readonly edition = signal<string | 'nouvelle' | null>(null);
   /** Enregistrement de la veille en cours. */
   protected readonly enregistrement = signal(false);
-  /** Nom français d'un pays, exposé au gabarit. */
   protected readonly libellePays = libellePays;
   /** Modèles proposés à l'état vide pour créer une première veille en un clic. */
   protected readonly modeles = MODELES_VEILLE;

@@ -41,7 +41,6 @@ export class CarteOffreSuggeree {
   /** Suivre l'employeur de l'offre. */
   readonly suivre = output<OffreSuggeree>();
 
-  /** Libellés des modes de travail, exposés au gabarit. */
   protected readonly libellesMode = LIBELLES_MODE_TRAVAIL;
   /** Pays affiché seulement hors du Canada (« Maroc », « Émirats arabes unis »…). */
   protected readonly paysEtranger = computed(() => {

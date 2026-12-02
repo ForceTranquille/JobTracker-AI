@@ -102,7 +102,6 @@ export class ListeCandidatures {
   /** Identifiant de la candidature à ouvrir dans le panneau latéral. */
   readonly ouvrir = output<string>();
 
-  /** En-têtes exposés au gabarit. */
   protected readonly colonnes = COLONNES;
   /** Tri local à la vue (non conservé dans l'adresse). Par défaut, l'activité la plus récente en premier. */
   protected readonly tri = signal<Tri>({ colonne: 'activite', sens: 'desc' });

@@ -169,7 +169,7 @@ export interface ScoreCorrespondance {
   pointsForts: string[];
   /** Exigences absentes ou partielles (ex. « C# : 5 ans demandés, 3 ans au profil »). */
   manques: string[];
-  /** Le profil a pu changer depuis : d'où le bouton « Recalculer ». */
+  /** Moment du calcul ; le profil a pu changer depuis, d'où le bouton « Recalculer ». */
   calculeLeUtc: DateHeureUtc;
 }
 
@@ -437,7 +437,7 @@ export interface EntrepriseRadar {
   secteur: string | null;
   /** Page carrières de l'entreprise. */
   siteCarrieres: string | null;
-  /** Avance d'elle-même quand une étape est notée (un CV envoyé passe à CandidatureEnvoyee), sans jamais reculer. */
+  /** Avance d'elle-même quand une étape est notée (un CV envoyé passe à CandidatureEnvoyee), jamais en arrière, et jamais depuis PasPourMoi. */
   statut: StatutRadar;
   contactNom: string | null;
   contactPoste: string | null;

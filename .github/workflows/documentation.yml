@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: documentation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 env:
   DOTNET_NOLOGO: true
@@ -48,7 +48,7 @@ jobs:
         run: dotnet restore JobTracker-AI.slnx
 
       - name: Installer DocFX
-        run: dotnet tool install -g docfx
+        run: dotnet tool install -g docfx --version 2.81.0
 
       - name: Générer l'API .NET et les guides
         run: docfx documentation/docfx.json
@@ -69,7 +69,7 @@ jobs:
 
       - name: Préparer l'artefact Pages
         if: github.ref == 'refs/heads/master'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 

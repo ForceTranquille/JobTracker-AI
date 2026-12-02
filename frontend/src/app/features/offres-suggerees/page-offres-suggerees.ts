@@ -83,11 +83,9 @@ export class PageOffresSuggerees {
   protected readonly ongletActif = signal<StatutSuggestion>('Nouvelle');
   /** Modes de travail du filtre. */
   protected readonly modes = MODES_TRAVAIL;
-  /** Libellés des modes de travail, exposés au gabarit. */
   protected readonly libellesMode = LIBELLES_MODE_TRAVAIL;
   /** Valeur du filtre pour les offres sans mode de travail connu. */
   protected readonly modeNonPrecise = MODE_NON_PRECISE;
-  /** Nom français d'un pays, exposé au gabarit. */
   protected readonly libellePays = libellePays;
   /** Filtres appliqués côté client ; ils sont gardés quand on change d'onglet. */
   protected readonly filtres = signal<FiltresOffres>(FILTRES_VIDES);
@@ -353,7 +351,7 @@ export class PageOffresSuggerees {
     );
   }
 
-  /** Annonce poliment le nombre d'offres affichées, puisque la liste change sans que le focus bouge. */
+  /** Annonce le nombre d'offres affichées (région aria-live « polite »), puisque la liste change sans que le focus bouge. */
   private annoncerNombre(): void {
     const nombre = this.visibles().length;
     void this.annonceur.announce(

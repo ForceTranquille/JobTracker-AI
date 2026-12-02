@@ -153,7 +153,6 @@ export class DetailCandidature {
     validators: Validators.maxLength(1000),
   });
 
-  /** Libellés exposés au gabarit. */
   protected readonly libellesStatut = LIBELLES_STATUT;
   /** Statuts permis depuis le statut actuel ; vide pour une candidature terminée. */
   protected readonly destinations = computed(() => {

@@ -165,7 +165,6 @@ export class FiltreMultiple {
   protected readonly id = idUnique('filtre');
   /** Fenêtre ouverte ou non ; reflété dans aria-expanded. */
   protected readonly ouvert = signal(false);
-  /** Positions de repli de la fenêtre, exposées au gabarit. */
   protected readonly positions = POSITIONS;
 
   /**

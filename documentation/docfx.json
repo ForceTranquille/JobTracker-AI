@@ -31,7 +31,8 @@
           "docs/deploiement-azure.md",
           "frontend/docs/design-system.md"
         ],
-        "src": ".."
+        "src": "..",
+        "dest": "guides"
       }
     ],
     "output": "../_site",

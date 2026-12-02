@@ -26,7 +26,7 @@ import { Icone } from '../../shared/ui/icone';
 import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
 import { ETAPES, Suggestion, dateCourte, dateEtape, echeance, grouperParJour, suggestionApres, titreEtape } from './etapes-radar';
 
-/** Ce que la timeline a changé dans la fiche : la page et le formulaire de la fiche doivent suivre. */
+/** Ce que la chronologie a changé dans la fiche : la page et le formulaire de la fiche doivent suivre. */
 export interface ChangementChronologie {
   evenements: EvenementRadar[];
   statut: StatutRadar;
@@ -346,7 +346,7 @@ export class ChronologieRadar {
   protected readonly prevision = signal(false);
   /** Identifiant de l'étape en train d'être retirée, pour désactiver son seul bouton. */
   protected readonly retraitEnCours = signal<string | null>(null);
-  /** Dernière erreur d'API, affichée dans la timeline (les requêtes sont silencieuses). */
+  /** Dernière erreur d'API, affichée dans la chronologie (les requêtes sont silencieuses). */
   protected readonly erreur = signal<string | null>(null);
   /** Texte de la région vivante lue par les lecteurs d'écran après chaque action. */
   protected readonly annonce = signal('');
@@ -363,12 +363,12 @@ export class ChronologieRadar {
     return ETAPES[etape];
   }
 
-  /** Famille de couleur du jalon. */
+  /** Famille de couleur du jalon, déduite du type d'étape. */
   protected famille(e: EvenementRadar): string {
     return ETAPES[e.etape].famille;
   }
 
-  /** Icône du jalon. */
+  /** Icône Lucide du jalon, selon le type d'étape. */
   protected icone(e: EvenementRadar) {
     return ETAPES[e.etape].icone;
   }
@@ -385,7 +385,7 @@ export class ChronologieRadar {
   }
 
   /**
-   * Entrée dans la timeline : ajoute l'étape (pastille, détail, date) ou enregistre la prochaine étape (ses deux
+   * Entrée dans la chronologie : ajoute l'étape (pastille, détail, date) ou enregistre la prochaine étape (ses deux
    * champs), sans jamais soumettre le formulaire de la fiche.
    */
   protected entree(evenement: Event): void {
@@ -548,7 +548,7 @@ export class ChronologieRadar {
     afterNextRender(() => this.annonce.set(message), { injector: this.injecteur });
   }
 
-  /** Place le focus après le prochain rendu, quand l'élément visé existe bel et bien dans le DOM. */
+  /** Place le focus après le prochain rendu, une fois l'élément présent dans le DOM. */
   private focaliser(selecteur: string): void {
     afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>(selecteur)?.focus(), { injector: this.injecteur });
   }

@@ -249,7 +249,6 @@ export class DialogueFicheRadar {
 
   /** Statuts du parcours, affichés en segments qui se remplissent. */
   protected readonly parcours = PARCOURS;
-  /** Libellés des statuts, exposés au gabarit. */
   protected readonly libelles = LIBELLES_STATUT_RADAR;
   /** Recherche LinkedIn des recruteurs, pour trouver un contact à noter. */
   protected readonly recruteur = lienRecruteur(this.favori.nom);
