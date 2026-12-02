@@ -40,7 +40,7 @@ dotnet run --project src/JobTracker.Api
 
 Avant le premier lancement, configurer la clé JWT et le compte (voir [API et authentification](#api-et-authentification)) : sans clé, l'API refuse de démarrer.
 
-L'API écoute en HTTPS sur le port 7080 (celui que vise le frontend) et en HTTP sur le port 5080 ; `--launch-profile http` la lance sur le port 5080 seulement. Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
+L'API écoute en HTTPS sur le port 7080 (celui que vise le frontend) et en HTTP sur le port 5080 ; `--launch-profile http` la lance sur le port 5080 seulement. Au premier lancement, approuver le certificat HTTPS de développement : `dotnet dev-certs https --trust`. Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
 > **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV, puis `AjoutRadar` et `AjoutRadarSuivi` pour le radar d'embauche). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
 

@@ -131,10 +131,42 @@ public class JoobleFournisseurOffresTests
         Assert.DoesNotContain("cle-maroc", erreur.Message);
     }
 
-    private static JoobleFournisseurOffres Jooble(string reponse)
+    [Fact]
+    public async Task Aux_etats_unis_les_offres_d_un_site_de_pays_sont_ecartees()
+    {
+        const string Melange = """
+            { "jobs": [
+              { "id": 1, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/jdp/1" },
+              { "id": 2, "title": "Développeur", "company": "OCP", "link": "https://ma.jooble.org/jdp/2" }
+            ] }
+            """;
+
+        var offres = await Jooble(Melange, "us").RechercherAsync(new CritereRecherche("developer", "", 30, 10, "us"));
+
+        Assert.Equal("Riverside", Assert.Single(offres).NomEntreprise);
+    }
+
+    [Fact]
+    public async Task Une_reponse_vide_ou_une_url_configuree_ne_declenchent_pas_le_garde_fou()
+    {
+        Assert.Empty(await Jooble("""{ "jobs": [] }""").RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
+
+        const string Americaines = """
+            { "jobs": [ { "id": 2, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/jdp/2" } ] }
+            """;
+        var proxy = Jooble(Americaines, urlBase: "https://proxy.test/jooble/");
+        Assert.Single(await proxy.RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
+    }
+
+    private static JoobleFournisseurOffres Jooble(string reponse, string pays = "ma", string? urlBase = null)
     {
         var options = new OptionsJooble();
-        options.Cles["ma"] = "cle-maroc";
+        options.Cles[pays] = "cle-maroc";
+        if (urlBase is not null)
+        {
+            options.UrlBase = urlBase;
+        }
+
         return new JoobleFournisseurOffres(
             new HttpClient(new GestionnaireEnregistreur(reponse)), Options.Create(options), TimeProvider.System, NullLogger<JoobleFournisseurOffres>.Instance);
     }
