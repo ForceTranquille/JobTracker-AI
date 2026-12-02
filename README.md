@@ -4,6 +4,26 @@
 
 JobTracker-AI est une application de suivi des candidatures qui aide les chercheurs d'emploi à centraliser leurs offres, leurs démarches et leurs relances, tout en calculant un **score de correspondance IA** entre leur CV et chaque offre. Le backend repose sur **.NET 10** en Clean Architecture, le frontend sur **Angular 21**, et l'analyse intelligente sur l'**API Claude** d'Anthropic.
 
+## Aperçu
+
+Captures faites avec des données de démonstration.
+
+**Offres suggérées** : chaque matin, les nouvelles offres sont collectées et classées selon le profil, avec leurs points forts et les compétences à travailler.
+
+![Offres suggérées classées par score de correspondance](docs/captures/offres-suggerees.jpg)
+
+**À faire aujourd'hui** : le récapitulatif du tableau de bord, aussi envoyé par courriel et sur le téléphone. On y trouve les relances dues, les étapes du radar, les candidatures préparées et les meilleures offres sans candidature.
+
+![Récapitulatif du jour sur le tableau de bord](docs/captures/recapitulatif.jpg)
+
+**Radar d'embauche** : les entreprises qui recrutent dans une région, par métier. Chaque carte indique les offres actives, la tendance, les relations LinkedIn et les contrats publics récents.
+
+![Radar d'embauche : entreprises qui recrutent à Montréal](docs/captures/radar-recherche.jpg)
+
+**Parcours d'une démarche** : la fiche d'une entreprise retrace chaque étape (appel, CV, réponse, entretien) et affiche la prochaine action à faire.
+
+![Fiche entreprise avec la timeline de la démarche](docs/captures/radar-timeline.jpg)
+
 ## Architecture
 
 Les dépendances pointent uniquement vers l'intérieur : la couche Domain ne dépend de rien.
