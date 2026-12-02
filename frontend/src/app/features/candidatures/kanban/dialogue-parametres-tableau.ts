@@ -162,23 +162,31 @@ import {
   `,
 })
 export class DialogueParametresTableau {
+  /** Référence du dialogue : sa fermeture renvoie le résultat à l'appelant. */
   protected readonly reference = inject<DialogRef<ParametresTableau>>(DialogRef);
   private readonly initiaux = inject<ParametresTableau>(DIALOG_DATA);
 
+  /** Copie profonde des paramètres reçus, modifiée librement : l'appelant ne voit rien changer avant « Enregistrer ». */
   protected readonly brouillon = signal<ParametresTableau>(structuredClone(this.initiaux));
   protected readonly champs = CHAMPS_CARTE;
   protected readonly libellesChamps = LIBELLES_CHAMPS;
   protected readonly statutsLimite = STATUTS_AVEC_LIMITE;
   protected readonly libellesStatut = LIBELLES_STATUT;
 
+  /** Applique un changement partiel au brouillon. */
   protected modifier(modification: Partial<ParametresTableau>): void {
     this.brouillon.update((p) => ({ ...p, ...modification }));
   }
 
+  /** Affiche ou masque un champ facultatif des cartes. */
   protected basculerChamp(champ: ChampCarte, valeur: boolean): void {
     this.brouillon.update((p) => ({ ...p, champs: { ...p.champs, [champ]: valeur } }));
   }
 
+  /**
+   * Une saisie vide ou hors de 1 à 99 retire la limite au lieu de la ramener dans les bornes :
+   * l'utilisateur ne se retrouve pas avec une valeur qu'il n'a pas tapée.
+   */
   protected modifierLimite(statut: StatutCandidature, texte: string): void {
     const limite = limiteValide(Number(texte));
     this.brouillon.update((p) => {
@@ -192,6 +200,10 @@ export class DialogueParametresTableau {
     });
   }
 
+  /**
+   * Remet les réglages du dialogue à leurs valeurs par défaut, dans le brouillon seulement : rien n'est enregistré
+   * avant « Enregistrer ».
+   */
   protected reinitialiser(): void {
     const defaut = parametresParDefaut();
     // Les colonnes et couloirs repliés ne sont pas des réglages de ce dialogue : on les garde.
@@ -202,6 +214,7 @@ export class DialogueParametresTableau {
     }));
   }
 
+  /** Ferme le dialogue en renvoyant le brouillon. C'est l'appelant qui l'écrit dans le stockage local. */
   protected enregistrer(): void {
     this.reference.close(this.brouillon());
   }

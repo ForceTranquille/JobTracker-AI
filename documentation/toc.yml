@@ -1,0 +1,12 @@
+- name: Accueil
+  href: index.md
+- name: Guide technique
+  href: ../docs/guide-technique.md
+- name: API .NET
+  href: api/
+- name: Frontend Angular
+  href: https://forcetranquille.github.io/JobTracker-AI/frontend/
+- name: Système de conception
+  href: ../frontend/docs/design-system.md
+- name: Déploiement Azure
+  href: ../docs/deploiement-azure.md

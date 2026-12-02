@@ -10,8 +10,10 @@ export interface ReponseStar {
   resultat: string;
 }
 
+/** Catégorie affichée à côté de chaque question, pour repérer le type de réponse attendu. */
 export type CategorieQuestion = 'Présentation' | 'Technique' | 'Comportementale' | 'Motivation' | 'Conditions';
 
+/** Question probable avec sa réponse suggérée. Une seule de star et reponse est remplie. */
 export interface QuestionEntrevue {
   categorie: CategorieQuestion;
   question: string;
@@ -21,6 +23,7 @@ export interface QuestionEntrevue {
   conseil: string;
 }
 
+/** Contenu complet de l'onglet Entrevue. */
 export interface PreparationEntrevue {
   /** Ce que l'on sait de l'entreprise et du poste, en phrases courtes. */
   entreprise: string[];
@@ -30,6 +33,7 @@ export interface PreparationEntrevue {
   questionsAPoser: string[];
 }
 
+/** Tout ce qu'il faut pour préparer l'entrevue ; entreprise, profil et score peuvent manquer. */
 export interface DonneesEntrevue {
   offre: OffreEmploi;
   entreprise: Entreprise | null;
@@ -59,11 +63,13 @@ function phraseQuiMentionne(phrases: string[], competence: string, dejaUtilisees
 export const enMinuscule = (texte: string) =>
   /^[A-ZÀ-Ý][a-zà-ÿ]/.test(texte) ? texte.charAt(0).toLowerCase() + texte.slice(1) : texte;
 
+/** Années d'expérience déclarées dans le profil pour une compétence, ou null si elle n'y figure pas. */
 function annees(profil: Profil | null, competence: string): number | null {
   const cle = normaliser(competence);
   return profil?.competences.find((c) => normaliser(c.nom) === cle)?.anneesExperience ?? null;
 }
 
+/** Retire le point final, pour insérer une phrase du CV au milieu d'une autre. */
 const sansPoint = (texte: string) => texte.replace(/[.\s]+$/, '');
 
 /**
@@ -126,9 +132,11 @@ export function preparerEntrevue(d: DonneesEntrevue): PreparationEntrevue {
     conseil: 'Deux minutes au maximum : présent, passé, puis pourquoi ce poste. Pas de parcours chronologique complet.',
   });
 
+  // Quatre exigences au plus : au-delà, la liste devient trop longue pour être préparée sérieusement.
   for (const competence of obligatoires.slice(0, 4)) {
     const phrase = phraseQuiMentionne(phrases, competence, utilisees);
     if (phrase) utilisees.add(phrase);
+    // Sert seulement au conseil : distingue « déjà utilisée plus haut » de « absente du CV ».
     const citee = phrases.some((p) => contientMot(p, competence));
     const ans = annees(profil, competence);
     questions.push({
@@ -178,6 +186,7 @@ export function preparerEntrevue(d: DonneesEntrevue): PreparationEntrevue {
     },
   );
 
+  // Un seul manque, le premier du score : assez pour préparer la question sans alourdir la liste.
   if (manques.length) {
     const manque = manques[0];
     questions.push({

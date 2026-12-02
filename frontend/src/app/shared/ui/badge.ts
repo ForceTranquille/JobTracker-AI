@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+/** Couleur sémantique du badge ; chaque ton a sa paire de jetons fond / texte vérifiée en contraste AA. */
 export type TonBadge = 'neutre' | 'accent' | 'succes' | 'avertissement' | 'danger' | 'info';
 
 /** Étiquette compacte (fond discret + texte fort, contraste AA). */
@@ -23,5 +24,6 @@ export type TonBadge = 'neutre' | 'accent' | 'succes' | 'avertissement' | 'dange
   `,
 })
 export class Badge {
+  /** Ton du badge ; « neutre » par défaut. */
   readonly ton = input<TonBadge>('neutre');
 }

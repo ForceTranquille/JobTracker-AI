@@ -10,8 +10,10 @@ export const CHAMPS_CARTE = [
   'date',
   'etiquettes',
 ] as const;
+/** Identifiant d'un champ facultatif de carte. */
 export type ChampCarte = (typeof CHAMPS_CARTE)[number];
 
+/** Libellés des cases à cocher du dialogue de paramètres. */
 export const LIBELLES_CHAMPS: Record<ChampCarte, string> = {
   numero: 'Numéro (#A3F2)',
   score: 'Score de correspondance',
@@ -29,6 +31,7 @@ export const STATUTS_AVEC_LIMITE: readonly StatutCandidature[] = [
   'Offre',
 ];
 
+/** Préférences d'affichage du tableau, propres au navigateur (stockage local, pas synchronisées avec le serveur). */
 export interface ParametresTableau {
   champs: Record<ChampCarte, boolean>;
   /** Couloirs horizontaux « À relancer » / « Autres ». */
@@ -41,8 +44,14 @@ export interface ParametresTableau {
   couloirsReplies: string[];
 }
 
+/** Clé du stockage local. La changer ferait perdre les préférences déjà enregistrées. */
 export const CLE_PARAMETRES = 'jobtracker.tableau.parametres';
 
+/**
+ * Valeurs par défaut : tous les champs visibles, sans couloirs ni limites. Les colonnes Refusée et Abandonnée
+ * sont repliées d'office parce qu'elles grossissent avec le temps sans demander d'action.
+ * Retourne un nouvel objet à chaque appel pour qu'aucun appelant ne modifie les valeurs partagées.
+ */
 export function parametresParDefaut(): ParametresTableau {
   return {
     champs: {
@@ -124,6 +133,10 @@ export function lireParametres(
   }
 }
 
+/**
+ * Enregistre les paramètres. Si le stockage est plein ou bloqué (navigation privée), l'erreur est avalée :
+ * les réglages restent valides pour la session en cours.
+ */
 export function ecrireParametres(
   parametres: ParametresTableau,
   ecrire: (cle: string, valeur: string) => void = ecrireLocal,

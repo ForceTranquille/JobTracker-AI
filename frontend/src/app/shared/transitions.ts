@@ -17,6 +17,10 @@ export const TRANSITIONS: Record<StatutCandidature, readonly StatutCandidature[]
 /** Statuts finaux : une fois atteints, la candidature est terminée (plus de relance ni de changement). */
 export const STATUTS_TERMINAUX: readonly StatutCandidature[] = ['Acceptee', 'Refusee', 'Abandonnee'];
 
+/**
+ * Statuts proposés comme destination (page de détail, menu « Déplacer vers… » du Kanban). Entrevue → Entrevue est permis par le domaine
+ * (une entrevue de plus s'inscrit à l'historique) mais n'a pas sa place dans une liste de destinations.
+ */
 export function transitionsPossibles(statut: StatutCandidature): readonly StatutCandidature[] {
   return TRANSITIONS[statut].filter((s) => s !== statut);
 }

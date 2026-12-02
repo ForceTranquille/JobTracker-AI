@@ -32,6 +32,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   `,
 })
 export class EntetePage {
+  /** Texte du h1 ; la coquille y place le focus après chaque changement de page (data-titre-page). */
   readonly titre = input.required<string>();
+  /** Phrase d'introduction sous le titre ; rien n'est rendu si elle est vide. */
   readonly description = input('');
 }

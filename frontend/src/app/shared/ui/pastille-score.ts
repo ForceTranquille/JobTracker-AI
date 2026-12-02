@@ -20,6 +20,8 @@ import { niveauScore } from './niveau-score';
   `,
 })
 export class PastilleScore {
+  /** Score de 0 à 100. */
   readonly valeur = input.required<number>();
+  /** Plage du score, qui choisit la couleur ; le texte masqué garde l'information sans la couleur. */
   protected readonly niveau = computed(() => niveauScore(this.valeur()));
 }

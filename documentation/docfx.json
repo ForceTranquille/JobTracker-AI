@@ -1,0 +1,52 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "../src",
+          "files": [
+            "**/*.csproj"
+          ]
+        }
+      ],
+      "dest": "api",
+      "namespaceLayout": "nested",
+      "includePrivateMembers": false
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": [
+          "index.md",
+          "toc.yml",
+          "api/**.yml",
+          "api/index.md"
+        ]
+      },
+      {
+        "files": [
+          "docs/guide-technique.md",
+          "docs/deploiement-azure.md",
+          "frontend/docs/design-system.md"
+        ],
+        "src": "..",
+        "dest": "guides"
+      }
+    ],
+    "output": "../_site",
+    "template": [
+      "default",
+      "modern"
+    ],
+    "globalMetadata": {
+      "_appName": "JobTracker-AI",
+      "_appTitle": "JobTracker-AI",
+      "_appFooter": "JobTracker-AI, documentation générée à partir du code source",
+      "_enableSearch": true,
+      "_disableContribution": true,
+      "_lang": "fr"
+    }
+  }
+}

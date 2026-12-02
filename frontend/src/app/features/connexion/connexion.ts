@@ -231,20 +231,30 @@ export class PageConnexion {
   /** URL demandée avant la redirection vers la connexion (paramètre ?retour=). */
   readonly retour = input<string>();
 
+  /** Connexion en cours : le bouton affiche son indicateur et ne peut pas être recliqué. */
   protected readonly enCours = signal(false);
+  /** Le formulaire a été soumis : les champs vides sont signalés même s'ils n'ont pas été visités. */
   protected readonly soumis = signal(false);
+  /** Mot de passe affiché en clair (bouton afficher/masquer). */
   protected readonly visible = signal(false);
+  /** Refus ou panne renvoyés par l'API, affichés au-dessus du formulaire. */
   protected readonly erreurServeur = signal<string | null>(null);
+  /** Identifiants ; seule la présence est vérifiée ici, l'API juge du reste. */
   protected readonly formulaire = inject(NonNullableFormBuilder).group({
     nomUtilisateur: ['', Validators.required],
     motDePasse: ['', Validators.required],
   });
 
+  /** Vrai si le champ est vide et que son erreur doit s'afficher. */
   protected erreurChamp(nom: 'nomUtilisateur' | 'motDePasse'): boolean {
     const c = this.formulaire.controls[nom];
     return c.invalid && (c.touched || this.soumis());
   }
 
+  /**
+   * Connecte l'utilisateur puis le renvoie à la page demandée. Un 401 donne un message clair sans préciser
+   * lequel des deux champs est faux.
+   */
   protected soumettre(): void {
     this.soumis.set(true);
     if (this.formulaire.invalid) {
@@ -259,6 +269,7 @@ export class PageConnexion {
       next: () => {
         const cible = this.retour();
         void this.router.navigateByUrl(
+          // Seul un chemin interne est suivi : « //site.com » ou une URL complète ouvriraient une redirection.
           cible && cible.startsWith('/') && !cible.startsWith('//') ? cible : '/tableau-de-bord',
         );
       },

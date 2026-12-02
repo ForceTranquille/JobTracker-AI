@@ -38,11 +38,16 @@ export interface ElementGabarit {
   paragraphe: boolean;
 }
 
+/** Une section du CV (« Expérience », « Formation »…) avec ses éléments dans l'ordre. */
 export interface SectionGabarit {
   titre: string;
   elements: ElementGabarit[];
 }
 
+/**
+ * Données passées à docxtemplater. Les noms des champs sont ceux des balises documentées plus haut :
+ * les renommer casserait les gabarits déjà téléversés par les utilisateurs.
+ */
 export interface DonneesGabarit {
   nom: string;
   titre: string;
@@ -103,6 +108,7 @@ export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
           return;
         }
         const entete = bloc.type === 'paragraphe' && blocs[index + 1]?.type === 'puce';
+        // TypeScript ne voit pas l'affectation faite dans un appel précédent du rappel : il croit section toujours null.
         (section as SectionGabarit).elements.push({
           texte: bloc.texte,
           entete,
@@ -115,6 +121,7 @@ export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
   return donnees;
 }
 
+/** Forme minimale des erreurs de docxtemplater, qui n'exporte pas de type pour elles. */
 interface ErreurDocxtemplater {
   properties?: {
     id?: string;
@@ -179,6 +186,8 @@ export async function remplirGabarit(modele: ArrayBuffer, blocs: readonly BlocCv
     throw new ErreurGabarit('Le gabarit n’est pas un document Word lisible. Téléversez-le de nouveau dans Profil.');
   }
   try {
+    // paragraphLoop : une boucle seule sur sa ligne n'y laisse pas de paragraphe vide.
+    // linebreaks : les retours de ligne du texte deviennent de vrais sauts de ligne Word.
     const document = new Docxtemplater(zip, {
       paragraphLoop: true,
       linebreaks: true,
@@ -246,6 +255,7 @@ export async function genererGabaritExemple(): Promise<Blob> {
   const BLEU_FONCE = '1F4E79';
   const GRIS = '7F7F7F';
 
+  /** Paragraphe d'une seule ligne ; taille en demi-points, espacement après en twips. */
   const ligne = (texte: string, options: { gras?: boolean; taille?: number; couleur?: string; apres?: number } = {}) =>
     new Paragraph({
       spacing: { after: options.apres ?? 0 },

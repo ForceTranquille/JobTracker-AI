@@ -205,6 +205,7 @@ Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des off
 
 ## Documentation détaillée
 
+- [Site de documentation](https://forcetranquille.github.io/JobTracker-AI/) : généré à partir des commentaires du code à chaque fusion, avec la référence de l'API .NET (DocFX) et celle du frontend Angular (Compodoc).
 - [Guide technique](docs/guide-technique.md) : modèle du domaine, routes de l'API et codes d'erreur, score, frontend et accessibilité, sources d'offres, radar, alertes, Docker, CI.
 - [Système de conception](frontend/docs/design-system.md) : jetons, thèmes, composants.
 - [Déploiement Azure](docs/deploiement-azure.md) : App Service et Azure SQL gratuits, Bicep, déploiement par OIDC.

@@ -26,7 +26,7 @@ import { Icone } from '../../shared/ui/icone';
 import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
 import { ETAPES, Suggestion, dateCourte, dateEtape, echeance, grouperParJour, suggestionApres, titreEtape } from './etapes-radar';
 
-/** Ce que la timeline a changé dans la fiche : la page et le formulaire de la fiche doivent suivre. */
+/** Ce que la chronologie a changé dans la fiche : la page et le formulaire de la fiche doivent suivre. */
 export interface ChangementChronologie {
   evenements: EvenementRadar[];
   statut: StatutRadar;
@@ -278,6 +278,7 @@ export interface ChangementChronologie {
   `,
 })
 export class ChronologieRadar {
+  /** Favori dont on affiche le parcours ; un nouveau favori réinitialise l'état local. */
   readonly favori = input.required<EntrepriseRadar>();
   /** Statut et chronologie à jour, après chaque action. */
   readonly change = output<ChangementChronologie>();
@@ -290,7 +291,9 @@ export class ChronologieRadar {
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injecteur = inject(Injector);
 
+  /** Étapes proposées dans les pastilles, dans l'ordre de l'énumération. */
   protected readonly etapes = ETAPES_RADAR;
+  /** Date du jour (heure locale) : borne haute d'une étape faite, borne basse de la prochaine étape. */
   protected readonly aujourdhui = versDateIso(new Date());
 
   /** État local : repart du favori quand il change, puis suit les réponses de l'API. */
@@ -300,16 +303,29 @@ export class ChronologieRadar {
     prochaineAction: this.favori().prochaineAction ?? null,
     prochaineActionLe: this.favori().prochaineActionLe ?? null,
   }));
+  /** Parcours regroupé par jour, du plus récent au plus ancien. */
   protected readonly jours = computed(() => grouperParJour(this.courant().evenements));
+  /** Prochaine étape prévue (« Relancer Julie »), null s'il n'y en a pas. */
   protected readonly prochaineAction = computed(() => this.courant().prochaineAction);
+  /** Date de la prochaine étape, si elle en a une. */
   protected readonly prochaineLe = computed(() => this.courant().prochaineActionLe);
+  /** Échéance de la prochaine étape (« demain », « en retard de 2 jours »). */
   protected readonly delai = computed(() => echeance(this.prochaineLe()));
 
+  /** Type d'étape choisi dans les pastilles. */
   protected readonly etape = signal<EtapeRadar | null>(null);
+  /** Détail saisi pour l'étape ; obligatoire pour une note. */
   protected readonly detail = signal('');
+  /** Jour où l'étape a eu lieu, pour noter après coup un appel de la semaine passée. */
   protected readonly jour = signal<DateIso>(this.aujourdhui);
+  /** Ajout d'étape en cours : le fieldset est désactivé le temps de la requête. */
   protected readonly ajoutEnCours = signal(false);
+  /**
+   * Date choisie dans le futur. L'API refuse une étape faite datée plus tard qu'aujourd'hui : ce qui est à
+   * venir se note comme prochaine étape.
+   */
   protected readonly dateFuture = computed(() => this.jour() > this.aujourdhui);
+  /** Conditions pour ajouter : un type choisi, une date passée ou du jour, et un texte si c'est une note. */
   protected readonly peutAjouter = computed(
     () =>
       !this.ajoutEnCours() &&
@@ -318,44 +334,58 @@ export class ChronologieRadar {
       (this.etape() !== 'Note' || this.detail().trim().length > 0),
   );
 
+  /** Suite proposée après l'ajout d'une étape, seulement quand aucune prochaine étape n'est déjà prévue. */
   protected readonly suggestion = signal<Suggestion | null>(null);
+  /** Formulaire de la prochaine étape ouvert. */
   protected readonly edition = signal(false);
+  /** Action saisie dans le formulaire de la prochaine étape. */
   protected readonly actionSaisie = signal('');
+  /** Date saisie pour la prochaine étape (facultative). */
   protected readonly dateSaisie = signal('');
+  /** Enregistrement de la prochaine étape en cours. */
   protected readonly prevision = signal(false);
+  /** Identifiant de l'étape en train d'être retirée, pour désactiver son seul bouton. */
   protected readonly retraitEnCours = signal<string | null>(null);
+  /** Dernière erreur d'API, affichée dans la chronologie (les requêtes sont silencieuses). */
   protected readonly erreur = signal<string | null>(null);
+  /** Texte de la région vivante lue par les lecteurs d'écran après chaque action. */
   protected readonly annonce = signal('');
   /** Dernière étape ajoutée : son jalon apparaît avec une courte animation (sauf mouvement réduit). */
   protected readonly dernierAjout = signal<string | null>(null);
 
   constructor() {
+    // La fiche est prévenue de toute requête en cours : elle ne doit pas se fermer avant la réponse.
     effect(() => this.occupe.emit(this.ajoutEnCours() || this.prevision() || this.retraitEnCours() !== null));
   }
 
+  /** Définition d'affichage d'un type d'étape (libellé, icône, famille). */
   protected definition(etape: EtapeRadar) {
     return ETAPES[etape];
   }
 
+  /** Famille de couleur du jalon, déduite du type d'étape. */
   protected famille(e: EvenementRadar): string {
     return ETAPES[e.etape].famille;
   }
 
+  /** Icône Lucide du jalon, selon le type d'étape. */
   protected icone(e: EvenementRadar) {
     return ETAPES[e.etape].icone;
   }
 
+  /** Titre du jalon ; pour un changement de statut, le nouveau statut. */
   protected titre(e: EvenementRadar): string {
     return titreEtape(e);
   }
 
+  /** « 2 déc. » à partir d'une date ISO, lue en heure locale pour ne pas glisser à la veille. */
   protected dateCourteIso(iso: DateIso): string {
     const [a, m, j] = iso.split('-').map(Number);
     return dateCourte(new Date(a, m - 1, j));
   }
 
   /**
-   * Entrée dans la timeline : ajoute l'étape (pastille, détail, date) ou enregistre la prochaine étape (ses deux
+   * Entrée dans la chronologie : ajoute l'étape (pastille, détail, date) ou enregistre la prochaine étape (ses deux
    * champs), sans jamais soumettre le formulaire de la fiche.
    */
   protected entree(evenement: Event): void {
@@ -376,16 +406,22 @@ export class ChronologieRadar {
     this.jour.set(valeur);
   }
 
+  /** Écarte la suggestion et rend le focus au bloc de la prochaine étape, qui remplace le bouton disparu. */
   protected ignorerSuggestion(): void {
     this.suggestion.set(null);
     this.focaliser('#chronologie-prochaine');
   }
 
+  /** Sélectionne un type d'étape et efface l'erreur précédente, devenue sans objet. */
   protected choisir(etape: EtapeRadar): void {
     this.etape.set(etape);
     this.erreur.set(null);
   }
 
+  /**
+   * Ajoute l'étape choisie à sa date. L'API peut faire avancer le statut en même temps (un CV envoyé fait
+   * passer « À contacter » à « Candidature envoyée ») : la liste renvoyée remplace donc la liste locale.
+   */
   protected ajouter(): void {
     const etape = this.etape();
     if (!etape || !this.peutAjouter()) return;
@@ -403,6 +439,7 @@ export class ChronologieRadar {
         next: (favori) => {
           this.ajoutEnCours.set(false);
           const statutAvant = this.courant().statut;
+          // La nouvelle étape est celle que la liste d'avant ne contenait pas ; c'est elle qui sera animée.
           const connus = new Set(this.courant().evenements.map((x) => x.id));
           this.dernierAjout.set((favori.evenements ?? []).find((x) => !connus.has(x.id) && x.etape === etape)?.id ?? null);
           this.publier({ ...this.courant(), evenements: favori.evenements ?? [], statut: favori.statut });
@@ -425,6 +462,10 @@ export class ChronologieRadar {
       });
   }
 
+  /**
+   * Retire une étape après confirmation.
+   * @param date date affichée du jalon, reprise dans le message de confirmation.
+   */
   protected retirer(e: EvenementRadar, date: string): void {
     this.confirmation
       .confirmer({
@@ -455,6 +496,7 @@ export class ChronologieRadar {
       });
   }
 
+  /** Ouvre le formulaire de la prochaine étape, prérempli avec celle qui est prévue. */
   protected modifier(): void {
     this.actionSaisie.set(this.prochaineAction() ?? '');
     this.dateSaisie.set(this.prochaineLe() ?? '');
@@ -462,6 +504,7 @@ export class ChronologieRadar {
     this.focaliser('#chronologie-prochaine-action');
   }
 
+  /** Ferme le formulaire sans rien enregistrer. */
   protected annulerEdition(): void {
     this.edition.set(false);
     this.focaliser('#chronologie-prochaine');
@@ -470,6 +513,7 @@ export class ChronologieRadar {
   /** Enregistre la prochaine étape (action vide : effacée, par exemple après « C'est fait »). */
   protected prevoir(action: string | null, le: DateIso | null): void {
     const texte = action?.trim() || null;
+    // Sans action, une date seule n'a pas de sens : elle est effacée avec l'action.
     const date = texte ? le : null;
     this.prevision.set(true);
     this.erreur.set(null);
@@ -492,6 +536,7 @@ export class ChronologieRadar {
       });
   }
 
+  /** Met à jour l'état local et prévient la fiche, qui garde ainsi le même statut et le même parcours. */
   private publier(etat: ChangementChronologie): void {
     this.courant.set(etat);
     this.change.emit(etat);
@@ -503,6 +548,7 @@ export class ChronologieRadar {
     afterNextRender(() => this.annonce.set(message), { injector: this.injecteur });
   }
 
+  /** Place le focus après le prochain rendu, une fois l'élément présent dans le DOM. */
   private focaliser(selecteur: string): void {
     afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>(selecteur)?.focus(), { injector: this.injecteur });
   }

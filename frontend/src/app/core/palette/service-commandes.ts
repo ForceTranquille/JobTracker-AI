@@ -20,7 +20,9 @@ export class ServiceCommandes {
   private readonly offres = inject(ServiceOffresEmploi);
   private readonly entreprises = inject(ServiceEntreprises);
 
+  /** Actions et destinations toujours disponibles, sans appel réseau : la palette les montre tout de suite. */
   commandesFixes(): Commande[] {
+    // Fabrique des entrées « Aller à » : l'id est préfixé pour ne pas entrer en collision avec les actions.
     const aller = (id: string, libelle: string, lien: string, icone: Commande['icone'], motsCles = ''): Commande => ({
       id: `aller-${id}`,
       libelle,
@@ -87,6 +89,7 @@ export class ServiceCommandes {
       entreprises: this.entreprises.lister(),
     }).pipe(
       map(({ candidatures, offres, entreprises }) => {
+        // Les candidatures ne portent que l'id de l'offre : on joint en mémoire pour afficher titre et entreprise.
         const nomEntreprise = new Map(entreprises.map((e) => [e.id, e.nom]));
         const offreParId = new Map(offres.map((o) => [o.id, o]));
         const resultats: Commande[] = candidatures.map((c) => {
@@ -114,6 +117,7 @@ export class ServiceCommandes {
         }
         return resultats;
       }),
+      // Un échec ne doit pas bloquer la palette : les commandes fixes restent utilisables.
       catchError(() => of([] as Commande[])),
     );
   }

@@ -12,6 +12,7 @@ export function paragraphesLettre(texte: string): string[][] {
     .map((bloc) =>
       bloc
         .split('\n')
+        // L'IA glisse parfois du gras Markdown (**texte**) : on garde le texte, sans les astérisques.
         .map((ligne) => ligne.replace(/\*\*(.+?)\*\*/g, '$1').trim())
         .filter(Boolean),
     )
@@ -27,6 +28,7 @@ export function nomFichierLettre(poste: string | null, entreprise: string | null
     .slice(0, 120);
 }
 
+/** Le texte vient de l'IA et de l'utilisateur : on l'échappe avant de l'écrire dans le document d'impression. */
 function echapperHtml(texte: string): string {
   return texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -46,6 +48,8 @@ p { margin: 0 0 10pt; break-inside: avoid; }
 
 /** Ouvre la boîte d'impression du navigateur (« Enregistrer en PDF »). Faux si le cadre ne peut pas être créé. */
 export function imprimerLettre(texte: string, titre: string): boolean {
+  // Un cadre invisible plutôt qu'une nouvelle fenêtre : pas de bloqueur de fenêtres surgissantes,
+  // et l'impression ne reprend pas l'interface de l'application.
   const cadre = document.createElement('iframe');
   cadre.setAttribute('aria-hidden', 'true');
   cadre.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
@@ -61,10 +65,12 @@ export function imprimerLettre(texte: string, titre: string): boolean {
   const titreOriginal = document.title;
   // Le titre de la page devient le nom de fichier proposé par « Enregistrer en PDF ».
   document.title = titre;
+  // Court délai pour laisser le cadre appliquer ses styles avant l'impression.
   setTimeout(() => {
     fenetre.focus();
     fenetre.print();
     document.title = titreOriginal;
+    // Retrait différé : certains navigateurs lisent encore le cadre juste après print().
     setTimeout(() => cadre.remove(), 1000);
   }, 50);
   return true;
@@ -72,11 +78,13 @@ export function imprimerLettre(texte: string, titre: string): boolean {
 
 /** Document Word (.docx) : un paragraphe par bloc, retours de ligne conservés (adresse, signature). */
 export async function genererDocxLettre(texte: string): Promise<Blob> {
+  // Import dynamique : la bibliothèque docx est lourde et ne sert qu'au téléchargement.
   const { Document, Packer, Paragraph, TextRun } = await import('docx');
   const paragraphes = paragraphesLettre(texte).map(
     (lignes) =>
       new Paragraph({
         spacing: { after: 200, line: 300 },
+        // size est en demi-points (22 = 11 pt) ; break ajoute un retour de ligne avant chaque ligne sauf la première.
         children: lignes.map((ligne, index) => new TextRun({ text: ligne, size: 22, break: index > 0 ? 1 : undefined })),
       }),
   );
@@ -85,6 +93,7 @@ export async function genererDocxLettre(texte: string): Promise<Blob> {
     styles: { default: { document: { run: { font: 'Calibri' } } } },
     sections: [
       {
+        // Marges en twips : 1134 = 2 cm.
         properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
         children: paragraphes,
       },

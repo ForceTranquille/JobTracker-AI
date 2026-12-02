@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { Icone } from './icone';
 import { NomIcone } from './icones';
 
+/** « primaire » pour l'action principale, « fantome » sans fond ni bordure, « danger » pour une action destructive. */
 export type VarianteBouton = 'primaire' | 'secondaire' | 'fantome' | 'danger';
+/** Hauteur du bouton ; « lg » agrandit aussi l'icône (20 px au lieu de 16). */
 export type TailleBouton = 'sm' | 'md' | 'lg';
 
 /**
@@ -33,15 +35,24 @@ export type TailleBouton = 'sm' | 'md' | 'lg';
   `,
 })
 export class Bouton {
+  /** Apparence ; « secondaire » par défaut. */
   readonly variante = input<VarianteBouton>('secondaire');
+  /** Taille ; « md » par défaut. */
   readonly taille = input<TailleBouton>('md');
+  /** Icône avant le libellé (décorative : le texte du bouton porte le sens). */
   readonly icone = input<NomIcone | null>(null);
+  /** Icône après le libellé (ex. lien externe, flèche). */
   readonly iconeFin = input<NomIcone | null>(null);
+  /** Bouton carré sans texte visible ; un aria-label est alors obligatoire. */
   readonly seuleIcone = input(false);
+  /** Occupe toute la largeur du conteneur. */
   readonly bloc = input(false);
+  /** Opération en cours : indicateur rotatif et aria-busy. Ne désactive pas le bouton. */
   readonly chargement = input(false);
 
+  /** Taille des icônes, alignée sur la hauteur du bouton. */
   protected readonly tailleIcone = computed(() => (this.taille() === 'lg' ? 20 : 16));
+  /** Classes BEM (styles globaux) ; « md » et les options désactivées n'ajoutent aucune classe. */
   protected readonly classes = computed(() =>
     [
       'btn',

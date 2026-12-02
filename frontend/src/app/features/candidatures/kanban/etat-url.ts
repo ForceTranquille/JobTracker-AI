@@ -8,6 +8,7 @@ import { FiltresTableau } from './filtrer-cartes';
  */
 export type Vue = 'tableau' | 'liste';
 
+/** Noms des paramètres d'adresse, gardés courts pour que les liens partagés restent lisibles. */
 export const PARAMS = {
   vue: 'vue',
   recherche: 'q',
@@ -24,6 +25,7 @@ export type ParamsBruts = Readonly<Record<string, string | readonly string[] | n
 /** Paramètres à fusionner dans l'adresse ; null retire le paramètre. */
 export type ParamsAdresse = Record<string, string | null>;
 
+/** Accepte « ?p=a,b » comme « ?p=a&p=b » : découpe sur la virgule, retire les espaces et les doublons, ignore les entrées vides. */
 function valeurs(brut: string | readonly string[] | null | undefined): string[] {
   const liste = brut == null ? [] : typeof brut === 'string' ? [brut] : [...brut];
   return [
@@ -36,6 +38,7 @@ function valeurs(brut: string | readonly string[] | null | undefined): string[] 
   ];
 }
 
+/** Ne garde que les valeurs connues de l'énumération, pour qu'une adresse trafiquée ou périmée ne casse pas les filtres. */
 function parmi<T extends string>(
   admis: readonly T[],
   brut: string | readonly string[] | null | undefined,
@@ -43,10 +46,15 @@ function parmi<T extends string>(
   return valeurs(brut).filter((v): v is T => (admis as readonly string[]).includes(v));
 }
 
+/** Le tableau est la vue par défaut : seule la valeur exacte « liste » bascule en liste. */
 export function vueDepuisParams(params: ParamsBruts): Vue {
   return params[PARAMS.vue] === 'liste' ? 'liste' : 'tableau';
 }
 
+/**
+ * Reconstruit les filtres à partir de l'adresse. Un score hors de 1 à 100 ou non entier est ignoré plutôt que corrigé,
+ * pour ne jamais appliquer un filtre que l'utilisateur n'a pas choisi.
+ */
 export function filtresDepuisParams(params: ParamsBruts): FiltresTableau {
   const recherche = valeurs(params[PARAMS.recherche]).join(' ');
   const score = Number(valeurs(params[PARAMS.score])[0]);
@@ -74,6 +82,7 @@ export function paramsDepuisFiltres(filtres: FiltresTableau): ParamsAdresse {
   };
 }
 
+/** Le tableau étant la vue par défaut, il retire le paramètre au lieu d'écrire « vue=tableau ». */
 export function paramsDepuisVue(vue: Vue): ParamsAdresse {
   return { [PARAMS.vue]: vue === 'liste' ? 'liste' : null };
 }

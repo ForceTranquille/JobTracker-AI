@@ -9,6 +9,7 @@ export class ServicePalette {
   private readonly dialogue = inject(Dialog);
   private reference: DialogRef<unknown, PaletteCommandes> | null = null;
 
+  /** Ctrl/⌘ + K ouvre la palette ; le même raccourci la referme si elle est déjà ouverte. */
   basculer(): void {
     if (this.reference) {
       this.reference.close();

@@ -27,6 +27,9 @@ export type ResultatFiche =
   | { action: 'actualise'; favori: EntrepriseRadar }
   | { action: 'retire'; id: string };
 
+/**
+ * Adresse web complète (http ou https), sans espace : même règle pour le profil LinkedIn et la page carrières.
+ */
 const URL_HTTP = /^https?:\/\/\S+$/i;
 
 /** Au-delà, certaines messageries tronquent ou refusent un lien mailto: : le corps est alors à copier. */
@@ -233,7 +236,9 @@ function ouNull(valeur: string): string | null {
   `,
 })
 export class DialogueFicheRadar {
+  /** Favori ouvert, tel que la page le connaissait à l'ouverture. */
   protected readonly favori = inject<EntrepriseRadar>(DIALOG_DATA);
+  /** Référence de la boîte de dialogue, fermée avec le résultat de la fiche. */
   protected readonly reference = inject<DialogRef<ResultatFiche>>(DialogRef);
   private readonly service = inject(ServiceRadar);
   private readonly confirmation = inject(ServiceConfirmation);
@@ -242,15 +247,24 @@ export class DialogueFicheRadar {
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injecteur = inject(Injector);
 
+  /** Statuts du parcours, affichés en segments qui se remplissent. */
   protected readonly parcours = PARCOURS;
   protected readonly libelles = LIBELLES_STATUT_RADAR;
+  /** Recherche LinkedIn des recruteurs, pour trouver un contact à noter. */
   protected readonly recruteur = lienRecruteur(this.favori.nom);
+  /** Recherche LinkedIn de la direction RH. */
   protected readonly rh = lienRh(this.favori.nom);
+  /** Recherche de la page entreprise sur LinkedIn. */
   protected readonly pageLinkedIn = lienPageLinkedIn(this.favori.nom);
+  /** Enregistrement ou retrait en cours : Échap et le clic à côté sont alors ignorés. */
   protected readonly envoi = signal(false);
+  /** Message d'erreur affiché dans la fiche (les requêtes sont silencieuses). */
   protected readonly erreur = signal<string | null>(null);
+  /** Formulaire déjà soumis : les erreurs s'affichent même sur les champs pas encore visités. */
   protected readonly soumis = signal(false);
+  /** Courriel de candidature spontanée rédigé par l'IA, une fois reçu. */
   protected readonly courriel = signal<CourrielSpontane | null>(null);
+  /** Rédaction du courriel en cours. */
   protected readonly redaction = signal(false);
   /** Message lu par les lecteurs d'écran après une action (« Courriel rédigé »). */
   protected readonly annonce = signal('');
@@ -264,6 +278,7 @@ export class DialogueFicheRadar {
   /** Statut tel qu'enregistré dans l'API (la timeline peut le faire avancer). */
   private statutEnregistre: StatutRadar = this.favori.statut;
 
+  /** Champs de la fiche ; les longueurs maximales reprennent celles de l'API pour refuser tôt. */
   protected readonly formulaire = this.fb.group({
     statut: this.fb.control<StatutRadar>(this.favori.statut),
     contactNom: [this.favori.contactNom ?? '', Validators.maxLength(200)],
@@ -274,7 +289,11 @@ export class DialogueFicheRadar {
     notes: [this.favori.notes ?? '', Validators.maxLength(4000)],
   });
 
+  /** Statut sélectionné, en signal pour colorer le parcours sans attendre l'enregistrement. */
   protected readonly statutChoisi = toSignal(this.formulaire.controls.statut.valueChanges, { initialValue: this.favori.statut });
+  /**
+   * Nombre de segments remplis moins un ; « Pas pour moi » remplit tout le parcours, qui passe en ton atténué.
+   */
   protected readonly rangChoisi = computed(() => {
     const statut = this.statutChoisi();
     return statut === 'PasPourMoi' ? PARCOURS.length - 1 : PARCOURS.indexOf(statut);
@@ -312,6 +331,7 @@ export class DialogueFicheRadar {
     this.chronologie.set(c);
   }
 
+  /** Demande à l'API un courriel de candidature spontanée, adressé au contact noté s'il y en a un. */
   protected rediger(): void {
     this.redaction.set(true);
     this.erreur.set(null);
@@ -339,6 +359,7 @@ export class DialogueFicheRadar {
     afterNextRender(() => this.annonce.set(message), { injector: this.injecteur });
   }
 
+  /** Place le focus après le prochain rendu, une fois l'élément visé affiché. */
   private focaliser(selecteur: string): void {
     afterNextRender(() => this.hote.nativeElement.querySelector<HTMLElement>(selecteur)?.focus(), { injector: this.injecteur });
   }
@@ -349,16 +370,19 @@ export class DialogueFicheRadar {
     return this.corpsTropLong(c) ? debut : `${debut}&body=${encodeURIComponent(c.corps)}`;
   }
 
+  /** Vrai si le lien complet dépasserait LONGUEUR_MAX_MAILTO ; le 6 compte « &body= ». */
   protected corpsTropLong(c: CourrielSpontane): boolean {
     return this.debutMail(c).length + encodeURIComponent(c.corps).length + 6 > LONGUEUR_MAX_MAILTO;
   }
 
+  /** Début du lien mailto: : destinataire et objet encodés. */
   private debutMail(c: CourrielSpontane): string {
     // « @ » reste lisible : certaines messageries ne décodent pas %40 dans l'adresse.
     const destinataire = c.destinataire ? encodeURIComponent(c.destinataire).replace(/%40/g, '@') : '';
     return `mailto:${destinataire}?subject=${encodeURIComponent(c.objet)}`;
   }
 
+  /** Copie objet et corps dans le presse-papiers ; si le navigateur refuse, on invite à copier à la main. */
   protected async copierCourriel(c: CourrielSpontane): Promise<void> {
     try {
       await navigator.clipboard.writeText(`Objet : ${c.objet}\n\n${c.corps}`);
@@ -373,6 +397,7 @@ export class DialogueFicheRadar {
     const evenements = this.chronologie()?.evenements ?? this.favori.evenements ?? [];
     if (statut === this.statutEnregistre) return evenements;
     const changement: EvenementRadar = {
+      // Identifiant provisoire : la vraie étape sera relue au prochain chargement des favoris.
       id: `local-${Date.now()}`,
       etape: 'ChangementStatut',
       description: `${LIBELLES_STATUT_RADAR[this.statutEnregistre]} → ${LIBELLES_STATUT_RADAR[statut]}`,
@@ -390,6 +415,7 @@ export class DialogueFicheRadar {
       : { prochaineAction: this.favori.prochaineAction ?? null, prochaineActionLe: this.favori.prochaineActionLe ?? null };
   }
 
+  /** Lien carrières recalculé à partir de la saisie courante, pour vérifier une adresse avant d'enregistrer. */
   protected carrieres(): string {
     return lienCarrieres(this.favori.nom, this.formulaire.controls.siteCarrieres.value);
   }
@@ -400,11 +426,16 @@ export class DialogueFicheRadar {
     return valeur.length > 0 && URL_HTTP.test(valeur) && this.formulaire.controls.contactLinkedIn.valid;
   }
 
+  /** Vrai si le champ est invalide et que l'erreur doit s'afficher (champ visité ou formulaire soumis). */
   protected invalide(nom: 'contactCourriel' | 'contactLinkedIn' | 'siteCarrieres'): boolean {
     const c = this.formulaire.controls[nom];
     return c.invalid && (c.touched || this.soumis());
   }
 
+  /**
+   * Enregistre la fiche et renvoie à la page le favori complet. Refusé tant que la timeline enregistre : son
+   * nouveau statut pourrait sinon être écrasé par l'ancien. Ville et secteur ne sont pas modifiables ici.
+   */
   protected enregistrer(): void {
     if (this.chronologieOccupee()) return;
     this.soumis.set(true);
@@ -442,6 +473,7 @@ export class DialogueFicheRadar {
       });
   }
 
+  /** Retire l'entreprise du radar après confirmation ; la fiche se ferme sur le résultat « retire ». */
   protected retirer(): void {
     this.confirmation
       .confirmer({

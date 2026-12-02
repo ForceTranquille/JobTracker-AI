@@ -28,6 +28,7 @@ import { PreferenceTheme, ServiceTheme } from '../theme/service-theme';
 import { ecrireLocal, lireLocal } from '../theme/stockage-local';
 import { ServiceEntete } from './service-entete';
 
+/** Entrée de la barre latérale. */
 interface LienNavigation {
   chemin: string;
   libelle: string;
@@ -46,12 +47,15 @@ export interface DonneesRouteCoquille {
   pleineLargeur?: boolean;
 }
 
+/** Élément du fil d'Ariane ; le dernier (page courante) n'a pas de lien. */
 interface ElementFil {
   libelle: string;
   lien?: string;
 }
 
+/** Clé localStorage de l'état replié de la barre latérale (bureau seulement). */
 const CLE_REPLI = 'jobtracker.navigation-repliee';
+/** Sous 768 px, la barre latérale devient un tiroir ; .98 évite le chevauchement avec min-width: 768px. */
 const REQUETE_MOBILE = '(max-width: 767.98px)';
 
 /**
@@ -81,17 +85,25 @@ export class Coquille {
   private readonly barre = viewChild.required<ElementRef<HTMLElement>>('barre');
   private readonly boutonMenu = viewChild('boutonMenu', { read: ElementRef<HTMLElement> });
 
+  /** Vrai sous 768 px : la navigation passe en tiroir modal. */
   protected readonly estMobile = toSignal(
     inject(BreakpointObserver)
       .observe(REQUETE_MOBILE)
       .pipe(map((etat) => etat.matches)),
     { initialValue: false },
   );
+  /** Barre latérale réduite aux icônes ; choix mémorisé d'une session à l'autre. */
   protected readonly replie = signal(lireLocal(CLE_REPLI) === 'oui');
+  /** Tiroir de navigation ouvert (mobile). */
   protected readonly tiroirOuvert = signal(false);
 
   private readonly route = signal<ActivatedRouteSnapshot | null>(null);
+  /** La page demande toute la largeur (Kanban) via `data.pleineLargeur` de sa route. */
   protected readonly pleineLargeur = computed(() => !!this.donnees()?.pleineLargeur);
+  /**
+   * Fil d'Ariane : titre de la route seul, ou « Section › libellé » sur une page de détail.
+   * Le libellé vient de ServiceEntete une fois la ressource chargée ; en attendant, le titre de route.
+   */
   protected readonly fil = computed<ElementFil[]>(() => {
     const route = this.route();
     const titre = route?.title ?? '';
@@ -99,6 +111,7 @@ export class Coquille {
     return section ? [section, { libelle: this.entete.courant() ?? titre }] : [{ libelle: titre }];
   });
 
+  /** Liens de la barre latérale ; recalculés quand le nombre d'offres suggérées nouvelles change. */
   protected readonly liens = computed<LienNavigation[]>(() => {
     const nouvelles = this.offresSuggerees.resume()?.nombreNouvelles ?? null;
     return [
@@ -119,6 +132,7 @@ export class Coquille {
     ];
   });
 
+  /** Choix proposés par le sélecteur de thème de la barre latérale. */
   protected readonly optionsTheme: { valeur: PreferenceTheme; libelle: string; icone: NomIcone }[] = [
     { valeur: 'systeme', libelle: 'Thème du système', icone: 'systeme' },
     { valeur: 'clair', libelle: 'Thème clair', icone: 'clair' },
@@ -126,7 +140,9 @@ export class Coquille {
   ];
 
   private readonly estMac = /Mac|iPhone|iPad/i.test(globalThis.navigator?.platform ?? '');
+  /** Touche affichée dans l'indice visuel du raccourci (⌘ sur Apple, Ctrl ailleurs). */
   protected readonly toucheModif = this.estMac ? '⌘' : 'Ctrl';
+  /** Nom en toutes lettres pour le texte masqué : un lecteur d'écran prononce mal « ⌘ ». */
   protected readonly toucheModifLongue = this.estMac ? 'Commande' : 'Contrôle';
 
   constructor() {
@@ -149,6 +165,7 @@ export class Coquille {
         this.entete.effacer();
         this.route.set(this.routeProfonde());
         this.tiroirOuvert.set(false);
+        // Pas de déplacement du focus au premier affichage : il doit partir du début du document.
         if (cheminPrecedent !== null) {
           this.focaliserTitre();
         }
@@ -160,6 +177,11 @@ export class Coquille {
     return this.route()?.data as DonneesRouteCoquille | undefined;
   }
 
+  /**
+   * Ctrl/⌘ + K partout dans l'application connectée. preventDefault, car les navigateurs
+   * réservent déjà ce raccourci à leur barre de recherche. Alt est exclu pour laisser passer
+   * les combinaisons des dispositions de clavier qui s'en servent.
+   */
   protected raccourci(evenement: KeyboardEvent): void {
     if ((evenement.ctrlKey || evenement.metaKey) && !evenement.altKey && evenement.key.toLowerCase() === 'k') {
       evenement.preventDefault();
@@ -167,23 +189,35 @@ export class Coquille {
     }
   }
 
+  /**
+   * Lien d'évitement « Aller au contenu ». On déplace le focus nous-mêmes au lieu de suivre l'ancre :
+   * avec <base href="/">, « #contenu » pointerait vers la racine du site plutôt que vers la page courante.
+   */
   protected allerAuContenu(evenement: Event): void {
     evenement.preventDefault();
     this.document.getElementById('contenu')?.focus();
   }
 
+  /** Replie ou déplie la barre latérale (bureau) et mémorise le choix. */
   protected basculerRepli(): void {
     this.replie.update((v) => !v);
     ecrireLocal(CLE_REPLI, this.replie() ? 'oui' : 'non');
   }
 
+  /** Ouvre le tiroir et place le focus sur le premier lien, une fois le tiroir rendu. */
   protected ouvrirTiroir(): void {
     this.tiroirOuvert.set(true);
+    // afterNextRender : fermé, le tiroir est en visibility: hidden ; ses liens ne deviennent
+    // focalisables qu'une fois la classe « ouverte » appliquée au rendu suivant.
     afterNextRender(() => this.barre().nativeElement.querySelector<HTMLElement>('a.lien')?.focus(), {
       injector: this.injecteur,
     });
   }
 
+  /**
+   * Ferme le tiroir (Échap, fond) et rend le focus au bouton Menu, comme un dialogue modal.
+   * Sans effet si le tiroir est déjà fermé : Échap sur le bureau ne doit pas voler le focus.
+   */
   protected fermerTiroir(): void {
     if (!this.tiroirOuvert()) {
       return;
@@ -192,12 +226,17 @@ export class Coquille {
     this.boutonMenu()?.nativeElement.focus();
   }
 
+  /**
+   * Après un clic sur un lien : le focus ne revient pas au bouton Menu, puisque la navigation
+   * le place ensuite sur le titre de la nouvelle page.
+   */
   protected fermerTiroirSiMobile(): void {
     if (this.estMobile()) {
       this.tiroirOuvert.set(false);
     }
   }
 
+  /** Bouton « Déconnexion » de la barre latérale. */
   protected deconnexion(): void {
     this.auth.deconnexion();
   }
@@ -211,6 +250,8 @@ export class Coquille {
   }
 
   private focaliserTitre(): void {
+    // Attendre le rendu : la nouvelle page (chargée à la demande) n'est pas encore dans le DOM.
+    // preventScroll laisse withInMemoryScrolling gérer la position de défilement.
     afterNextRender(
       () => {
         const main = this.document.getElementById('contenu');

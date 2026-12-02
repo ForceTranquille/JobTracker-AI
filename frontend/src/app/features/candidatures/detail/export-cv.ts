@@ -14,6 +14,7 @@ const ENCRE = '262626';
 /** Image du bandeau (dossier public du frontend). */
 export const CHEMIN_BANDEAU = 'cv/bandeau-empreinte.png';
 
+/** Unité du CV après analyse. Le paragraphe qui suit le nom est traité comme le titre professionnel. */
 export type BlocCv =
   | { type: 'nom'; texte: string }
   | { type: 'section'; texte: string }
@@ -58,6 +59,7 @@ function enteteDePoste(blocs: readonly BlocCv[], index: number): boolean {
   return blocs[index].type === 'paragraphe' && blocs[index + 1]?.type === 'puce';
 }
 
+/** Le texte vient de l'IA : on l'échappe avant de l'écrire dans le document d'impression. */
 function echapperHtml(texte: string): string {
   return texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -72,6 +74,7 @@ export function htmlCv(blocs: readonly BlocCv[], titre: string, urlBandeau: stri
       dansListe = false;
     }
   };
+  // Les puces consécutives sont regroupées dans une même liste <ul>.
   blocs.forEach((bloc, index) => {
     if (bloc.type === 'puce') {
       if (!dansListe) {
@@ -125,6 +128,7 @@ export function imprimerCv(blocs: readonly BlocCv[], titre: string): boolean {
     return false;
   }
   fenetre.document.open();
+  // Adresse absolue : le cadre n'hérite pas de la base de l'application, un chemin relatif n'y trouverait pas l'image.
   fenetre.document.write(htmlCv(blocs, titre, new URL(CHEMIN_BANDEAU, document.baseURI).href));
   fenetre.document.close();
   const titreOriginal = document.title;
@@ -153,6 +157,7 @@ async function chargerBandeau(): Promise<ArrayBuffer | null> {
 export async function genererDocxCv(blocs: readonly BlocCv[]): Promise<Blob> {
   const { AlignmentType, BorderStyle, Document, HeadingLevel, ImageRun, LevelFormat, Packer, Paragraph, TextRun } =
     await import('docx');
+  // Tailles docx en demi-points (21 = 10,5 pt) et espacements en twips (20 par point), comme la version imprimée.
   const bandeau = await chargerBandeau();
   const paragraphes = blocs.flatMap((bloc, index) => {
     switch (bloc.type) {
@@ -243,6 +248,7 @@ export async function genererDocxCv(blocs: readonly BlocCv[]): Promise<Blob> {
     sections: [
       {
         properties: {
+          // Format Lettre (8,5 × 11 po) en twips ; marges de 1,3 cm en haut et en bas, 1,5 cm sur les côtés.
           page: { size: { width: 12240, height: 15840 }, margin: { top: 737, bottom: 737, left: 850, right: 850 } },
         },
         children: paragraphes,
@@ -261,5 +267,6 @@ export function telecharger(blob: Blob, nomFichier: string): void {
   document.body.appendChild(lien);
   lien.click();
   lien.remove();
+  // On libère l'URL après coup : la révoquer tout de suite peut annuler le téléchargement dans certains navigateurs.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
