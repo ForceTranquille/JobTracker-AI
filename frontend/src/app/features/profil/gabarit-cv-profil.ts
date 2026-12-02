@@ -26,6 +26,7 @@ import { ErreurGabarit, VerificationGabarit, genererGabaritExemple, verifierGaba
 /** Taille maximale acceptée par l'API (5 Mo). */
 export const TAILLE_MAX_GABARIT = 5 * 1024 * 1024;
 
+/** État du chargement du gabarit enregistré. */
 type Etat = 'chargement' | 'pret' | 'erreur';
 
 /**
@@ -275,19 +276,31 @@ export class GabaritCvProfil {
   private readonly notifications = inject(ServiceNotifications);
   private readonly confirmation = inject(ServiceConfirmation);
   private readonly destroyRef = inject(DestroyRef);
+  // Champ fichier masqué : le bouton visible l'ouvre, pour garder un libellé et un focus cohérents.
   private readonly selecteur = viewChild.required<ElementRef<HTMLInputElement>>('selecteur');
 
+  /** État du chargement du gabarit. */
   protected readonly etat = signal<Etat>('chargement');
+  /** Gabarit enregistré, ou null si l'utilisateur n'en a pas (CV exportés dans la mise en page par défaut). */
   protected readonly gabarit = signal<GabaritCv | null>(null);
+  /** Vérification puis téléversement en cours. */
   protected readonly envoi = signal(false);
+  /** Génération du gabarit d'exemple en cours (les bibliothèques Word sont chargées à la demande). */
   protected readonly exemple = signal(false);
+  /** Téléchargement du gabarit enregistré en cours. */
   protected readonly telechargement = signal(false);
+  /** Erreur affichée sous les boutons : fichier refusé, balise invalide ou échec de l'API. */
   protected readonly erreur = signal<string | null>(null);
   /** Résultat de la vérification du dernier fichier envoyé (avertissements affichés). */
   protected readonly verification = signal<VerificationGabarit | null>(null);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injecteur = inject(Injector);
 
+  /**
+   * Structure des balises affichée dans l'aide, la même que dans candidatures/detail/gabarit-cv.ts. Les balises
+   * de boucle (« # » et « / ») doivent être seules sur leur ligne dans Word, sinon le CV final garde des lignes
+   * vides en trop.
+   */
   protected readonly guide = [
     '{nom}',
     '{titre}',
@@ -314,6 +327,7 @@ export class GabaritCvProfil {
     this.charger();
   }
 
+  /** Charge le gabarit enregistré ; requête silencieuse, l'échec s'affiche dans le bloc avec « Réessayer ». */
   protected charger(): void {
     this.etat.set('chargement');
     this.service
@@ -335,21 +349,25 @@ export class GabaritCvProfil {
     });
   }
 
+  /** Taille lisible : en Ko sous 1 Mo (au moins 1 Ko), en Mo avec une décimale au-delà. */
   protected taille(octets: number): string {
     return octets < 1024 * 1024
       ? `${Math.max(1, Math.round(octets / 1024))} Ko`
       : `${(octets / (1024 * 1024)).toLocaleString('fr-CA', { maximumFractionDigits: 1 })} Mo`;
   }
 
+  /** Date relative de la dernière modification du gabarit. */
   protected quand(date: string): string {
     return dateRelative(date);
   }
 
+  /** Ouvre le sélecteur de fichier après avoir effacé l'erreur précédente. */
   protected choisir(): void {
     this.erreur.set(null);
     this.selecteur().nativeElement.click();
   }
 
+  /** Envoie le fichier choisi dans le sélecteur. */
   protected async fichierChoisi(evenement: Event): Promise<void> {
     const champ = evenement.target as HTMLInputElement;
     const fichier = champ.files?.[0];
@@ -376,6 +394,7 @@ export class GabaritCvProfil {
     this.envoi.set(true);
     let verification: VerificationGabarit;
     try {
+      // Un fichier illisible ou aux balises invalides est refusé ici, avant tout aller-retour avec l'API.
       verification = await verifierGabarit(await fichier.arrayBuffer());
     } catch (e) {
       this.envoi.set(false);
@@ -401,6 +420,9 @@ export class GabaritCvProfil {
       });
   }
 
+  /**
+   * Télécharge le gabarit enregistré sous son nom d'origine ; ignoré si un téléchargement est déjà en cours.
+   */
   protected telechargerGabarit(): void {
     const gabarit = this.gabarit();
     if (!gabarit || this.telechargement()) return;
@@ -420,6 +442,10 @@ export class GabaritCvProfil {
       });
   }
 
+  /**
+   * Génère dans le navigateur un gabarit d'exemple qui contient toutes les balises, pour partir d'un fichier
+   * valide plutôt que d'une page blanche.
+   */
   protected async telechargerExemple(): Promise<void> {
     this.exemple.set(true);
     try {
@@ -431,6 +457,7 @@ export class GabaritCvProfil {
     }
   }
 
+  /** Supprime le gabarit après confirmation ; les CV suivants reprennent la mise en page par défaut. */
   protected supprimer(): void {
     this.confirmation
       .confirmer({

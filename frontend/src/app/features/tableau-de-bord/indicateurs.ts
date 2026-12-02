@@ -1,21 +1,29 @@
 import { Candidature, OffreSuggeree } from '../../core/models/api.models';
 import { STATUTS_CANDIDATURE, StatutCandidature } from '../../core/models/enums';
 
+/** Chiffres clés du tableau de bord, tous calculés à partir de la liste des candidatures. */
 export interface Indicateurs {
   /** Candidatures non terminées (brouillons compris). */
   actives: number;
+  /** Candidatures pas encore envoyées. */
   brouillons: number;
+  /** Candidatures au statut « Entrevue ». */
   entrevues: number;
+  /** Candidatures dont la date de relance est atteinte. */
   relancesDues: number;
   /** Moyenne arrondie des scores calculés, ou null si aucun score. */
   scoreMoyen: number | null;
+  /** Nombre de candidatures qui ont un score, pour nuancer la moyenne. */
   nombreScores: number;
   /** (Entrevue + Offre + Acceptée + Refusée) / candidatures envoyées (hors brouillons), en %, ou null. */
   tauxReponse: number | null;
+  /** Candidatures sorties du brouillon : dénominateur du taux de réponse. */
   envoyees: number;
+  /** Nombre de candidatures par statut, chaque statut présent même à zéro. */
   parStatut: Record<StatutCandidature, number>;
 }
 
+// Statuts qui prouvent que l'employeur a répondu, positivement ou non.
 const AVEC_REPONSE: readonly StatutCandidature[] = ['Entrevue', 'Offre', 'Acceptee', 'Refusee'];
 
 /** Source sans offre suggérée liée : candidature saisie à la main. */
@@ -24,9 +32,13 @@ export const SOURCE_MANUELLE = 'Ajout manuel';
 /** Sous ce nombre d'envois, un taux (« 100 % ») ne veut pas dire grand-chose : il est signalé. */
 export const MINIMUM_ENVOIS_FIABLE = 5;
 
+/** Taux de réponse d'une source d'offres (Adzuna, Jooble, ajout manuel…). */
 export interface StatistiqueSource {
+  /** Nom de la source, ou SOURCE_MANUELLE. */
   source: string;
+  /** Candidatures de cette source vraiment envoyées (date de candidature connue). */
   envoyees: number;
+  /** Candidatures de cette source qui ont obtenu une réponse. */
   reponses: number;
   /** En %, ou null tant qu'aucune candidature n'est envoyée. */
   taux: number | null;
@@ -41,6 +53,7 @@ export function statistiquesParSource(
   candidatures: readonly Candidature[],
   suggereesAjoutees: readonly OffreSuggeree[],
 ): StatistiqueSource[] {
+  // Candidature → source, à partir des offres suggérées qui ont mené à une candidature.
   const sourceDe = new Map(
     suggereesAjoutees.filter((s) => s.candidatureId).map((s) => [s.candidatureId as string, s.source]),
   );

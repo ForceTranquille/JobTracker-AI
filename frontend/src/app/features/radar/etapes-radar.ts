@@ -10,6 +10,7 @@ import { NomIcone } from '../../shared/ui/icones';
  */
 export type FamilleEtape = 'envoi' | 'echange' | 'entretien' | 'offre' | 'refus' | 'note' | 'statut';
 
+/** Comment une étape s'affiche : libellé complet, libellé court du sélecteur, icône et famille de couleur. */
 interface DefinitionEtape {
   libelle: string;
   /** Libellé court du sélecteur. */
@@ -18,6 +19,10 @@ interface DefinitionEtape {
   famille: FamilleEtape;
 }
 
+/**
+ * Définition d'affichage de chaque étape du radar. Une relance compte comme un envoi : c'est vous qui écrivez,
+ * comme pour le CV ou la lettre.
+ */
 export const ETAPES: Readonly<Record<EtapeRadar, DefinitionEtape>> = {
   LettreEnvoyee: { libelle: 'Lettre de motivation envoyée', court: 'Lettre', icone: 'envoi', famille: 'envoi' },
   CvEnvoye: { libelle: 'CV envoyé', court: 'CV', icone: 'document', famille: 'envoi' },
@@ -53,6 +58,7 @@ export function dateCourte(date: Date, maintenant: Date = new Date()): string {
 
 /** Regroupe les étapes par jour (heure locale), du plus récent au plus ancien. */
 export function grouperParJour(evenements: readonly EvenementRadar[], maintenant: Date = new Date()): JourChronologie[] {
+  // Les dates UTC ISO se comparent comme des chaînes ; la clé du jour, elle, est calculée en heure locale.
   const tries = [...evenements].sort((a, b) => b.survenuLeUtc.localeCompare(a.survenuLeUtc));
   const jours: JourChronologie[] = [];
   for (const evenement of tries) {
@@ -71,6 +77,7 @@ export function grouperParJour(evenements: readonly EvenementRadar[], maintenant
 /** Titre d'une étape : « CV envoyé » ; pour un changement de statut, le nouveau statut (« Contactée »). */
 export function titreEtape(evenement: EvenementRadar): string {
   if (evenement.etape === 'ChangementStatut') {
+    // Description de la forme « À contacter → Contactée » : on garde le nouveau statut.
     const vers = evenement.description?.split('→').at(-1)?.trim();
     return vers ? `Passée à « ${vers} »` : 'Statut modifié';
   }
@@ -83,6 +90,11 @@ export interface Echeance {
   enRetard: boolean;
 }
 
+/**
+ * Calcule l'échéance par rapport à aujourd'hui, en jours calendaires (minuit local) : une étape prévue
+ * aujourd'hui n'est jamais « en retard », peu importe l'heure.
+ * @returns null sans date valide.
+ */
 export function echeance(le: DateIso | null | undefined, maintenant: Date = new Date()): Echeance | null {
   const date = depuisDateIso(le);
   if (!date) return null;
@@ -101,6 +113,11 @@ export interface Suggestion {
   le: DateIso;
 }
 
+/**
+ * Propose la suite d'une étape notée : relance une semaine après un envoi ou une relance, remerciement le
+ * lendemain d'un entretien, réponse sous deux jours. Les autres étapes n'appellent pas de suite.
+ * @param contact nom du contact, repris dans l'action quand il est connu.
+ */
 export function suggestionApres(etape: EtapeRadar, contact: string | null, depuis: Date = new Date()): Suggestion | null {
   const dans = (jours: number) => versDateIso(new Date(depuis.getFullYear(), depuis.getMonth(), depuis.getDate() + jours));
   const qui = contact ? ` ${contact}` : '';

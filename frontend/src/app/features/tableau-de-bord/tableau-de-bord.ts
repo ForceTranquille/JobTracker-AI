@@ -42,8 +42,10 @@ import { Squelette } from '../../shared/ui/squelette';
 import { MINIMUM_ENVOIS_FIABLE, calculerIndicateurs, statistiquesParSource } from './indicateurs';
 import { RecapitulatifDuJour } from './recapitulatif-du-jour';
 
+/** État du chargement des données principales. */
 type Etat = 'chargement' | 'pret' | 'erreur';
 
+/** Ligne de liste : la candidature avec le titre de son offre et le nom de l'entreprise. */
 interface Ligne {
   candidature: Candidature;
   titre: string;
@@ -80,22 +82,32 @@ export class PageTableauDeBord {
   private readonly serviceProfil = inject(ServiceProfil);
   private readonly serviceSuggestions = inject(ServiceOffresSuggerees);
   private readonly destroyRef = inject(DestroyRef);
+  /** Ouvre l'assistant de nouvelle candidature depuis la page. */
   protected readonly nouvelleCandidature = inject(ServiceNouvelleCandidature);
 
+  /** État des données principales ; compétences, profil et suggestions arrivent à part. */
   protected readonly etat = signal<Etat>('chargement');
   private readonly candidatures = signal<Candidature[]>([]);
+  /** Candidatures dont la relance est due, lues à part auprès de l'API. */
   private readonly relances = signal<Candidature[]>([]);
   private readonly offres = signal<OffreEmploi[]>([]);
   private readonly entreprises = signal<Entreprise[]>([]);
+  /** Compétences à apprendre ; null pendant le chargement, liste vide si l'appel échoue. */
   protected readonly competences = signal<CompetenceAApprendre[] | null>(null);
+  /** undefined pendant le chargement, null s'il n'existe pas encore : la liste de démarrage en dépend. */
   protected readonly profil = signal<Profil | null | undefined>(undefined);
+  /** Offres suggérées déjà ajoutées aux candidatures, pour attribuer une source à chaque candidature. */
   private readonly ajoutees = signal<OffreSuggeree[]>([]);
   /** Résumé des offres suggérées (carte « Offres suggérées ») ; null tant qu'il n'est pas chargé. */
   protected readonly suggestions = this.serviceSuggestions.resume;
 
+  /** Statuts dans l'ordre du parcours. */
   protected readonly statuts = STATUTS_CANDIDATURE;
+  /** Libellés des statuts, exposés au gabarit. */
   protected readonly libellesStatut = LIBELLES_STATUT;
+  /** Chiffres clés calculés à partir des candidatures. */
   protected readonly indicateurs = computed(() => calculerIndicateurs(this.candidatures()));
+  /** Taux de réponse par source, avec une mise en garde sous MINIMUM_ENVOIS_FIABLE envois. */
   protected readonly sources = computed(() =>
     statistiquesParSource(this.candidatures(), this.ajoutees()).map((s) => ({
       ...s,
@@ -104,13 +116,19 @@ export class PageTableauDeBord {
         (s.envoyees < MINIMUM_ENVOIS_FIABLE ? ' (encore peu de données)' : ''),
     })),
   );
+  /** Nombre total de candidatures. */
   protected readonly total = computed(() => this.candidatures().length);
 
+  /** « Bonjour Julie » avec le premier mot du nom complet, sinon le titre de la page. */
   protected readonly salutation = computed(() => {
     const prenom = this.profil()?.nomComplet.trim().split(/\s+/)[0];
     return prenom ? `Bonjour ${prenom}` : 'Tableau de bord';
   });
 
+  /**
+   * Fabrique de lignes : les tables offre et entreprise sont construites une fois par changement de données,
+   * pas une fois par candidature.
+   */
   private readonly lignes = computed(() => {
     const offres = new Map(this.offres().map((o) => [o.id, o]));
     const noms = new Map(this.entreprises().map((e) => [e.id, e.nom]));
@@ -125,6 +143,7 @@ export class PageTableauDeBord {
     };
   });
 
+  /** Les six candidatures modifiées le plus récemment. */
   protected readonly dernieres = computed(() =>
     [...this.candidatures()]
       .sort((a, b) =>
@@ -133,11 +152,13 @@ export class PageTableauDeBord {
       .slice(0, 6)
       .map(this.lignes()),
   );
+  /** Relances dues, la plus ancienne date de relance en premier. */
   protected readonly relancesDues = computed(() =>
     [...this.relances()]
       .sort((a, b) => (a.dateRelance ?? '').localeCompare(b.dateRelance ?? ''))
       .map(this.lignes()),
   );
+  /** Cinq compétences les plus demandées, avec une barre relative à la première. */
   protected readonly top5 = computed(() => {
     const liste = (this.competences() ?? []).slice(0, 5);
     const max = Math.max(1, ...liste.map((c) => c.nombreOffres));
@@ -147,6 +168,7 @@ export class PageTableauDeBord {
       texte: pluriel(c.nombreOffres, 'offre'),
     }));
   });
+  /** Part de chaque statut pour la barre de répartition ; les statuts vides sont omis. */
   protected readonly repartition = computed(() => {
     const ind = this.indicateurs();
     return this.statuts
@@ -162,6 +184,10 @@ export class PageTableauDeBord {
     this.charger();
   }
 
+  /**
+   * Charge les données. Candidatures, relances, offres et entreprises vont ensemble : sans elles, rien ne
+   * s'affiche. Compétences, offres ajoutées et profil sont secondaires et dégradent sans erreur.
+   */
   protected charger(): void {
     this.etat.set('chargement');
     this.serviceSuggestions.rafraichirResume();
