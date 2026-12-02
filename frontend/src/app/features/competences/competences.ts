@@ -17,6 +17,7 @@ import { EntetePage } from '../../shared/ui/entete-page';
 import { EtatVide } from '../../shared/ui/etat-vide';
 import { Squelette } from '../../shared/ui/squelette';
 
+/** État du chargement de la liste. */
 type Etat = 'chargement' | 'pret' | 'erreur';
 
 /** Compétences absentes du profil, classées selon le nombre d'offres qui les demandent. */
@@ -143,9 +144,15 @@ export class PageCompetences {
   private readonly service = inject(ServiceCompetences);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** État du chargement : squelette, liste ou erreur avec « Réessayer ». */
   protected readonly etat = signal<Etat>('chargement');
+  /** Compétences à apprendre telles que renvoyées par l'API. */
   private readonly competences = signal<CompetenceAApprendre[]>([]);
 
+  /**
+   * Compétences triées par nombre d'offres, puis par nom. La barre de chaque ligne est relative à la plus
+   * demandée (100 %), pour comparer d'un coup d'œil ; le max à 1 évite une division par zéro.
+   */
   protected readonly lignes = computed(() => {
     const liste = this.competences();
     const max = Math.max(1, ...liste.map((c) => c.nombreOffres));
@@ -162,6 +169,7 @@ export class PageCompetences {
     this.charger();
   }
 
+  /** Charge les compétences absentes du profil. */
   protected charger(): void {
     this.etat.set('chargement');
     this.service

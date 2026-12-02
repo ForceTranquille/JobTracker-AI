@@ -9,6 +9,10 @@ import { DialogueConfirmation, DonneesConfirmation } from './dialogue-confirmati
 export class ServiceConfirmation {
   private readonly dialogue = inject(Dialog);
 
+  /**
+   * Le dialogue s'ouvre dès l'appel, même sans abonné ; l'observable émet une seule fois, à la fermeture.
+   * Le focus initial va sur « Annuler » et revient à l'élément d'origine ensuite.
+   */
   confirmer(donnees: DonneesConfirmation): Observable<boolean> {
     return this.dialogue
       .open<boolean, DonneesConfirmation>(DialogueConfirmation, {
@@ -22,6 +26,7 @@ export class ServiceConfirmation {
         autoFocus: '[data-annuler]',
         restoreFocus: true,
       })
+      // Échap et le clic hors du dialogue ferment avec undefined : ramené à false.
       .closed.pipe(map((resultat) => resultat === true));
   }
 }

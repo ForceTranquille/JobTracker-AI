@@ -45,9 +45,14 @@ import { NomIcone } from './icones';
   `,
 })
 export class EtatVide {
+  /** Icône décorative de la pastille. */
   readonly icone = input<NomIcone>('vide');
+  /** Phrase principale (« Aucune candidature pour l'instant »). */
   readonly titre = input.required<string>();
+  /** Précision ou piste pour en sortir ; rien n'est rendu si elle est vide. */
   readonly message = input('');
+  /** « erreur » colore la pastille en rouge et fait annoncer le bloc immédiatement. */
   readonly variante = input<'vide' | 'erreur'>('vide');
+  /** Marges et pastille réduites, pour un état vide dans une carte plutôt qu'en pleine page. */
   readonly compact = input(false);
 }

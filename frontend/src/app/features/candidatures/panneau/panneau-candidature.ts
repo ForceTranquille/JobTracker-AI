@@ -7,12 +7,17 @@ import { Bouton } from '../../../shared/ui/bouton';
 import { CandidatureChargee, DetailCandidature } from '../detail/detail-candidature';
 import { idCourt } from '../kanban/organisation-tableau';
 
+/** Données passées au panneau à l'ouverture du dialogue. */
 export interface DonneesPanneauCandidature {
   id: string;
   /** Appelé à chaque modification faite dans le panneau (le tableau se met à jour). */
   surModification?: (candidature: Candidature) => void;
 }
 
+/**
+ * Identifiant du titre, passé en ariaLabelledBy à l'ouverture pour que le dialogue soit annoncé par son titre.
+ * Un seul panneau est ouvert à la fois, d'où un identifiant fixe.
+ */
 export const ID_TITRE_PANNEAU = 'titre-panneau-candidature';
 
 /**
@@ -116,19 +121,25 @@ export const ID_TITRE_PANNEAU = 'titre-panneau-candidature';
   `,
 })
 export class PanneauCandidature {
+  /** Identifiant de la candidature et rappel vers la page appelante. */
   protected readonly donnees = inject<DonneesPanneauCandidature>(DIALOG_DATA);
+  /** Sert au bouton Fermer ; la page appelante réagit à la fermeture pour nettoyer l'adresse. */
   protected readonly reference = inject(DialogRef);
 
   protected readonly idTitre = ID_TITRE_PANNEAU;
+  /** Numéro court, connu tout de suite à partir de l'identifiant. */
   protected readonly numero = computed(() => idCourt(this.donnees.id));
+  /** Titre provisoire, remplacé par le titre de l'offre une fois le détail chargé. */
   protected readonly titre = signal('Candidature');
 
+  /** Reprend le titre de l'offre dans l'en-tête. Sans offre (supprimée), le titre générique reste. */
   protected charger({ offre }: CandidatureChargee): void {
     if (offre) {
       this.titre.set(offre.titre);
     }
   }
 
+  /** Fait suivre la modification à la page appelante, qui met sa carte à jour. */
   protected modifier(candidature: Candidature): void {
     this.donnees.surModification?.(candidature);
   }

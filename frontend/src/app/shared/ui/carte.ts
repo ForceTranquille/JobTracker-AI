@@ -47,9 +47,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   `,
 })
 export class Carte {
+  /** Sans titre, l'en-tête (et donc la zone d'actions) n'est pas rendu. */
   readonly titre = input('');
+  /** Sous-titre affiché sous le titre. */
   readonly description = input('');
+  /** Niveau du titre (h2 ou h3), à choisir selon la hiérarchie de la page, pas selon l'apparence. */
   readonly niveau = input<2 | 3>(2);
+  /** Id posé sur le titre, pour un aria-labelledby dans le contenu (ex. une section ou une liste). */
   readonly idTitre = input('');
+  /** Retire les marges du corps, pour une liste ou un tableau qui va d'un bord à l'autre. */
   readonly sansMarge = input(false);
 }

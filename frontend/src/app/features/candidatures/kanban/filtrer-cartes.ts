@@ -2,6 +2,10 @@ import { ModeTravail, TypeEmploi } from '../../../core/models/enums';
 import { correspond } from '../../../shared/texte';
 import { CarteTableau } from './carte-tableau';
 
+/**
+ * Critères de filtrage du tableau et de la liste. Tous se combinent (ET) ; un critère vide ne filtre rien.
+ * Les listes sont facultatives pour rester compatibles avec les anciens appels qui ne les fournissaient pas.
+ */
 export interface FiltresTableau {
   /** Recherche dans le titre du poste et le nom de l'entreprise (accents et casse ignorés). */
   recherche: string;
@@ -17,6 +21,7 @@ export interface FiltresTableau {
   modesTravail?: readonly ModeTravail[];
 }
 
+/** Filtres neutres : point de départ de la page et cible du bouton « Effacer les filtres ». */
 export const FILTRES_VIDES: FiltresTableau = {
   recherche: '',
   scoreMinimum: null,
@@ -26,6 +31,10 @@ export const FILTRES_VIDES: FiltresTableau = {
   modesTravail: [],
 };
 
+/**
+ * Vrai dès qu'un critère restreint l'affichage. Sert à afficher « Effacer les filtres » et à distinguer
+ * un tableau vraiment vide d'un tableau vidé par les filtres. Une recherche faite seulement d'espaces ne compte pas.
+ */
 export function filtresActifs(filtres: FiltresTableau): boolean {
   return (
     filtres.recherche.trim() !== '' ||

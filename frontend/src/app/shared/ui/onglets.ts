@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, model } from '@angular/core';
 
+/** Onglet affiché par app-onglets. */
 export interface Onglet {
+  /** Sert à construire les id DOM « onglet-<id> » et « panneau-<id> » : unique dans la page. */
   id: string;
   libelle: string;
   /** Compteur facultatif affiché après le libellé. */
@@ -56,13 +58,21 @@ export interface Onglet {
 export class Onglets {
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  /** Onglets dans l'ordre d'affichage. */
   readonly onglets = input.required<Onglet[]>();
+  /** Nom accessible de la liste d'onglets (aria-label du tablist). */
   readonly libelle = input.required<string>();
+  /** Id de l'onglet sélectionné ; liaison bidirectionnelle ([(actif)]) avec la page qui affiche le panneau. */
   readonly actif = model.required<string>();
 
+  /**
+   * Flèches, Début et Fin déplacent la sélection et le focus ensemble (activation automatique).
+   * Un seul onglet est dans l'ordre de tabulation (tabindex mobile) : Tab passe directement au panneau.
+   */
   protected clavier(evenement: KeyboardEvent): void {
     const liste = this.onglets();
     const index = liste.findIndex((o) => o.id === this.actif());
+    // Les flèches bouclent d'un bout à l'autre, comme le recommande le motif ARIA.
     const cibles: Record<string, number> = {
       ArrowRight: (index + 1) % liste.length,
       ArrowLeft: (index - 1 + liste.length) % liste.length,
@@ -73,6 +83,7 @@ export class Onglets {
     if (cible === undefined) {
       return;
     }
+    // preventDefault : Début / Fin feraient sinon défiler la page.
     evenement.preventDefault();
     this.actif.set(liste[cible].id);
     this.hote.nativeElement.querySelector<HTMLElement>(`#onglet-${liste[cible].id}`)?.focus();

@@ -6,14 +6,17 @@ import { Icone } from '../../../shared/ui/icone';
 import { FILTRES_VIDES, FiltresTableau, filtresActifs } from './filtrer-cartes';
 import { FiltreMultiple, OptionFiltre } from './filtre-multiple';
 
+/** Filtre actif affiché en puce. « retirer » rend les filtres sans ce critère, ce qui garde la puce indépendante du parent. */
 interface Puce {
   cle: string;
   libelle: string;
   retirer: (f: FiltresTableau) => FiltresTableau;
 }
 
+/** Seuils offerts dans la liste « Score minimal ». L'adresse en accepte d'autres (1 à 100), mais l'interface reste simple. */
 export const SEUILS_SCORE = [50, 75] as const;
 
+/** Options fixes des filtres Type d'emploi et Mode de travail, calculées une seule fois au chargement du module. */
 const OPTIONS_TYPES: OptionFiltre[] = TYPES_EMPLOI.map((t) => ({
   valeur: t,
   libelle: LIBELLES_TYPE_EMPLOI[t],
@@ -211,18 +214,26 @@ const OPTIONS_MODES: OptionFiltre[] = MODES_TRAVAIL.map((m) => ({
   `,
 })
 export class BarreFiltres {
+  /** Filtres en vigueur ; le parent les tient synchronisés avec l'adresse. */
   readonly filtres = input.required<FiltresTableau>();
+  /** Entreprises proposées dans le filtre (fournies par le parent, qui connaît les candidatures). */
   readonly entreprises = input<OptionFiltre[]>([]);
   /** « 3 candidatures sur 12 ». */
   readonly resume = input('');
+  /** Émet toujours l'objet de filtres complet, jamais un fragment, pour que le parent n'ait qu'à le remplacer. */
   readonly filtresChange = output<FiltresTableau>();
 
   protected readonly optionsTypes = OPTIONS_TYPES;
   protected readonly optionsModes = OPTIONS_MODES;
   protected readonly seuils = SEUILS_SCORE;
   protected readonly vides = FILTRES_VIDES;
+  /** Au moins un filtre actif : on montre alors les puces et « Effacer les filtres », et le résumé passe sous les puces. */
   protected readonly actifs = computed(() => filtresActifs(this.filtres()));
 
+  /**
+   * Une puce par critère actif, dans l'ordre de la barre. Chaque valeur d'une liste a sa propre puce
+   * pour pouvoir la retirer seule. Une entreprise qui n'est plus dans la liste s'affiche « inconnue ».
+   */
   protected readonly puces = computed<Puce[]>(() => {
     const f = this.filtres();
     const nomsEntreprises = new Map(this.entreprises().map((e) => [e.valeur, e.libelle]));
@@ -278,10 +289,12 @@ export class BarreFiltres {
     return puces;
   });
 
+  /** Fusionne une modification partielle dans les filtres actuels et émet le tout. */
   protected emettre(modification: Partial<FiltresTableau>): void {
     this.filtresChange.emit({ ...this.filtres(), ...modification });
   }
 
+  /** La valeur vide de la liste veut dire « Tous les scores », donc aucun minimum. */
   protected emettreScore(valeur: string): void {
     this.emettre({ scoreMinimum: valeur ? Number(valeur) : null });
   }

@@ -11,11 +11,16 @@ import { grouperParStatut } from './grouper-par-statut';
 import { etatLimite, grouperParCouloir } from './organisation-tableau';
 import { ParametresTableau } from './parametres-tableau';
 
+/**
+ * Demande de changement de statut issue d'un glisser-déposer. Le tableau ne modifie rien lui-même :
+ * c'est le parent qui appelle l'API et gère l'échec.
+ */
 export interface Deplacement {
   carte: CarteTableau;
   statut: StatutCandidature;
 }
 
+/** Couloir prêt à afficher, ses cartes déjà réparties par colonne. */
 interface CouloirAffiche {
   id: string;
   libelle: string;
@@ -39,30 +44,45 @@ interface CouloirAffiche {
   host: { '[class.avec-couloirs]': 'parametres().couloirs' },
 })
 export class TableauKanban {
+  /** Cartes à afficher, déjà filtrées par le parent. */
   readonly cartes = input.required<CarteTableau[]>();
   /** Nombre total de candidatures par statut, sans filtre (limites WIP). */
   readonly totaux = input.required<Record<StatutCandidature, number>>();
+  /** Préférences d'affichage (champs, couloirs, limites, colonnes et couloirs repliés). */
   readonly parametres = input.required<ParametresTableau>();
+  /** Vrai quand des filtres sont actifs : une colonne vide affiche alors « Aucun résultat » plutôt que « Aucune candidature ». */
   readonly filtrage = input(false);
 
+  /** Carte déposée dans une autre colonne. */
   readonly deplacer = output<Deplacement>();
+  /** Clic sur le bouton qui replie ou déplie une colonne. Le parent enregistre le nouvel état. */
   readonly basculerColonne = output<StatutCandidature>();
+  /** Clic sur la barre d'un couloir pour le replier ou le déplier. */
   readonly basculerCouloir = output<string>();
+  /** Bouton « Nouvelle candidature » de la colonne Brouillon. */
   readonly nouvelle = output<void>();
 
+  /** Colonnes dans l'ordre du cycle de vie, et leurs libellés. */
   protected readonly statuts = STATUTS_CANDIDATURE;
   protected readonly libelles = LIBELLES_STATUT;
 
+  /** Ensemble des colonnes repliées, pour un test rapide dans le gabarit. */
   protected readonly repliees = computed(() => new Set(this.parametres().colonnesRepliees));
 
+  /** Valeur de grid-template-columns : 44 px pour une colonne repliée, sinon une largeur minimale qui partage l'espace. */
   protected readonly gabarit = computed(() =>
     this.statuts
       .map((s) => (this.repliees().has(s) ? '44px' : 'minmax(var(--largeur-colonne), 1fr)'))
       .join(' '),
   );
 
+  /** Cartes réparties par statut, tous couloirs confondus. */
   protected readonly parColonne = computed(() => grouperParStatut(this.cartes()));
 
+  /**
+   * Couloirs à afficher. Sans l'option Couloirs, un seul couloir sans libellé contient tout,
+   * ce qui permet au gabarit de n'avoir qu'une seule boucle.
+   */
   protected readonly couloirs = computed<CouloirAffiche[]>(() => {
     const p = this.parametres();
     if (!p.couloirs) {
@@ -85,6 +105,11 @@ export class TableauKanban {
     }));
   });
 
+  /**
+   * Compteur de chaque colonne. Quand une limite est fixée, on compte toutes les candidatures du statut
+   * (sans filtre) : filtrer l'affichage ne doit pas faire disparaître un dépassement réel.
+   * Sans limite, le compteur suit les cartes affichées.
+   */
   protected readonly limites = computed(() => {
     const p = this.parametres();
     const totaux = this.totaux();
@@ -96,12 +121,20 @@ export class TableauKanban {
     ) as Record<StatutCandidature, ReturnType<typeof etatLimite>>;
   });
 
+  /**
+   * Nom accessible d'une zone de dépôt. Avec les couloirs, une même colonne apparaît deux fois :
+   * on ajoute le couloir pour que le lecteur d'écran les distingue.
+   */
   protected libelleListe(statut: StatutCandidature, couloir: CouloirAffiche): string {
     return couloir.libelle
       ? `${this.libelles[statut]}, couloir ${couloir.libelle}`
       : this.libelles[statut];
   }
 
+  /**
+   * Fin d'un glisser-déposer. Un dépôt dans la même colonne (même dans un autre couloir) ne change rien :
+   * le couloir est dérivé de la relance et ne se choisit pas.
+   */
   protected deposer(
     evenement: CdkDragDrop<StatutCandidature, StatutCandidature, CarteTableau>,
   ): void {

@@ -1,5 +1,6 @@
 /** Normalise un texte pour la recherche : minuscules, sans accents, espaces réduits. */
 export function normaliser(texte: string): string {
+  // NFD sépare chaque lettre de ses diacritiques (U+0300 à U+036F), qu'on retire ensuite.
   return texte
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -8,7 +9,11 @@ export function normaliser(texte: string): string {
     .trim();
 }
 
-/** Vrai si tous les mots de la requête apparaissent dans l'un des champs. */
+/**
+ * Vrai si chaque mot de la requête apparaît dans au moins un des champs.
+ * Les champs sont réunis avant la recherche : un mot peut se trouver dans le titre, un autre dans
+ * l'entreprise. Recherche par sous-chaîne (« dev » trouve « développeur ») ; une requête vide correspond à tout.
+ */
 export function correspond(requete: string, ...champs: (string | null | undefined)[]): boolean {
   const mots = normaliser(requete).split(' ').filter(Boolean);
   if (mots.length === 0) {
@@ -18,6 +23,7 @@ export function correspond(requete: string, ...champs: (string | null | undefine
   return mots.every((mot) => cible.includes(mot));
 }
 
+// Compteur partagé par tout le module : deux instances d'un même composant n'auront jamais le même id.
 let compteur = 0;
 
 /** Identifiant DOM unique (liaison label / aria-describedby). */
@@ -44,5 +50,6 @@ export function contientMot(texte: string, terme: string): boolean {
   const cle = normaliser(terme);
   if (!cle) return false;
   const motif = cle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Frontières maison plutôt que \b : « + », « # » et « . » font partie de termes comme « C++ » ou « .NET ».
   return new RegExp(`(^|[^a-z0-9+#.])${motif}(?![a-z0-9+#])`).test(normaliser(texte));
 }

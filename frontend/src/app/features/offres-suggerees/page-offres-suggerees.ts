@@ -44,6 +44,7 @@ import {
 } from './offres-suggerees';
 import { libellePays } from '../veilles/pays';
 
+/** État du chargement de l'onglet courant. */
 type Etat = 'chargement' | 'pret' | 'erreur';
 
 /** Section du README qui explique comment obtenir et configurer les clés Adzuna. */
@@ -71,43 +72,69 @@ export class PageOffresSuggerees {
   private readonly injecteur = inject(Injector);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  /** Statuts dans l'ordre des onglets. */
   protected readonly statuts = STATUTS_SUGGESTION;
+  /** Seuils du filtre « Score minimal ». */
   protected readonly seuils = SEUILS_SCORE;
+  /** Lien d'aide affiché quand seules des offres d'exemple sont disponibles. */
   protected readonly urlAide = URL_AIDE_ADZUNA;
 
+  /** Onglet affiché ; chaque onglet relit ses offres auprès de l'API. */
   protected readonly ongletActif = signal<StatutSuggestion>('Nouvelle');
+  /** Modes de travail du filtre. */
   protected readonly modes = MODES_TRAVAIL;
   protected readonly libellesMode = LIBELLES_MODE_TRAVAIL;
+  /** Valeur du filtre pour les offres sans mode de travail connu. */
   protected readonly modeNonPrecise = MODE_NON_PRECISE;
   protected readonly libellePays = libellePays;
+  /** Filtres appliqués côté client ; ils sont gardés quand on change d'onglet. */
   protected readonly filtres = signal<FiltresOffres>(FILTRES_VIDES);
+  /** Score minimal choisi, null sans filtre. */
   protected readonly scoreMin = computed(() => this.filtres().scoreMin);
+  /** Nombre de filtres actifs, pour le bouton « Effacer les filtres ». */
   protected readonly nombreFiltres = computed(() => nombreFiltresActifs(this.filtres()));
+  /** Titre de l'état vide : on nomme le seuil de score quand c'est le seul filtre en cause. */
   protected readonly titreAucuneOffre = computed(() =>
     this.nombreFiltres() === 1 && this.scoreMin() !== null
       ? `Aucune offre avec un score de ${this.scoreMin()} ou plus`
       : 'Aucune offre ne correspond à ces filtres',
   );
+  /** État du chargement de l'onglet. */
   protected readonly etat = signal<Etat>('chargement');
+  /** Offres de l'onglet courant, telles que renvoyées par l'API, avant filtres et tri. */
   private readonly offres = signal<OffreSuggeree[]>([]);
+  /** Collecte manuelle en cours. */
   protected readonly actualisation = signal(false);
+  /** Offres dont une action (ajout, ignorer, restaurer) attend la réponse de l'API. */
   protected readonly occupees = signal<ReadonlySet<string>>(new Set());
 
+  /** Résumé partagé avec la navigation : nombre de nouvelles offres, fournisseurs, dernière collecte. */
   protected readonly resume = this.service.resume;
+  /** Offres filtrées puis triées, comme l'API (score décroissant, puis date). */
   protected readonly visibles = computed(() => offresVisibles(this.offres(), this.filtres()));
+  /** Compétences du filtre, des plus fréquentes dans les offres chargées aux compétences courantes absentes. */
   protected readonly competences = computed(() => competencesDisponibles(this.offres()));
+  /** Pays présents dans les offres chargées ; une offre sans pays compte pour le Canada. */
   protected readonly paysDisponibles = computed(() => valeursDistinctes(this.offres().map((o) => o.pays ?? 'ca')));
+  /** Veilles qui ont trouvé au moins une des offres chargées. */
   protected readonly veillesDisponibles = computed(() => valeursDistinctes(this.offres().map((o) => o.nomVeille)));
+  /** Offres chargées, filtres ignorés : distingue « aucune offre » de « rien pour ces filtres ». */
   protected readonly nombreChargees = computed(() => this.offres().length);
+  /**
+   * Vrai si les offres viennent du fournisseur d'exemple (aucune clé configurée). Le résumé fait foi ; tant
+   * qu'il n'est pas arrivé, on se fie à la source des offres chargées.
+   */
   protected readonly estExemple = computed(
     () =>
       this.resume()?.fournisseur.split(' + ').includes(SOURCE_EXEMPLE) ||
       (this.resume() === null && this.offres().some((o) => o.source === SOURCE_EXEMPLE)),
   );
+  /** Aucune collecte n'a encore eu lieu : l'état vide invite à lancer la première. */
   protected readonly jamaisCollecte = computed(() => {
     const resume = this.resume();
     return resume !== null && resume.derniereCollecteUtc === null;
   });
+  /** Onglets de la page ; seul « Nouvelles » affiche un compteur. */
   protected readonly onglets = computed<Onglet[]>(() =>
     this.statuts.map((statut) => ({
       id: statut,
@@ -121,6 +148,7 @@ export class PageOffresSuggerees {
     this.charger();
   }
 
+  /** Passe à un autre onglet et charge ses offres ; recliquer l'onglet actif ne recharge rien. */
   protected changerOnglet(id: string): void {
     const statut = id as StatutSuggestion;
     if (statut === this.ongletActif()) {
@@ -130,6 +158,7 @@ export class PageOffresSuggerees {
     this.charger();
   }
 
+  /** Applique le seuil choisi dans la liste ; la valeur vide retire le filtre. */
   protected definirScore(evenement: Event): void {
     const valeur = (evenement.target as HTMLSelectElement).value;
     this.modifierFiltres({ scoreMin: valeur ? Number(valeur) : null });
@@ -141,20 +170,26 @@ export class PageOffresSuggerees {
     this.modifierFiltres({ [cle]: valeur || null });
   }
 
+  /** Applique le filtre de mode de travail, y compris « Non précisé ». */
   protected definirMode(evenement: Event): void {
     const valeur = (evenement.target as HTMLSelectElement).value;
     this.modifierFiltres({ mode: (valeur || null) as FiltreMode | null });
   }
 
+  /** Limite ou non la liste aux entreprises suivies. */
   protected definirSuivies(evenement: Event): void {
     this.modifierFiltres({ suiviesSeulement: (evenement.target as HTMLInputElement).checked });
   }
 
+  /** Efface tous les filtres et annonce le nouveau nombre d'offres. */
   protected retirerFiltre(): void {
     this.filtres.set(FILTRES_VIDES);
     this.annoncerNombre();
   }
 
+  /**
+   * Fusionne le changement dans les filtres, puis annonce le nombre d'offres affichées aux lecteurs d'écran.
+   */
   private modifierFiltres(changement: Partial<FiltresOffres>): void {
     this.filtres.update((f) => ({ ...f, ...changement }));
     this.annoncerNombre();
@@ -167,12 +202,17 @@ export class PageOffresSuggerees {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.offres.update((liste) =>
+          // Toutes les offres du même employeur sont marquées, même si son nom s'écrit un peu autrement.
           liste.map((o) => (memeEmployeur(o.nomEntreprise, offre.nomEntreprise) ? { ...o, entrepriseSuivie: true } : o)),
         );
         this.notifications.succes(`Vous suivez maintenant « ${offre.nomEntreprise} ».`);
       });
   }
 
+  /**
+   * Charge les offres de l'onglet actif. Une réponse qui arrive après un changement d'onglet est ignorée, pour
+   * ne pas afficher les offres d'un onglet sous un autre.
+   */
   protected charger(): void {
     const statut = this.ongletActif();
     this.etat.set('chargement');
@@ -192,6 +232,10 @@ export class PageOffresSuggerees {
       });
   }
 
+  /**
+   * Lance une collecte tout de suite, sans attendre la collecte quotidienne. En cas d'erreurs partielles, la
+   * notification donne le bilan et la première erreur ; l'onglet « Nouvelles » est relu s'il est affiché.
+   */
   protected actualiser(): void {
     if (this.actualisation()) {
       return;
@@ -218,6 +262,7 @@ export class PageOffresSuggerees {
       });
   }
 
+  /** Ajoute l'offre aux candidatures (en brouillon) ; la notification permet d'ouvrir la candidature créée. */
   protected ajouter(offre: OffreSuggeree): void {
     this.executer(offre, this.service.ajouter(offre.id), (resultat) => {
       const notification = this.notifications.succes(
@@ -230,6 +275,7 @@ export class PageOffresSuggerees {
     });
   }
 
+  /** Ignore l'offre ; « Annuler » dans la notification la restaure aussitôt. */
   protected ignorer(offre: OffreSuggeree): void {
     this.executer(offre, this.service.ignorer(offre.id), () => {
       const notification = this.notifications.info(`« ${offre.titre} » ignorée.`, 'Annuler');
@@ -243,12 +289,14 @@ export class PageOffresSuggerees {
     });
   }
 
+  /** Remet une offre ignorée parmi les nouvelles. */
   protected restaurer(offre: OffreSuggeree): void {
     this.executer(offre, this.service.restaurer(offre.id), () =>
       this.notifications.info(`« ${offre.titre} » remise parmi les nouvelles offres.`),
     );
   }
 
+  /** Vrai pendant qu'une action sur cette offre attend la réponse de l'API. */
   protected estOccupee(id: string): boolean {
     return this.occupees().has(id);
   }
@@ -262,6 +310,7 @@ export class PageOffresSuggerees {
     if (this.estOccupee(offre.id)) {
       return;
     }
+    // La position est notée avant le retrait : la carte suivante prendra cette place dans la liste.
     const index = this.visibles().findIndex((o) => o.id === offre.id);
     this.basculerOccupee(offre.id, true);
     action.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -275,6 +324,7 @@ export class PageOffresSuggerees {
     });
   }
 
+  /** Marque l'offre comme occupée ou libre ; un nouvel ensemble est créé pour que le signal change. */
   private basculerOccupee(id: string, occupee: boolean): void {
     this.occupees.update((courant) => {
       const suivant = new Set(courant);
@@ -293,6 +343,7 @@ export class PageOffresSuggerees {
       () => {
         const racine = this.hote.nativeElement;
         const liens = racine.querySelectorAll<HTMLElement>('.liste-offres .titre__lien');
+        // Si c'était la dernière carte, le focus va à la précédente ; sans carte, au panneau de l'onglet.
         const cible = liens[Math.min(Math.max(index, 0), liens.length - 1)];
         (cible ?? racine.querySelector<HTMLElement>(`#panneau-${this.ongletActif()}`))?.focus();
       },
@@ -300,6 +351,7 @@ export class PageOffresSuggerees {
     );
   }
 
+  /** Annonce le nombre d'offres affichées (région aria-live « polite »), puisque la liste change sans que le focus bouge. */
   private annoncerNombre(): void {
     const nombre = this.visibles().length;
     void this.annonceur.announce(

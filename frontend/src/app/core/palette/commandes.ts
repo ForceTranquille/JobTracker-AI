@@ -1,11 +1,15 @@
 import { NomIcone } from '../../shared/ui/icones';
 import { correspond } from '../../shared/texte';
 
+/** Section de la palette ; le libellé est affiché tel quel comme titre de groupe. */
 export type GroupeCommande = 'Actions' | 'Aller à' | 'Candidatures' | 'Offres';
 
+/** Ordre d'affichage des groupes, fixe pour que les résultats ne sautent pas d'une frappe à l'autre. */
 export const ORDRE_GROUPES: readonly GroupeCommande[] = ['Actions', 'Aller à', 'Candidatures', 'Offres'];
 
+/** Entrée de la palette : une action, une destination ou un résultat de recherche. */
 export interface Commande {
+  /** Unique dans toute la palette : sert d'id DOM (« palette-<id> ») pour aria-activedescendant. */
   id: string;
   libelle: string;
   groupe: GroupeCommande;
@@ -14,9 +18,11 @@ export interface Commande {
   detail?: string;
   /** Mots supplémentaires pris en compte par la recherche. */
   motsCles?: string;
+  /** Appelé après la fermeture de la palette, pour que le focus soit déjà rendu au déclencheur. */
   executer: () => void;
 }
 
+/** Groupe prêt à afficher : jamais vide, les groupes sans résultat sont retirés. */
 export interface GroupeAffiche {
   groupe: GroupeCommande;
   commandes: Commande[];

@@ -15,11 +15,13 @@ import {
 import { idUnique } from '../../../shared/texte';
 import { Icone } from '../../../shared/ui/icone';
 
+/** Choix proposé dans un filtre : la valeur émise et le libellé affiché à l'utilisateur. */
 export interface OptionFiltre {
   valeur: string;
   libelle: string;
 }
 
+/** Fenêtre ouverte sous le bouton, alignée à gauche ; si elle déborde de l'écran, alignée à droite. */
 const POSITIONS: ConnectedPosition[] = [
   { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
   { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
@@ -145,17 +147,30 @@ const POSITIONS: ConnectedPosition[] = [
   `,
 })
 export class FiltreMultiple {
+  /** Nom du filtre, repris dans le bouton et comme légende du groupe de cases. */
   readonly libelle = input.required<string>();
+  /** Choix offerts. Une liste vide affiche « Aucun choix disponible. » */
   readonly options = input.required<OptionFiltre[]>();
+  /** Valeurs cochées. La sélection n'est pas copiée localement : le parent reste la source de vérité. */
   readonly selection = input<readonly string[]>([]);
+  /**
+   * Émet la nouvelle sélection complète à chaque case cochée ou décochée,
+   * ou une liste vide pour « Effacer la sélection ».
+   */
   readonly selectionChange = output<string[]>();
 
   private readonly injecteur = inject(Injector);
 
+  /** Identifiant de la fenêtre, relié au bouton par aria-controls. */
   protected readonly id = idUnique('filtre');
+  /** Fenêtre ouverte ou non ; reflété dans aria-expanded. */
   protected readonly ouvert = signal(false);
   protected readonly positions = POSITIONS;
 
+  /**
+   * Libellés choisis, lus seulement par les lecteurs d'écran : la pastille du bouton n'affiche que leur nombre.
+   * Une valeur sans option correspondante (entreprise supprimée, par exemple) est lue telle quelle.
+   */
   protected readonly resumeSelection = computed(() => {
     const libelles = new Map(this.options().map((o) => [o.valeur, o.libelle]));
     return this.selection()
@@ -163,6 +178,7 @@ export class FiltreMultiple {
       .join(', ');
   });
 
+  /** Coche ou décoche une valeur et émet la sélection obtenue, sans attendre de bouton « Appliquer ». */
   protected basculer(valeur: string): void {
     const actuelle = this.selection();
     this.selectionChange.emit(
@@ -170,6 +186,10 @@ export class FiltreMultiple {
     );
   }
 
+  /**
+   * Place le focus sur la première case à l'ouverture, pour que l'utilisateur au clavier arrive dans la fenêtre.
+   * On attend le rendu suivant parce que le contenu de l'overlay n'existe pas encore au moment de l'événement attach.
+   */
   protected focaliserPremier(): void {
     afterNextRender(
       () => document.getElementById(this.id)?.querySelector<HTMLElement>('input, button')?.focus(),
@@ -177,6 +197,7 @@ export class FiltreMultiple {
     );
   }
 
+  /** Ferme la fenêtre sur un clic à l'extérieur. */
   protected fermer(declencheur: HTMLElement, evenement: MouseEvent): void {
     // Un clic sur le bouton lui-même le rebascule : ne pas fermer deux fois.
     if (!declencheur.contains(evenement.target as Node)) {
@@ -184,6 +205,7 @@ export class FiltreMultiple {
     }
   }
 
+  /** Échap ferme la fenêtre et rend le focus au bouton, sinon il se perdrait dans le document (WCAG 2.4.3). */
   protected clavier(evenement: KeyboardEvent, declencheur: HTMLElement): void {
     if (evenement.key === 'Escape') {
       evenement.preventDefault();

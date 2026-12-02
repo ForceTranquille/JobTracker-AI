@@ -3,6 +3,7 @@ import { StatutCandidature } from '../../../core/models/enums';
 import { depuisDateIso } from '../../../shared/dates';
 import { de } from '../../../shared/texte';
 
+/** Ce qu'il faut savoir pour rédiger la relance. Les champs nuls retirent simplement la phrase qui en dépend. */
 export interface DonneesRelance {
   /** Titre du poste, ou null si l'offre n'est pas chargée. */
   poste: string | null;
@@ -12,6 +13,7 @@ export interface DonneesRelance {
   dateCandidature: DateIso | null;
 }
 
+/** Courriel rédigé, en texte brut (sauts de ligne compris). */
 export interface CourrielRelance {
   objet: string;
   corps: string;
@@ -20,6 +22,7 @@ export interface CourrielRelance {
 /** Statuts pour lesquels une relance a un sens : la candidature est envoyée et sans décision. */
 export const STATUTS_RELANCE: readonly StatutCandidature[] = ['Postulee', 'Entrevue', 'Offre'];
 
+/** « 12 novembre » : l'année est omise, une relance porte toujours sur une date récente. */
 function dateLongue(date: DateIso | null): string | null {
   const d = depuisDateIso(date);
   return d ? new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long' }).format(d) : null;
@@ -76,7 +79,11 @@ export function redigerCourrielRelance(d: DonneesRelance): CourrielRelance {
   };
 }
 
-/** Lien mailto: (ouvre Outlook ou l'application de courriel par défaut, destinataire à compléter). */
+/**
+ * Lien mailto: (ouvre Outlook ou l'application de courriel par défaut, destinataire à compléter).
+ * Chaque partie est encodée : un « & » ou un saut de ligne dans le texte casserait sinon le lien.
+ * @param destinataire Adresse à préremplir ; vide par défaut, l'utilisateur la complète dans son client.
+ */
 export function lienMailto(courriel: CourrielRelance, destinataire = ''): string {
   return `mailto:${encodeURIComponent(destinataire)}?subject=${encodeURIComponent(courriel.objet)}&body=${encodeURIComponent(courriel.corps)}`;
 }

@@ -17,6 +17,7 @@ import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
 import { Squelette } from '../../shared/ui/squelette';
 import { LIBELLES_REGION, analyserVilles, libellePays } from './pays';
 
+/** État du chargement initial de la page. */
 type Etat = 'chargement' | 'pret' | 'erreur';
 
 /** Modèles proposés quand aucune veille n'existe : back-end, front-end, full stack, Maroc. */
@@ -27,6 +28,7 @@ export const MODELES_VEILLE: readonly VeilleRequete[] = [
   { nom: 'Maroc .NET', motsCles: 'développeur .NET', pays: 'ma', lieux: ['Casablanca', 'Rabat'], active: true },
 ];
 
+// Ordre des groupes du sélecteur de pays : Amérique du Nord, Europe, Maghreb, puis Golfe.
 const REGIONS: RegionPays[] = ['AmeriqueDuNord', 'Europe', 'Maghreb', 'Golfe'];
 
 /**
@@ -47,16 +49,23 @@ export class PageVeilles {
   private readonly annonceur = inject(LiveAnnouncer);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** État du premier chargement (veilles, pays et entreprises arrivent ensemble). */
   protected readonly etat = signal<Etat>('chargement');
+  /** Veilles de l'utilisateur, actives ou en pause. */
   protected readonly veilles = signal<Veille[]>([]);
+  /** Pays de recherche connus de l'API, avec leur région et les sources configurées qui les couvrent. */
   protected readonly pays = signal<PaysRecherche[]>([]);
+  /** Entreprises suivies, dont les offres sont mises en avant dans les suggestions. */
   protected readonly entreprises = signal<EntrepriseSuivie[]>([]);
   /** Veille en cours de modification ; « nouvelle » pour la création ; null si le formulaire est fermé. */
   protected readonly edition = signal<string | 'nouvelle' | null>(null);
+  /** Enregistrement de la veille en cours. */
   protected readonly enregistrement = signal(false);
   protected readonly libellePays = libellePays;
+  /** Modèles proposés à l'état vide pour créer une première veille en un clic. */
   protected readonly modeles = MODELES_VEILLE;
 
+  /** Pays regroupés par région pour les optgroup du sélecteur ; les régions vides sont omises. */
   protected readonly groupesPays = computed(() =>
     REGIONS.map((region) => ({
       libelle: LIBELLES_REGION[region],
@@ -64,6 +73,7 @@ export class PageVeilles {
     })).filter((g) => g.pays.length > 0),
   );
 
+  /** Formulaire de création ou de modification ; villes en texte libre, séparées par des virgules. */
   protected readonly formulaire = new FormGroup({
     nom: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
     motsCles: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(200)] }),
@@ -72,6 +82,7 @@ export class PageVeilles {
     active: new FormControl(true, { nonNullable: true }),
   });
 
+  /** Nom de l'entreprise à ajouter aux entreprises suivies. */
   protected readonly nouvelleEntreprise = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, Validators.maxLength(200)],
@@ -79,6 +90,7 @@ export class PageVeilles {
 
   /** Pays choisi dans le formulaire, pour afficher les sources qui le couvrent. */
   private readonly paysChoisi = signal('ca');
+  /** Sources qui couvrent le pays choisi, annoncées sous le champ (« Cherché sur Adzuna »). */
   protected readonly sourcesDuPays = computed(
     () => this.pays().find((p) => p.code === this.paysChoisi())?.sources ?? [],
   );
@@ -90,6 +102,7 @@ export class PageVeilles {
     this.charger();
   }
 
+  /** Charge veilles, pays et entreprises suivies en parallèle ; un seul échec affiche l'erreur de la page. */
   protected charger(): void {
     this.etat.set('chargement');
     forkJoin({
@@ -114,6 +127,10 @@ export class PageVeilles {
     return this.pays().find((p) => p.code === code)?.sources ?? [];
   }
 
+  /**
+   * Ouvre le formulaire de création, vide ou prérempli à partir d'un modèle.
+   * @param modele modèle choisi à l'état vide, le cas échéant.
+   */
   protected ouvrirCreation(modele?: VeilleRequete): void {
     this.formulaire.reset({
       nom: modele?.nom ?? '',
@@ -126,6 +143,7 @@ export class PageVeilles {
     this.edition.set('nouvelle');
   }
 
+  /** Ouvre le formulaire prérempli avec la veille à modifier. */
   protected ouvrirModification(veille: Veille): void {
     this.formulaire.reset({
       nom: veille.nom,
@@ -138,10 +156,12 @@ export class PageVeilles {
     this.edition.set(veille.id);
   }
 
+  /** Ferme le formulaire sans enregistrer. */
   protected fermer(): void {
     this.edition.set(null);
   }
 
+  /** Message d'erreur du champ, seulement une fois qu'il a été touché ou modifié ; null sinon. */
   protected erreur(champ: 'nom' | 'motsCles'): string | null {
     const controle = this.formulaire.controls[champ];
     if (!controle.invalid || !(controle.dirty || controle.touched)) {
@@ -153,6 +173,9 @@ export class PageVeilles {
     return 'Texte trop long.';
   }
 
+  /**
+   * Crée ou modifie la veille selon le formulaire ouvert, puis relit la liste telle que l'API l'a enregistrée.
+   */
   protected enregistrer(): void {
     if (this.formulaire.invalid) {
       this.formulaire.markAllAsTouched();
@@ -181,6 +204,10 @@ export class PageVeilles {
     });
   }
 
+  /**
+   * Active ou met en pause une veille. Le nouvel état est annoncé aux lecteurs d'écran une fois confirmé par
+   * l'API, en plus d'aria-pressed.
+   */
   protected basculer(veille: Veille): void {
     const requete: VeilleRequete = { ...veille, active: !veille.active };
     this.service
@@ -192,6 +219,7 @@ export class PageVeilles {
       });
   }
 
+  /** Supprime une veille après confirmation ; les offres qu'elle a déjà trouvées sont conservées. */
   protected supprimer(veille: Veille): void {
     this.confirmation
       .confirmer({
@@ -214,6 +242,7 @@ export class PageVeilles {
       });
   }
 
+  /** Ajoute une entreprise suivie, puis relit la liste : l'API ne renvoie que l'identifiant. */
   protected suivre(): void {
     const nom = this.nouvelleEntreprise.value.trim();
     if (!nom) {
@@ -233,6 +262,7 @@ export class PageVeilles {
       });
   }
 
+  /** Retire une entreprise suivie. */
   protected nePlusSuivre(entreprise: EntrepriseSuivie): void {
     this.service
       .nePlusSuivre(entreprise.id)
@@ -243,6 +273,7 @@ export class PageVeilles {
       });
   }
 
+  /** Relit les veilles après un enregistrement. */
   private rechargerVeilles(): void {
     this.service
       .lister()

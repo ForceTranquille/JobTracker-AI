@@ -94,7 +94,9 @@ import { LibellePipe } from '../../../shared/libelle.pipe';
   `,
 })
 export class Historique {
+  /** Événements tels que reçus de l'API, dans n'importe quel ordre. */
   readonly evenements = input.required<EvenementCandidature[]>();
+  /** Copie triée du plus récent au plus ancien. Les dates UTC ISO se comparent correctement comme du texte. */
   protected readonly evenementsTries = computed(() =>
     [...this.evenements()].sort((a, b) => b.survenuLeUtc.localeCompare(a.survenuLeUtc)),
   );

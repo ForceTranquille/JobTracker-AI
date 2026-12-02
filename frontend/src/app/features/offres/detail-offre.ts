@@ -29,8 +29,13 @@ import { PastilleStatut } from '../../shared/ui/pastille-statut';
 import { Squelette } from '../../shared/ui/squelette';
 import { ServiceCreationCandidature } from '../candidatures/creation/service-creation-candidature';
 
+/** État du chargement de la page. */
 type Etat = 'chargement' | 'pret' | 'erreur';
 
+/**
+ * Détail d'une offre : description, compétences obligatoires et souhaitées, entreprise et candidature liée. On
+ * peut y lancer l'analyse IA des compétences ou créer la candidature pour cette offre.
+ */
 @Component({
   selector: 'app-page-detail-offre',
   imports: [
@@ -62,16 +67,24 @@ export class PageDetailOffre {
   /** Paramètre de route :id (withComponentInputBinding). */
   readonly id = input.required<string>();
 
+  /** État du chargement de l'offre. */
   protected readonly etat = signal<Etat>('chargement');
+  /** Offre affichée ; remise à null quand l'identifiant de la route change. */
   protected readonly offre = signal<OffreEmploi | null>(null);
+  /** Entreprise de l'offre ; reste null si sa lecture échoue, l'offre s'affiche quand même. */
   protected readonly entreprise = signal<Entreprise | null>(null);
+  /** Candidature déjà créée pour cette offre, pour proposer de l'ouvrir plutôt que d'en créer une deuxième. */
   protected readonly candidature = signal<Candidature | null>(null);
+  /** Analyse IA en cours. */
   protected readonly analyseEnCours = signal(false);
+  /** Création de la candidature en cours ; reste vrai jusqu'à la navigation. */
   protected readonly creationEnCours = signal(false);
 
+  /** Compétences exigées par l'offre. */
   protected readonly obligatoires = computed(() =>
     (this.offre()?.competences ?? []).filter((c) => c.importance === 'Obligatoire'),
   );
+  /** Compétences « atouts ». */
   protected readonly souhaitees = computed(() =>
     (this.offre()?.competences ?? []).filter((c) => c.importance === 'Souhaitee'),
   );
@@ -79,10 +92,15 @@ export class PageDetailOffre {
   constructor() {
     effect(() => {
       const id = this.id();
+      // Seul l'identifiant déclenche un rechargement, pas les signaux lus dans charger().
       untracked(() => this.charger(id));
     });
   }
 
+  /**
+   * Charge l'offre, puis son entreprise. La liste des candidatures sert seulement à retrouver celle de
+   * l'offre : son échec est sans conséquence. Le titre de l'offre passe dans le fil d'Ariane et l'onglet.
+   */
   protected charger(id: string = this.id()): void {
     this.etat.set('chargement');
     this.offre.set(null);
@@ -106,10 +124,12 @@ export class PageDetailOffre {
           this.entreprise.set(entreprise);
           this.etat.set('pret');
         },
+        // L'offre est arrivée mais pas l'entreprise : on affiche l'offre plutôt qu'une page d'erreur.
         error: () => this.etat.set(this.offre() ? 'pret' : 'erreur'),
       });
   }
 
+  /** Demande à l'IA d'extraire les compétences de la description et annonce combien ont été ajoutées. */
   protected analyser(): void {
     const offre = this.offre();
     if (!offre) {
@@ -135,6 +155,10 @@ export class PageDetailOffre {
       });
   }
 
+  /**
+   * Crée la candidature pour l'offre et y navigue. Les avertissements (analyse ou score qui ont échoué) sont
+   * affichés sans bloquer la création.
+   */
   protected creerCandidature(): void {
     const offre = this.offre();
     if (!offre) {

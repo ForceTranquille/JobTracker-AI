@@ -119,20 +119,33 @@ function dansLeFutur(controle: AbstractControl<string>): ValidationErrors | null
   `,
 })
 export class SectionRelance {
+  /** Date de relance enregistrée, ou null si aucune n'est planifiée. */
   readonly dateRelance = input<DateIso | null>(null);
+  /** Calculé par le serveur : la date est atteinte. Affiche le badge « À faire ». */
   readonly relanceDue = input(false);
+  /** Statut actuel : on ne relance pas un brouillon, la candidature n'est pas encore envoyée. */
   readonly statut = input.required<StatutCandidature>();
+  /** Candidature acceptée, refusée ou abandonnée : plus de relance possible. */
   readonly estTerminee = input(false);
+  /** Requête en cours chez le parent : les boutons sont désactivés pour éviter un double envoi. */
   readonly enCours = input(false);
+  /** Date choisie, déjà validée (au moins demain). */
   readonly planifierLe = output<DateIso>();
+  /** Demande de retirer la relance planifiée. */
   readonly annuler = output<void>();
 
+  /**
+   * Borne min du sélecteur de date, calculée une seule fois (aucune dépendance). Si la page reste ouverte
+   * après minuit, le validateur dansLeFutur, qui relit la date du jour, applique quand même la règle.
+   */
   protected readonly demain = computed(() => dateIsoDans(1));
+  /** Date saisie. Le validateur couvre aussi la saisie au clavier, que l'attribut min ne bloque pas. */
   protected readonly date = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, dansLeFutur],
   });
 
+  /** Pourquoi la relance ne peut pas être planifiée, ou null si elle le peut. Le message remplace les commandes. */
   protected readonly raisonIndisponible = computed(() => {
     if (this.estTerminee()) return 'Candidature terminée : aucune relance possible.';
     if (this.statut() === 'Brouillon')
@@ -140,6 +153,7 @@ export class SectionRelance {
     return null;
   });
 
+  /** Recale le champ sur la date enregistrée à chaque changement venu du serveur, sans afficher d'erreur. */
   constructor() {
     effect(() => {
       this.date.setValue(this.dateRelance() ?? '');
@@ -147,6 +161,7 @@ export class SectionRelance {
     });
   }
 
+  /** Marque le champ comme touché pour montrer l'erreur éventuelle, puis émet la date si elle est valide. */
   protected planifier(): void {
     this.date.markAsTouched();
     if (this.date.valid) {

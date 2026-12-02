@@ -5,6 +5,10 @@ import { Observable, catchError, of, throwError } from 'rxjs';
 import { contexteIgnorer404 } from '../http/contexte-http';
 import { CreerOuMettreAJourProfilRequete, IdentifiantRessource, Profil } from '../models/api.models';
 
+/**
+ * Profil unique de l'utilisateur (compétences, expérience, CV). Il est la base du score
+ * de correspondance et du CV adapté : sans lui, ces appels répondent 400.
+ */
 @Injectable({ providedIn: 'root' })
 export class ServiceProfil {
   private readonly http = inject(HttpClient);

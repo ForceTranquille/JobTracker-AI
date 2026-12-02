@@ -35,6 +35,7 @@ export function filtrerParScore(offres: readonly OffreSuggeree[], scoreMin: numb
 
 /** Valeur du filtre « Mode de travail » pour les offres qui ne le précisent pas. */
 export const MODE_NON_PRECISE = 'NonPrecise';
+/** Choix du filtre « Mode de travail » : un mode connu, ou les offres qui n'en précisent aucun. */
 export type FiltreMode = ModeTravail | typeof MODE_NON_PRECISE;
 
 /** Compétences toujours proposées dans le filtre, même si aucune offre chargée ne les mentionne encore. */
@@ -51,6 +52,7 @@ export interface FiltresOffres {
   suiviesSeulement: boolean;
 }
 
+/** Aucun filtre : état initial de la page et cible de « Effacer les filtres ». */
 export const FILTRES_VIDES: FiltresOffres = {
   scoreMin: null,
   competence: null,
@@ -65,8 +67,10 @@ export function nombreFiltresActifs(f: FiltresOffres): number {
   return [f.scoreMin, f.competence, f.mode, f.pays, f.veille].filter((v) => v != null).length + (f.suiviesSeulement ? 1 : 0);
 }
 
+// « + » et « # » font partie du mot : sans eux, « C# » et « C++ » se réduiraient tous deux à « c ».
 const SEPARATEURS = '[^a-z0-9+#]';
 
+/** Minuscules sans accents, pour comparer des compétences écrites de façons différentes. */
 function normaliser(texte: string): string {
   return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-CA').trim();
 }
@@ -83,6 +87,7 @@ export function offreDemande(offre: OffreSuggeree, competence: string): boolean 
   if (offre.competences.some((c) => normaliser(c.nom) === cle)) {
     return true;
   }
+  // Les caractères spéciaux de la compétence (« .NET », « C++ ») sont échappés avant de bâtir l'expression.
   const echappee = cle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|${SEPARATEURS})${echappee}(?=${SEPARATEURS}|$)`).test(normaliser(`${offre.titre}\n${offre.extrait}`));
 }
@@ -93,6 +98,7 @@ export function filtrerOffres(offres: readonly OffreSuggeree[], f: FiltresOffres
     (o) =>
       (f.competence == null || offreDemande(o, f.competence)) &&
       (f.mode == null || (f.mode === MODE_NON_PRECISE ? !o.modeTravail : o.modeTravail === f.mode)) &&
+      // Sans pays connu, l'offre est comptée au Canada, le pays par défaut des recherches.
       (f.pays == null || (o.pays ?? 'ca') === f.pays) &&
       (f.veille == null || (o.nomVeille ?? '') === f.veille) &&
       (!f.suiviesSeulement || o.entrepriseSuivie === true),
@@ -137,6 +143,7 @@ export function memeEmployeur(a: string, b: string): boolean {
       .trim();
   const x = cle(a);
   const y = cle(b);
+  // Un nom contenu dans l'autre suffit : « Desjardins » et « Mouvement Desjardins » vont ensemble.
   return !!x && !!y && (x === y || ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `));
 }
 
@@ -165,8 +172,10 @@ export function pointsFortsPrincipaux(offre: OffreSuggeree, max = 3): string[] {
   return resultat.slice(0, max);
 }
 
+// Un formateur par devise, créé à la première utilisation : Intl.NumberFormat coûte cher à construire.
 const FORMATS_MONNAIE = new Map<string, Intl.NumberFormat>();
 
+/** Montant arrondi au dollar dans la devise de l'offre ; une devise inconnue d'Intl donne un simple nombre. */
 function formaterMontant(montant: number, devise: string): string {
   let format = FORMATS_MONNAIE.get(devise);
   if (!format) {

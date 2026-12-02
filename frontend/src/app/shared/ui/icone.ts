@@ -68,11 +68,14 @@ import { ICONES, NomIcone } from './icones';
   `,
 })
 export class Icone {
+  /** Clé du catalogue ICONES. */
   readonly nom = input.required<NomIcone>();
+  /** Côté en pixels ; limité aux tailles de la grille de conception. */
   readonly taille = input<16 | 20 | 14 | 24>(16);
   /** Nom accessible ; laisser vide pour une icône décorative. */
   readonly libelle = input<string>('');
 
+  /** Formes SVG de l'icône, rendues une à une par le gabarit (pas d'innerHTML, donc rien à assainir). */
   protected readonly noeuds = computed(() => ICONES[this.nom()]);
   /** Trait légèrement affiné en 20 px pour garder la même épaisseur perçue qu'en 16 px. */
   protected readonly epaisseur = computed(() => (this.taille() >= 20 ? 1.75 : 2));

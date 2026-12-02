@@ -5,6 +5,7 @@ import { CarteTableau } from './carte-tableau';
 // Limite de travail en cours (WIP)
 // ---------------------------------------------------------------------------
 
+/** Ce qu'affiche l'en-tête d'une colonne quant à sa limite de travail en cours. */
 export interface EtatLimite {
   /** « 2/5 », ou le simple nombre sans limite. */
   texte: string;
@@ -14,6 +15,10 @@ export interface EtatLimite {
   description: string;
 }
 
+/**
+ * Calcule le compteur d'une colonne. Une limite nulle ou absente (0 compris) veut dire « pas de limite ».
+ * Atteindre la limite n'est pas un dépassement : seule une valeur strictement supérieure est signalée.
+ */
 export function etatLimite(nombre: number, limite: number | null | undefined): EtatLimite {
   const nom = `${nombre} candidature${nombre > 1 ? 's' : ''}`;
   if (!limite) {
@@ -33,6 +38,7 @@ export function etatLimite(nombre: number, limite: number | null | undefined): E
 // Couloirs (swimlanes)
 // ---------------------------------------------------------------------------
 
+/** Rangée horizontale du tableau quand l'option « Couloirs » est activée. */
 export interface Couloir {
   id: 'a-relancer' | 'autres';
   libelle: string;
@@ -55,6 +61,7 @@ export function grouperParCouloir(cartes: readonly CarteTableau[]): Couloir[] {
 // Étiquettes : compétences manquantes du score
 // ---------------------------------------------------------------------------
 
+/** Étiquettes affichées sur une carte, tronquées pour ne pas allonger la carte. */
 export interface Etiquettes {
   visibles: string[];
   /** Nombre d'étiquettes masquées (« +N »). */
@@ -110,6 +117,7 @@ export function idCourt(id: string): string {
   return `#${base.slice(0, 4).toUpperCase()}`;
 }
 
+/** Plage de score d'une carte ; « aucun » quand le score n'a pas encore été calculé. */
 export type PlageScore = 'eleve' | 'moyen' | 'faible' | 'aucun';
 
 /** Barre de couleur des cartes : ≥ 70 élevé, 40 à 69 moyen, < 40 faible (mêmes seuils que niveau-score), sans score neutre. */
@@ -118,6 +126,7 @@ export function plageScoreCarte(valeur: number | null | undefined): PlageScore {
   return valeur >= 70 ? 'eleve' : valeur >= 40 ? 'moyen' : 'faible';
 }
 
+/** Libellés lus par les lecteurs d'écran : la couleur de la barre seule ne suffit pas à transmettre la plage. */
 export const LIBELLES_PLAGE: Record<PlageScore, string> = {
   eleve: 'élevé',
   moyen: 'moyen',

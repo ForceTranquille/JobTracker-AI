@@ -155,12 +155,16 @@ import { ErreurGabarit, remplirGabarit } from './gabarit-cv';
   `,
 })
 export class OngletCv {
+  /** Texte du CV adapté (format léger : titres, puces), ou null s'il n'a pas encore été généré. */
   readonly cv = input<string | null>(null);
+  /** Génération en cours chez le parent. */
   readonly enCours = input(false);
   /** Intitulé du poste, repris dans le nom du fichier. */
   readonly poste = input<string | null>(null);
 
+  /** Demande de génération ou de régénération du CV. */
   readonly generer = output<void>();
+  /** Message d'erreur d'un export, affiché par le parent. Pour un gabarit fautif, il dit quoi corriger. */
   readonly echecExport = output<string>();
 
   private readonly serviceGabarit = inject(ServiceGabaritCv);
@@ -169,6 +173,7 @@ export class OngletCv {
   protected readonly exportWord = signal<'principal' | 'defaut' | null>(null);
   /** Gabarit Word du profil, ou null : l'export utilise alors la mise en page par défaut. */
   protected readonly gabarit = signal<GabaritCv | null>(null);
+  /** CV découpé en blocs (en-tête, sections, puces) : sert à l'aperçu comme aux deux exports. */
   protected readonly blocs = computed(() => analyserCv(this.cv() ?? ''));
 
   constructor() {
@@ -196,6 +201,7 @@ export class OngletCv {
           modele = await firstValueFrom(this.serviceGabarit.telecharger({ silencieux: true }));
         }
       }
+      // Le gabarit a pu être supprimé depuis l'ouverture de l'onglet : on retombe alors sur la mise en page par défaut.
       const blob = modele ? await remplirGabarit(modele, this.blocs()) : await genererDocxCv(this.blocs());
       telecharger(blob, `${nomFichierCv(this.blocs(), this.poste())}.docx`);
     } catch (erreur) {
@@ -209,6 +215,7 @@ export class OngletCv {
     }
   }
 
+  /** Ouvre la boîte d'impression du navigateur avec la mise en page du CV. */
   protected pdf(): void {
     if (!imprimerCv(this.blocs(), nomFichierCv(this.blocs(), this.poste()))) {
       this.echecExport.emit('La fenêtre d’impression a été bloquée par le navigateur.');
