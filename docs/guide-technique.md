@@ -1,6 +1,6 @@
 # Guide technique de JobTracker-AI
 
-La référence complète : modèle du domaine, routes de l'API, calcul du score, frontend, sources d'offres, radar, alertes, Docker et CI. Pour la présentation du projet, voir le [README](../README.md).
+La référence complète : modèle du domaine, routes de l'API, calcul du score, frontend, sources d'offres, radar, alertes, Docker et CI. Pour la présentation du projet, voir le [README](../README.md). Les mentions « étape 10 », « étape 11 » et « étape 12 » renvoient aux étapes de développement de la feuille de route.
 
 ## Sommaire
 
@@ -153,6 +153,26 @@ La couche Infrastructure implémente les ports de l'Application :
 
 - **Persistance EF Core** : `JobTrackerDbContext` (tables `Entreprises`, `OffresEmploi`, `Profils`, `Candidatures`, `EvenementsCandidature`, `OffresSuggerees`, `OffreSuggereeCompetences`), une configuration `IEntityTypeConfiguration` par entité dans `Persistence/Configurations`, les dépôts dans `Persistence/Repositories` et `UnitOfWork` (`SauvegarderAsync` → `SaveChangesAsync`). Les objets valeur sont des types possédés : `Salaire` et `ScoreCorrespondance` dans les colonnes `Salaire_*` et `Score_*` de leur table (les listes du score en JSON), les compétences dans les tables `OffreEmploiCompetences` et `ProfilCompetences`. Les énumérations sont stockées en texte. La configuration reste indépendante du fournisseur : SQL Server pour l'application, SQLite en mémoire pour les tests.
 - **Service d'IA** (`IServiceIa`) : extraction de compétences et génération de texte. Le fournisseur se choisit avec `Ia:Fournisseur` : `Fake` (par défaut, déterministe et hors ligne) ou `Claude` (API Messages d'Anthropic, HttpClient typé).
+
+### Lancer l'API seule
+
+```bash
+dotnet restore
+dotnet build
+dotnet test
+dotnet run --project src/JobTracker.Api
+```
+
+Avant le premier lancement, configurer la clé JWT et le compte (voir [Configuration du compte et de la clé JWT](#configuration-du-compte-et-de-la-clé-jwt)) : sans clé, l'API refuse de démarrer. Elle écoute en HTTPS sur le port 7080 et en HTTP sur le port 5080 ; `--launch-profile http` la lance sur le port 5080 seulement. Vérifier ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
+
+### Projets de tests
+
+| Projet | Rôle |
+|---|---|
+| `tests/JobTracker.Domain.Tests` | Tests unitaires xUnit de la couche Domain. |
+| `tests/JobTracker.Application.Tests` | Tests unitaires xUnit des cas d'utilisation (dépôts factices en mémoire, sans Moq). |
+| `tests/JobTracker.Infrastructure.Tests` | Tests d'intégration xUnit de la persistance (SQLite en mémoire), du service d'IA factice et des messages d'erreur de l'API Claude. |
+| `tests/JobTracker.Api.Tests` | Tests d'intégration de l'API (`WebApplicationFactory`, SQLite en mémoire) : authentification, parcours principal, score et lettre de motivation (IA factice), codes d'erreur, service du frontend compilé (repli vers `index.html` sans masquer les routes `/api`). |
 
 ### Base de données locale (LocalDB)
 
