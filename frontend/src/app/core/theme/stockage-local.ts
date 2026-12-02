@@ -7,6 +7,7 @@ export function lireLocal(cle: string): string | null {
   }
 }
 
+/** Écrit sans jamais lever : en cas d'échec, la valeur vit seulement en mémoire jusqu'au rechargement. */
 export function ecrireLocal(cle: string, valeur: string): void {
   try {
     localStorage.setItem(cle, valeur);

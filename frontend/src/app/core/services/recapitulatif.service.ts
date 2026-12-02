@@ -11,6 +11,7 @@ export class ServiceRecapitulatif {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/recapitulatif';
 
+  /** Récapitulatif calculé à la demande, tel qu'il serait envoyé maintenant. */
   obtenir(options?: OptionsRequete): Observable<Recapitulatif> {
     return this.http.get<Recapitulatif>(this.url, { context: contexteOptions(options) });
   }

@@ -3,6 +3,7 @@
  * Fichier sans dépendance : il est aussi importé par scripts/verifier-contrastes.ts (Node).
  */
 
+/** Couleur sRGB, chaque canal de 0 à 255. */
 export interface Rgb {
   r: number;
   g: number;
@@ -12,6 +13,7 @@ export interface Rgb {
 /** Lit une couleur « #rgb », « #rrggbb » (ou « #rrggbbaa », alpha ignoré). */
 export function lireHex(hex: string): Rgb {
   const brut = hex.trim().replace(/^#/, '');
+  // Forme courte « #rgb(a) » : chaque chiffre est doublé (« #0af » → « #00aaff »).
   const complet =
     brut.length === 3 || brut.length === 4
       ? brut
@@ -32,6 +34,7 @@ export function lireHex(hex: string): Rgb {
 
 /** Luminance relative (WCAG 2.x, sRGB). */
 export function luminance({ r, g, b }: Rgb): number {
+  // Linéarisation sRGB : on retire la correction gamma avant de pondérer les canaux.
   const canal = (valeur: number): number => {
     const c = valeur / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -49,4 +52,5 @@ export function rapportContraste(premier: string, second: string): number {
 
 /** Seuils AA : 4,5:1 pour le texte courant, 3:1 pour le grand texte et les composants d'interface. */
 export const SEUIL_TEXTE = 4.5;
+/** Grand texte (18 pt, ou 14 pt gras) et contours de composants : bordures de champ, anneau de focus, icônes. */
 export const SEUIL_INTERFACE = 3;

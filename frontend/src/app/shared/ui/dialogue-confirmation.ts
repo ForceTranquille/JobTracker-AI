@@ -4,10 +4,13 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Bouton } from './bouton';
 import { Icone } from './icone';
 
+/** Contenu du dialogue de confirmation, passé en DIALOG_DATA. */
 export interface DonneesConfirmation {
   titre: string;
   message: string;
+  /** Verbe d'action précis (« Quitter sans enregistrer ») plutôt qu'un « OK » ambigu. */
   libelleConfirmer: string;
+  /** « Annuler » par défaut. */
   libelleAnnuler?: string;
   /** Action destructive ou irréversible : bouton rouge, icône d'avertissement. */
   danger?: boolean;
@@ -49,6 +52,8 @@ export interface DonneesConfirmation {
   `,
 })
 export class DialogueConfirmation {
+  /** Textes et variante fournis par ServiceConfirmation. */
   protected readonly donnees = inject<DonneesConfirmation>(DIALOG_DATA);
+  /** Fermé avec true (confirmer) ou false (annuler) ; Échap et le fond ferment sans valeur. */
   protected readonly reference = inject<DialogRef<boolean>>(DialogRef);
 }

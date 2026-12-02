@@ -87,6 +87,8 @@ export class ServiceAuthentification {
       return;
     }
     this.session.set(session);
+    // Au-delà de ~24,8 jours, setTimeout déborde et se déclencherait aussitôt, ce qui fermerait
+    // une session valide : on n'arme alors aucune minuterie.
     const delai = Date.parse(session.expireLeUtc) - Date.now();
     if (delai <= DELAI_MAX_MINUTERIE) {
       this.minuterieExpiration = setTimeout(() => this.effacerSession(), delai);
@@ -105,6 +107,7 @@ function lireSessionStockee(): ReponseConnexion | null {
     if (!brut) {
       return null;
     }
+    // Valeur modifiable à la main dans les outils du navigateur : on vérifie la forme avant de s'y fier.
     const valeur = JSON.parse(brut) as Partial<ReponseConnexion>;
     return typeof valeur.jeton === 'string' && typeof valeur.expireLeUtc === 'string'
       ? { jeton: valeur.jeton, expireLeUtc: valeur.expireLeUtc }

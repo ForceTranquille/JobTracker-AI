@@ -9,10 +9,12 @@ import { EntrepriseSuivie, IdentifiantRessource, PaysRecherche, Veille, VeilleRe
 export class ServiceVeilles {
   private readonly http = inject(HttpClient);
 
+  /** Veilles personnalisées, actives ou non ; la collecte du matin n'exécute que les actives. */
   lister(): Observable<Veille[]> {
     return this.http.get<Veille[]>('/api/veilles');
   }
 
+  /** Pays proposés dans le formulaire, avec les sources configurées qui les couvrent. */
   listerPays(): Observable<PaysRecherche[]> {
     return this.http.get<PaysRecherche[]>('/api/veilles/pays');
   }
@@ -32,6 +34,7 @@ export class ServiceVeilles {
     return this.http.delete<void>(`/api/veilles/${id}`);
   }
 
+  /** Entreprises dont les offres sont cherchées à chaque collecte, dans les pays des veilles actives. */
   listerEntreprisesSuivies(): Observable<EntrepriseSuivie[]> {
     return this.http.get<EntrepriseSuivie[]>('/api/entreprises-suivies');
   }
