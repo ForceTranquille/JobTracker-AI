@@ -2,7 +2,8 @@
 
 # JobTracker-AI
 
-**Le tableau de bord d'une recherche d'emploi menée sérieusement.**
+**Le tableau de bord de ma recherche d'emploi : offres, candidatures, relances et radar d'embauche.**
+
 Les offres arrivent chaque matin, déjà classées selon le profil. Chaque candidature a son score, sa lettre, son CV adapté et sa relance. Le radar montre quelles entreprises embauchent dans une région, et qui on y connaît.
 
 [![CI](https://github.com/ForceTranquille/JobTracker-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/ForceTranquille/JobTracker-AI/actions/workflows/ci.yml)
@@ -38,13 +39,9 @@ Les offres arrivent chaque matin, déjà classées selon le profil. Chaque candi
 
 ## Pourquoi ce projet
 
-Chercher un emploi de développeur, c'est vite trois onglets de sites d'offres, un tableur de suivi, des lettres réécrites à la main et des relances oubliées. JobTracker-AI regroupe tout au même endroit et répond chaque matin à trois questions :
+Chercher un emploi de développeur, c'est vite trois onglets de sites d'offres, un tableur de suivi, des lettres réécrites à la main et des relances oubliées. JobTracker-AI regroupe tout au même endroit. Chaque matin, l'application dit quelles offres valent la peine (collectées pendant la nuit et triées selon le profil), ce qu'il reste à faire (relances dues, étapes prévues, meilleures offres sans candidature) et où frapper ensuite : le radar d'embauche montre les entreprises qui recrutent dans une région, leur tendance, les contrats publics qu'elles viennent d'obtenir et les personnes qu'on y connaît.
 
-1. **Quelles offres valent la peine aujourd'hui ?** Elles sont collectées pendant la nuit et triées selon leur correspondance avec le profil.
-2. **Qu'est-ce que je dois faire aujourd'hui ?** Les relances dues, les étapes prévues et les meilleures offres encore sans candidature, dans un récapitulatif.
-3. **Où frapper ensuite ?** Le radar d'embauche montre les entreprises qui recrutent dans une région, leur tendance, les contrats publics qu'elles viennent d'obtenir et les personnes qu'on y connaît.
-
-J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger (Europe, Maroc, pays du Golfe). Elle s'utilise tous les jours.
+J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger (Europe, Maroc, pays du Golfe). Je m'en sers tous les jours.
 
 ## Fonctionnalités
 
@@ -88,6 +85,7 @@ flowchart TB
         Infra["Infrastructure<br/>EF Core, clients HTTP, collecte quotidienne"]
         Api --> App --> Dom
         Infra --> App
+        Api -. "injection des dépendances" .-> Infra
     end
     subgraph Externes["Services externes"]
         direction LR
@@ -110,7 +108,7 @@ flowchart TB
 
 ## Le cœur : un score explicable
 
-Le score n'est **pas** demandé à l'IA. Il est calculé dans le domaine, ce qui le rend déterministe, testable, gratuit, et surtout explicable : chaque point perdu correspond à un manque affiché à l'écran. L'IA sert seulement à lire l'offre et à rédiger.
+Le score n'est **pas** demandé à l'IA. Il est calculé dans le domaine : même résultat à chaque fois, couvert par des tests, sans coût d'API. Surtout, chaque point perdu correspond à un manque affiché à l'écran. L'IA sert seulement à lire l'offre et à rédiger.
 
 | Part | Poids | Calcul |
 |---|---|---|
@@ -146,20 +144,20 @@ Pour reconnaître une même compétence écrite de deux façons, les noms sont d
 
 | Choix | Pourquoi |
 |---|---|
-| Score calculé dans le domaine, sans IA | Résultat identique à chaque calcul, couvert par des tests, sans coût d'API, et chaque point se justifie. |
+| Score calculé dans le domaine, sans IA | Le score doit pouvoir se justifier point par point, ce qu'un modèle ne garantit pas. |
 | Service d'IA factice par défaut | L'application et tous les tests tournent hors ligne et sans clé. Le fournisseur Claude s'active par configuration. |
 | MediatR figé en 12.5.0 | C'est la dernière version sous licence Apache-2.0 : les suivantes sont commerciales. |
 | Un seul déployable | L'API sert l'application Angular : même origine, pas de CORS en production, une seule image Docker. |
 | `TimeProvider` et date passée en paramètre | Les règles qui dépendent du jour (relances, retards, collecte) se testent sans horloge réelle. |
 | SQLite en mémoire pour les tests d'intégration | Les vraies requêtes EF Core s'exécutent, en quelques secondes et sans serveur. |
-| Système de conception maison plutôt qu'Angular Material | Une interface sobre dans l'esprit d'Apple, et un bundle initial ramené de 564 à 489 kB. |
+| Système de conception maison plutôt que les composants Angular Material (seules les notifications l'utilisent encore) | Une interface sobre dans l'esprit d'Apple, et un bundle initial ramené de 564 à 489 kB. |
 | Gabarit Word rempli dans le navigateur (docxtemplater) | Le CV garde exactement la mise en page de l'utilisateur : coordonnées, photo, couleurs et polices. La bibliothèque n'est chargée qu'au moment de l'export. |
 | Uniquement des sources ouvertes ou officielles | Adzuna, Jooble et le SEAO (CC BY 4.0). Le Registre des entreprises du Québec a été écarté, car sa licence interdit l'usage commercial. |
 
 ## Sécurité
 
-- **Fermé par défaut** : tous les contrôleurs exigent un jeton JWT, même si un `[Authorize]` est oublié ; seule la connexion est anonyme, et un test le vérifie route par route.
-- **Connexion protégée** : mot de passe haché (PBKDF2 d'ASP.NET Core Identity), essais limités à 10 par minute et par adresse, et à 60 au total, avec `Retry-After`.
+- **Fermé par défaut** : tous les contrôleurs exigent un jeton JWT, même si un `[Authorize]` est oublié ; seules la connexion et la route `/health` sont anonymes, et un test le vérifie route par route.
+- **Connexion protégée** : mot de passe haché (PBKDF2 d'ASP.NET Core Identity), essais limités à 10 par minute et par adresse, et à 60 par minute toutes adresses confondues, avec `Retry-After`.
 - **Aucun secret versionné** : clés JWT, Claude, Adzuna, Jooble et SMTP dans les secrets utilisateur ou les variables d'environnement. Les URL qui contiennent une clé ne sont jamais journalisées ni reprises dans un message d'erreur.
 - **En-têtes stricts** sur toutes les réponses, erreurs comprises : Content-Security-Policy, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, HSTS hors développement.
 - **Injection de consignes** : le texte d'une offre est transmis au modèle comme une donnée non fiable, entre balises, et ces balises sont retirées du texte pour qu'il ne puisse pas en sortir.
@@ -170,7 +168,7 @@ Pour reconnaître une même compétence écrite de deux façons, les noms sont d
 
 | | |
 |---|---|
-| **Tests backend** | 336 tests xUnit : domaine, cas d'utilisation, persistance (SQLite), API de bout en bout (`WebApplicationFactory`). |
+| **Tests backend** | 336 méthodes de test xUnit (bien plus de cas avec les `[Theory]`) : domaine, cas d'utilisation, persistance (SQLite), API de bout en bout (`WebApplicationFactory`). |
 | **Tests frontend** | 229 tests Vitest : services, orchestration, filtres, gabarit Word, palette de commandes. |
 | **Accessibilité** | WCAG 2.2 AA : pages vérifiées par axe-core dans les tests, contrastes de 138 paires de couleurs vérifiés par script, alternative clavier au glisser-déposer. |
 | **Intégration continue** | À chaque push : build et tests .NET, contrôle des migrations en attente, tests et build Angular, puis image Docker testée (santé, 401 sans jeton, utilisateur non root). |
@@ -225,5 +223,5 @@ Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des off
 
 ## Auteur
 
-**Rabi Marhoum** · développeur Full Stack .NET / Angular, Sainte-Julienne (Québec)
+**Rabi Marhoum**, développeur Full Stack .NET / Angular, Sainte-Julienne (Québec)<br>
 [GitHub](https://github.com/ForceTranquille) · [Portfolio](https://forcetranquille.github.io)
