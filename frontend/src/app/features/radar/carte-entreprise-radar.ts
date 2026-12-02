@@ -9,6 +9,7 @@ import { Icone } from '../../shared/ui/icone';
 import { dateCourte, echeance } from './etapes-radar';
 import { libelleContacts, libelleContrat, lienCarrieres, lienRecruteur, lienRelations, libelleOffres, tendance } from './liens-radar';
 
+// Compteur partagé par toutes les cartes, pour des identifiants de titre uniques dans la page.
 let compteurCartes = 0;
 
 /** Ce qu'affiche une carte, qu'elle vienne d'une recherche ou de la liste des favoris. */
@@ -206,7 +207,9 @@ export interface CarteRadar {
   `,
 })
 export class CarteEntrepriseRadar {
+  /** Données à afficher, déjà mises en forme par la page (résultat de recherche ou favori). */
   readonly entreprise = input.required<CarteRadar>();
+  /** Ajout aux favoris en cours : le bouton affiche son indicateur et refuse un deuxième clic. */
   readonly ajoutEnCours = input(false);
   /** Relations LinkedIn qui travaillent dans l'entreprise. */
   readonly contacts = input<ContactLinkedIn[]>([]);
@@ -219,25 +222,36 @@ export class CarteEntrepriseRadar {
 
   /** Identifiant unique du titre (les noms arabes, ou la même entreprise dans les deux onglets, ne collisionnent pas). */
   protected readonly idTitre = `radar-carte-${++compteurCartes}`;
+  /** « 7 offres actives », ou « Offres non vérifiées » quand le nombre est inconnu. */
   protected readonly offres = computed(() => libelleOffres(this.entreprise().nombreOffres));
+  /** Tendance des offres depuis la dernière recherche ; null cache l'indicateur. */
   protected readonly evolution = computed(() => tendance(this.entreprise().tendance));
+  /** Recherche LinkedIn des recruteurs de l'entreprise. */
   protected readonly recruteur = computed(() => lienRecruteur(this.entreprise().nom));
+  /** Recherche LinkedIn des relations de 1er niveau liées à l'entreprise. */
   protected readonly relations = computed(() => lienRelations(this.entreprise().nom));
+  /** Page carrières notée sur la fiche, sinon une recherche web. */
   protected readonly carrieres = computed(() => lienCarrieres(this.entreprise().nom, this.entreprise().siteCarrieres));
+  /** « Vous connaissez … » ; null s'il n'y a aucune relation connue. */
   protected readonly texteContacts = computed(() => libelleContacts(this.contacts(), this.entreprise().nom));
+  /** Phrase du contrat public, vide sans contrat (le bloc n'est alors pas affiché). */
   protected readonly texteContrat = computed(() => {
     const c = this.contrat();
     return c ? libelleContrat(c, this.entreprise().nom) : '';
   });
 
+  /** Échéance de la prochaine étape ; en retard, la ligne passe en ton d'avertissement. */
   protected readonly delai = computed(() => echeance(this.entreprise().prochaineEtape?.le));
+  /** « le 2 déc. » pour la prochaine étape. */
   protected readonly dateProchaine = computed(() => {
     const le = this.entreprise().prochaineEtape?.le;
     if (!le) return '';
+    // Date construite en heure locale : new Date('2026-12-02') serait minuit UTC, donc la veille au Québec.
     const [a, m, j] = le.split('-').map(Number);
     return `le ${dateCourte(new Date(a, m - 1, j))}`;
   });
 
+  /** Libellé lisible du statut, pour la pastille. */
   protected libelleStatut(statut: StatutRadar): string {
     return LIBELLES_STATUT_RADAR[statut];
   }

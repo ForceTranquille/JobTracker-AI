@@ -22,6 +22,7 @@ export const LIBELLES_PAYS: Readonly<Record<string, string>> = {
   om: 'Oman',
 };
 
+/** Noms français des régions qui regroupent les pays dans le sélecteur des veilles. */
 export const LIBELLES_REGION: Readonly<Record<RegionPays, string>> = {
   AmeriqueDuNord: 'Amérique du Nord',
   Europe: 'Europe',
@@ -31,6 +32,7 @@ export const LIBELLES_REGION: Readonly<Record<RegionPays, string>> = {
 
 /** « Maroc » pour « ma » ; le code en majuscules s'il est inconnu. */
 export function libellePays(code: string | null | undefined): string {
+  // Une veille sans pays est cherchée au Canada, le pays par défaut de l'application.
   if (!code) {
     return 'Canada';
   }

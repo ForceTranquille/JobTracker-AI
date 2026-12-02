@@ -70,6 +70,7 @@ export const VILLES_RADAR = VILLES_PAR_PAYS['ca'];
 /** Pays proposés dans la recherche (les plus utiles en premier). */
 const PAYS_RADAR = ['ca', 'us', 'fr', 'be', 'ch', 'ma', 'ae', 'sa', 'qa'];
 
+/** Où en est la recherche : rien de lancé, en cours, terminée ou en échec. */
 type Etat = 'attente' | 'recherche' | 'resultats' | 'erreur';
 
 /**
@@ -102,6 +103,10 @@ export class PageRadar {
   protected readonly villes = signal<readonly string[]>(VILLES_PAR_PAYS['ca']);
   /** Sources d'offres par pays (null tant qu'elles ne sont pas connues : aucun pays n'est alors signalé). */
   private readonly sourcesParPays = signal<ReadonlyMap<string, readonly string[]> | null>(null);
+  /**
+   * Pays du sélecteur, avec leur libellé. « sansSource » n'est vrai que si la liste des sources est connue et
+   * vide pour ce pays : sans réponse de l'API, mieux vaut ne rien signaler que se tromper.
+   */
   protected readonly pays = computed(() =>
     PAYS_RADAR.map((code) => ({
       code,
@@ -109,6 +114,7 @@ export class PageRadar {
       sansSource: this.sourcesParPays()?.get(code)?.length === 0,
     })),
   );
+  /** Région de chaque pays (« Maghreb », « Golfe »…), qui dit quelle source d'offres il faut configurer. */
   private readonly regionsParPays = signal<ReadonlyMap<string, string>>(new Map());
   /** Pays choisi dans le formulaire (initialisé avec sa valeur dans le constructeur). */
   protected readonly paysChoisi = signal('');
@@ -127,37 +133,58 @@ export class PageRadar {
   });
   /** La CNP est canadienne : ailleurs, le métier est cherché avec les intitulés du pays, sans code. */
   protected readonly auCanada = computed(() => this.paysChoisi() === 'ca');
+  /** Langue des intitulés de poste utilisés pour la recherche hors Canada, rappelée sous le champ métier. */
   protected readonly langueOffres = computed(() =>
     ['fr', 'be', 'ch', 'lu', 'ma'].includes(this.paysChoisi()) ? 'en français' : 'en anglais',
   );
   /** Le pays choisi n'a aucune source d'offres : la recherche ne trouverait rien. */
   protected readonly paysSansSource = computed(() => this.pays().find((p) => p.code === this.paysChoisi())?.sansSource ?? false);
+  /** Libellés des statuts, exposés au gabarit. */
   protected readonly libellesStatut = LIBELLES_STATUT_RADAR;
 
   /** Onglet affiché : « recherche » ou « favoris ». */
   protected readonly onglet = signal('recherche');
+  /** État de la recherche, qui choisit entre squelette, résultats, message d'erreur et écran d'accueil. */
   protected readonly etat = signal<Etat>('attente');
+  /** Message de la dernière recherche échouée (texte de l'API quand il y en a un). */
   protected readonly erreur = signal<string | null>(null);
+  /** Codes CNP proposés dans le sélecteur de métier, chargés une fois depuis l'API. */
   protected readonly codesCnp = signal<CodeCnp[]>([]);
+  /** Dernière recherche reçue ; elle reste affichée pendant qu'on passe d'un onglet à l'autre. */
   protected readonly resultat = signal<RechercheRadar | null>(null);
+  /** Entreprises gardées sous le radar ; null tant que la première lecture n'est pas revenue. */
   protected readonly favoris = signal<EntrepriseRadar[] | null>(null);
+  /** La lecture des favoris a échoué : l'onglet propose de réessayer. */
   protected readonly erreurFavoris = signal(false);
+  /**
+   * Noms des entreprises en train d'être ajoutées, pour désactiver leur bouton « Garder » et éviter un doublon.
+   */
   protected readonly ajoutsEnCours = signal<ReadonlySet<string>>(new Set());
+  /** Statut choisi dans les filtres de « Mes entreprises ». */
   protected readonly filtreStatut = signal<StatutRadar | 'tous'>('tous');
 
   /** Relations LinkedIn et contrats publics par entreprise (clé : nom en minuscules). */
   protected readonly contactsParNom = signal<ReadonlyMap<string, ContactLinkedIn[]>>(new Map());
+  /** Contrat public le plus récent connu par entreprise (clé : nom en minuscules). */
   protected readonly contratsParNom = signal<ReadonlyMap<string, ContratPublic>>(new Map());
+  /**
+   * Pourquoi la source des contrats publics n'a pas répondu ; null si tout va bien ou si le signal est coupé.
+   */
   protected readonly erreurContrats = signal<string | null>(null);
+  /** Nombre de relations LinkedIn importées et date de l'import ; null tant qu'il n'est pas connu. */
   protected readonly resumeContacts = signal<ResumeContacts | null>(null);
+  /** Import de Connections.csv en cours (bouton occupé). */
   protected readonly importContacts = signal(false);
+  /** Erreur d'import affichée sous le bouton, à côté du champ concerné plutôt qu'en notification. */
   protected readonly messageContacts = signal<string | null>(null);
   /** Noms déjà demandés, un ensemble par signal : les relations ne sont demandées qu'une fois le résumé connu. */
   private readonly nomsContacts = new Set<string>();
+  /** Noms dont les contrats publics ont déjà été demandés (en minuscules). */
   private readonly nomsContrats = new Set<string>();
   /** Change à chaque import ou suppression : une réponse de relations arrivée après est ignorée. */
   private generationContacts = 0;
 
+  /** Critères de recherche ; par défaut, développeurs de logiciels (CNP 21232) à Montréal. */
   protected readonly formulaire = this.fb.group({
     lieu: ['Montréal'],
     codeCnp: ['21232'],
@@ -165,6 +192,7 @@ export class PageRadar {
     pays: ['ca'],
   });
 
+  /** Onglets de la page ; celui des favoris affiche leur nombre une fois la liste chargée. */
   protected readonly onglets = computed<Onglet[]>(() => [
     { id: 'recherche', libelle: 'Rechercher' },
     { id: 'favoris', libelle: 'Mes entreprises', compteur: this.favoris()?.length ?? null },
@@ -201,6 +229,10 @@ export class PageRadar {
     ];
   });
 
+  /**
+   * Favoris filtrés par statut, triés par avancement de la démarche (ORDRE_STATUTS) puis par nom, et mis en
+   * forme pour la carte avec la prochaine et la dernière étape.
+   */
   protected readonly favorisAffiches = computed<{ favori: EntrepriseRadar; carte: CarteRadar }[]>(() => {
     const filtre = this.filtreStatut();
     return (this.favoris() ?? [])
@@ -246,6 +278,7 @@ export class PageRadar {
           this.sourcesParPays.set(new Map(liste.map((p) => [p.code, p.sources])));
           this.regionsParPays.set(new Map(liste.map((p) => [p.code, p.region])));
         },
+        // Une erreur laisse les sources à null : aucun pays n'est marqué « sans source » sur une simple panne.
         error: () => undefined,
       });
     // Lien direct vers une fiche (« ?fiche=… », depuis le récapitulatif du tableau de bord).
@@ -269,6 +302,7 @@ export class PageRadar {
       const villes = VILLES_PAR_PAYS[pays] ?? [];
       this.villes.set(villes);
       const lieu = this.formulaire.controls.lieu.value.trim();
+      // Une ville inconnue de toutes les listes est gardée : on ne retire que celle d'un autre pays.
       const ailleurs = Object.entries(VILLES_PAR_PAYS).some(([code, liste]) => code !== pays && liste.includes(lieu));
       if (lieu && ailleurs && !villes.includes(lieu)) {
         this.formulaire.controls.lieu.setValue('');
@@ -276,7 +310,13 @@ export class PageRadar {
     });
   }
 
+  /**
+   * Relit les favoris. Seule la réponse à la demande la plus récente est retenue : un rechargement lancé après
+   * un ajout ne doit pas être écrasé par une réponse plus lente partie avant.
+   * @param apres exécuté une fois la liste à jour (ouvrir une fiche, par exemple), jamais en cas d'erreur.
+   */
   protected chargerFavoris(apres?: () => void): void {
+    // Chaque appel prend un numéro ; une réponse qui n'a pas le dernier numéro est périmée.
     const demande = ++this.demandeFavoris;
     this.erreurFavoris.set(false);
     this.service
@@ -295,6 +335,10 @@ export class PageRadar {
       });
   }
 
+  /**
+   * Lance la recherche avec les critères du formulaire. Requête silencieuse : l'erreur est affichée dans la
+   * page plutôt qu'en notification, puisque c'est elle qu'on attend.
+   */
   protected rechercher(): void {
     const v = this.formulaire.getRawValue();
     this.paysCherche.set(v.pays);
@@ -302,6 +346,7 @@ export class PageRadar {
     this.erreur.set(null);
     this.service
       .rechercher(
+        // Un champ vide part à null : sans métier ni secteur, l'API cherche des intitulés généraux.
         { lieu: v.lieu.trim() || null, pays: v.pays, secteur: v.secteur.trim() || null, codeCnp: v.codeCnp || null },
         { silencieux: true },
       )
@@ -323,6 +368,10 @@ export class PageRadar {
       });
   }
 
+  /**
+   * Garde une entreprise des résultats sous le radar. La ville et le secteur sont tronqués à 100 caractères, la
+   * longueur maximale d'EntrepriseRadar côté API ; à défaut de lieu saisi, on prend le premier lieu des offres.
+   */
   protected garder(resultat: ResultatRadar): void {
     const v = this.formulaire.getRawValue();
     const ville = (v.lieu.trim() || resultat.lieux[0] || '').slice(0, 100) || null;
@@ -375,6 +424,10 @@ export class PageRadar {
     });
   }
 
+  /**
+   * Ouvre la fiche d'un favori et répercute ce qu'elle renvoie (enregistrement, actualisation ou suppression) à
+   * la fois dans la liste des favoris et dans les résultats de recherche.
+   */
   private afficherFiche(favori: EntrepriseRadar): void {
     this.dialogue
       .open<ResultatFiche, EntrepriseRadar>(DialogueFicheRadar, {
@@ -412,14 +465,17 @@ export class PageRadar {
       });
   }
 
+  /** Relations LinkedIn connues dans l'entreprise (clé en minuscules, pour ignorer la casse). */
   protected contactsDe(nom: string): ContactLinkedIn[] {
     return this.contactsParNom().get(nom.toLowerCase()) ?? [];
   }
 
+  /** Contrat public récent de l'entreprise, s'il y en a un. */
   protected contratDe(nom: string): ContratPublic | null {
     return this.contratsParNom().get(nom.toLowerCase()) ?? null;
   }
 
+  /** Date relative (« il y a 3 j ») de l'import des relations. */
   protected quand(date: string): string {
     return dateRelative(date);
   }
@@ -459,12 +515,14 @@ export class PageRadar {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (liste) =>
+          // Un import ou une suppression survenu pendant la requête rend la réponse périmée : on l'ignore.
           generation === this.generationContacts &&
           this.contactsParNom.update((carte) => {
             const copie = new Map(carte);
             liste.forEach((e) => copie.set(e.nom.toLowerCase(), e.contacts));
             return copie;
           }),
+        // En cas d'échec, les noms redeviennent « à demander » pour un prochain essai.
         error: () => generation === this.generationContacts && nouveaux.forEach((n) => this.nomsContacts.delete(n.toLowerCase())),
       });
   }
@@ -476,6 +534,10 @@ export class PageRadar {
     this.contactsParNom.set(new Map());
   }
 
+  /**
+   * Contrats publics récents des entreprises (une seule demande par nom). En cas d'échec, les noms sont oubliés
+   * pour être redemandés au prochain affichage.
+   */
   private chargerContrats(noms: readonly string[]): void {
     const nouveaux = this.nouveauxNoms(noms, this.nomsContrats);
     if (nouveaux.length === 0) return;
@@ -487,6 +549,7 @@ export class PageRadar {
           this.erreurContrats.set(signal.desactive ? null : signal.erreur);
           this.contratsParNom.update((carte) => {
             const copie = new Map(carte);
+            // Seul le premier contrat de chaque entreprise est gardé, c'est lui que la carte affiche.
             signal.entreprises.forEach((e) => e.contrats[0] && copie.set(e.nom.toLowerCase(), e.contrats[0]));
             return copie;
           });
@@ -509,6 +572,7 @@ export class PageRadar {
       });
   }
 
+  /** Ouvre le sélecteur de fichier caché après avoir effacé l'ancien message d'erreur. */
   protected choisirContacts(selecteur: HTMLInputElement): void {
     this.messageContacts.set(null);
     selecteur.click();
@@ -518,6 +582,7 @@ export class PageRadar {
   protected fichierContacts(evenement: Event): void {
     const champ = evenement.target as HTMLInputElement;
     const fichier = champ.files?.[0];
+    // Vider le champ permet de réimporter le même fichier ensuite (sinon « change » ne se déclenche pas).
     champ.value = '';
     if (!fichier) return;
     if (!fichier.name.toLowerCase().endsWith('.csv')) {
@@ -544,6 +609,9 @@ export class PageRadar {
       });
   }
 
+  /**
+   * Supprime toutes les relations importées, après confirmation ; Connections.csv peut être réimporté ensuite.
+   */
   protected supprimerContacts(): void {
     const n = this.resumeContacts()?.nombre ?? 0;
     this.confirmation
@@ -565,10 +633,12 @@ export class PageRadar {
       });
   }
 
+  /** Vrai pendant l'ajout de cette entreprise aux favoris. */
   protected enAjout(nom: string): boolean {
     return this.ajoutsEnCours().has(nom);
   }
 
+  /** Retire l'entreprise des ajouts en cours, que l'ajout ait réussi ou non. */
   private retirerAjout(nom: string): void {
     this.ajoutsEnCours.update((s) => {
       const copie = new Set(s);
@@ -581,6 +651,7 @@ export class PageRadar {
 /** Dernière étape notée à la main (« CV envoyé, il y a 3 j »), pour la carte du favori. */
 function derniereEtape(favori: EntrepriseRadar): string | null {
   const derniere = (favori.evenements ?? [])
+    // Les changements de statut automatiques ne comptent pas : seules les étapes notées à la main.
     .filter((e) => !e.automatique)
     .reduce<EvenementRadar | null>((max, e) => (!max || e.survenuLeUtc > max.survenuLeUtc ? e : max), null);
   return derniere ? `${titreEtape(derniere)}, ${dateRelative(derniere.survenuLeUtc)}` : null;

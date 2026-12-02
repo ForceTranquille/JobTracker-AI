@@ -33,6 +33,7 @@ import { ChampEntreprise } from '../candidatures/creation/champ-entreprise';
 import { MOTIF_URL } from '../../shared/motifs';
 import { ChoixEntreprise } from '../candidatures/creation/service-creation-candidature';
 
+/** Validateur de groupe : le salaire minimum ne peut pas dépasser le maximum (l'un ou l'autre peut manquer). */
 function salaireCoherent(groupe: AbstractControl): ValidationErrors | null {
   const min = groupe.get('salaireMinimum')?.value as number | null;
   const max = groupe.get('salaireMaximum')?.value as number | null;
@@ -66,12 +67,18 @@ export class PageFormulaireOffre {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
 
+  /** Types d'emploi proposés dans le sélecteur. */
   protected readonly typesEmploi = TYPES_EMPLOI;
+  /** Modes de travail proposés dans le sélecteur. */
   protected readonly modesTravail = MODES_TRAVAIL;
+  /** Entreprises existantes, triées par nom, pour l'autocomplétion du champ entreprise. */
   protected readonly entreprises = signal<Entreprise[]>([]);
+  /** Enregistrement en cours ; reste vrai jusqu'à la navigation vers l'offre créée. */
   protected readonly envoi = signal(false);
+  /** Le formulaire a été soumis : les erreurs s'affichent même sur les champs pas encore visités. */
   protected readonly soumis = signal(false);
 
+  /** Champs de l'offre ; les longueurs maximales suivent celles de l'API. Par défaut : temps plein, hybride. */
   protected readonly formulaire = this.fb.group(
     {
       titre: ['', [Validators.required, Validators.maxLength(200)]],
@@ -96,6 +103,10 @@ export class PageFormulaireOffre {
       );
   }
 
+  /**
+   * Message d'erreur à afficher sous le champ, ou null tant qu'il n'a pas été visité et que le formulaire n'a
+   * pas été soumis. L'incohérence des salaires est rapportée sous le maximum.
+   */
   protected erreur(nom: keyof typeof this.formulaire.controls): string | null {
     const c = this.formulaire.controls[nom] as AbstractControl;
     if (!(c.touched || this.soumis())) return null;
@@ -121,6 +132,11 @@ export class PageFormulaireOffre {
     return 'Valeur invalide.';
   }
 
+  /**
+   * Enregistre l'offre. Une entreprise saisie qui n'existe pas encore est d'abord créée, puis l'offre l'est
+   * avec son identifiant. Si le formulaire est invalide, une annonce et le focus sur le premier champ fautif
+   * guident l'utilisateur.
+   */
   protected soumettre(): void {
     this.soumis.set(true);
     if (this.formulaire.invalid) {
@@ -130,6 +146,7 @@ export class PageFormulaireOffre {
       return;
     }
     const v = this.formulaire.getRawValue();
+    // Aucun choix de devise dans le formulaire : les offres saisies à la main sont en dollars canadiens.
     const salaire: Salaire | null =
       v.salaireMinimum !== null || v.salaireMaximum !== null
         ? { minimum: v.salaireMinimum, maximum: v.salaireMaximum, devise: 'CAD' }

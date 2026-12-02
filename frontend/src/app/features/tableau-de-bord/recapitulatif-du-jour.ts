@@ -29,12 +29,14 @@ interface ChoseAFaire {
   score?: number;
 }
 
+/** Groupe de la liste (« Relances », « Radar d'embauche »…), affiché seulement s'il contient quelque chose. */
 interface Groupe {
   cle: string;
   titre: string;
   elements: ChoseAFaire[];
 }
 
+// « 1 jour » ou « 3 jours ».
 const jours = (n: number) => (n > 1 ? `${n} jours` : '1 jour');
 
 /**
@@ -121,10 +123,14 @@ export class RecapitulatifDuJour {
   private readonly notifications = inject(ServiceNotifications);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** Récapitulatif reçu de l'API ; null pendant le chargement. */
   protected readonly recapitulatif = signal<Recapitulatif | null>(null);
+  /** Le chargement a échoué : un lien « Réessayer » remplace la liste. */
   protected readonly erreur = signal(false);
+  /** Envoi du récapitulatif en cours. */
   protected readonly envoi = signal(false);
 
+  /** Sous-titre de la carte : le nombre de choses à faire, sinon le rappel de l'envoi automatique. */
   protected readonly description = computed(() => {
     const r = this.recapitulatif();
     if (!r) return '';
@@ -133,6 +139,10 @@ export class RecapitulatifDuJour {
     return `${n} ${n > 1 ? 'choses' : 'chose'} à faire, la plus urgente en premier`;
   });
 
+  /**
+   * Choses à faire, regroupées dans l'ordre de priorité. Est urgent : une relance ou une étape du radar en
+   * retard, un brouillon qui attend depuis trois jours ou plus. Les offres ne le sont jamais.
+   */
   protected readonly groupes = computed<Groupe[]>(() => {
     const r = this.recapitulatif();
     if (!r) return [];
@@ -160,6 +170,7 @@ export class RecapitulatifDuJour {
           detail: e.joursDeRetard === 0 ? 'Prévue aujourd’hui' : `En retard de ${jours(e.joursDeRetard)}`,
           urgent: e.joursDeRetard > 0,
           lien: '/radar',
+          // ?fiche= ouvre directement la fiche du favori dans la page Radar.
           parametres: { fiche: e.favoriId },
         })),
       },
@@ -202,6 +213,7 @@ export class RecapitulatifDuJour {
     this.charger();
   }
 
+  /** Charge le récapitulatif ; requête silencieuse, l'échec s'affiche dans la carte. */
   protected charger(): void {
     this.erreur.set(false);
     this.service
@@ -210,6 +222,10 @@ export class RecapitulatifDuJour {
       .subscribe({ next: (r) => this.recapitulatif.set(r), error: () => this.erreur.set(true) });
   }
 
+  /**
+   * Envoie le récapitulatif tout de suite et met la carte à jour avec la version envoyée. Un envoi réussi sur
+   * certains canaux seulement donne un avertissement qui nomme ceux qui ont échoué.
+   */
   protected envoyer(): void {
     this.envoi.set(true);
     this.service

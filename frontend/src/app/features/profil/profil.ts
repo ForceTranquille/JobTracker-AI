@@ -32,8 +32,10 @@ import { Icone } from '../../shared/ui/icone';
 import { Squelette } from '../../shared/ui/squelette';
 import { GabaritCvProfil } from './gabarit-cv-profil';
 
+/** État du chargement du profil. */
 type Etat = 'chargement' | 'pret' | 'erreur';
 
+/** Ligne de compétence du FormArray : nom et années d'expérience. */
 type FormulaireCompetence = FormGroup<{
   nom: FormControl<string>;
   anneesExperience: FormControl<number>;
@@ -61,15 +63,25 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
   private readonly injecteur = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** État du chargement : squelette, formulaire ou erreur avec « Réessayer ». */
   protected readonly etat = signal<Etat>('chargement');
+  /** Enregistrement en cours ; la garde de navigation ne bloque pas pendant ce temps. */
   protected readonly envoi = signal(false);
+  /** Un profil existe déjà côté API (sinon la page invite à le créer). */
   protected readonly existe = signal(false);
+  /** Le formulaire a été soumis : les erreurs s'affichent même sur les champs pas encore visités. */
   protected readonly soumis = signal(false);
   /** Index de la compétence en cours de modification dans l'éditeur, ou null pour un ajout. */
   protected readonly indexEdition = signal<number | null>(null);
+  /** Erreur de l'éditeur de compétence (nom manquant, doublon, années hors limites). */
   protected readonly erreurCompetence = signal<string | null>(null);
+  // Dernière version enregistrée, pour que « Annuler les modifications » y revienne sans relire l'API.
   private profilCharge: Profil | null = null;
 
+  /**
+   * Formulaire principal. Les longueurs suivent celles de l'API ; le plafond de 60 ans est un garde-fou de
+   * saisie propre à l'interface (l'API refuse seulement les valeurs négatives).
+   */
   protected readonly formulaire = this.fb.group({
     nomComplet: ['', [Validators.required, Validators.maxLength(200)]],
     titre: ['', [Validators.required, Validators.maxLength(200)]],
@@ -84,6 +96,7 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     annees: [1, [Validators.min(0), Validators.max(60)]],
   });
 
+  /** Raccourci vers le FormArray des compétences. */
   protected get competences() {
     return this.formulaire.controls.competences;
   }
@@ -92,10 +105,12 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     this.charger();
   }
 
+  /** Utilisé par la garde canDeactivate ; pendant l'envoi, on ne retient pas l'utilisateur. */
   aDesModificationsNonEnregistrees(): boolean {
     return this.formulaire.dirty && !this.envoi();
   }
 
+  /** Charge le profil ; un profil absent (null) donne un formulaire vide, pas une erreur. */
   protected charger(): void {
     this.etat.set('chargement');
     this.service
@@ -112,6 +127,7 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
       });
   }
 
+  /** Message d'erreur du champ, une fois visité ou le formulaire soumis ; null sinon. */
   protected erreur(nom: 'nomComplet' | 'titre' | 'anneesExperience' | 'resumeCv'): string | null {
     const c: AbstractControl = this.formulaire.controls[nom];
     if (c.valid || !(c.touched || this.soumis())) return null;
@@ -129,6 +145,10 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     return 'Valeur invalide.';
   }
 
+  /**
+   * Ajoute la compétence de l'éditeur, ou remplace celle en cours de modification. Les doublons sont refusés
+   * sans tenir compte de la casse ni des accents (« C# » et « c# » sont la même compétence).
+   */
   protected validerCompetence(): void {
     const nom = this.editeur.controls.nom.value.trim();
     const annees = Number(this.editeur.controls.annees.value);
@@ -163,6 +183,7 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     this.reinitialiserEditeur();
   }
 
+  /** Charge une compétence dans l'éditeur et y place le focus. */
   protected modifierCompetence(index: number): void {
     const c = this.competences.at(index).getRawValue();
     this.indexEdition.set(index);
@@ -173,6 +194,9 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     );
   }
 
+  /**
+   * Retire une compétence et annonce le retrait ; si elle était en cours de modification, l'éditeur est vidé.
+   */
   protected retirerCompetence(index: number): void {
     const nom = this.competences.at(index).controls.nom.value;
     this.competences.removeAt(index);
@@ -187,18 +211,21 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     );
   }
 
+  /** Vide l'éditeur et repasse en mode ajout (1 an par défaut). */
   protected reinitialiserEditeur(): void {
     this.indexEdition.set(null);
     this.editeur.reset({ nom: '', annees: 1 });
     this.erreurCompetence.set(null);
   }
 
+  /** Revient au profil tel qu'il a été chargé ou enregistré la dernière fois. */
   protected annulerModifications(): void {
     this.remplir(this.profilCharge);
     this.reinitialiserEditeur();
     this.soumis.set(false);
   }
 
+  /** Enregistre le profil (création ou mise à jour). Le texte du CV part sans trim pour garder sa forme. */
   protected enregistrer(): void {
     this.soumis.set(true);
     if (this.formulaire.invalid) {
@@ -243,6 +270,9 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
       });
   }
 
+  /**
+   * Remplit le formulaire avec le profil (ou le vide) et le remet à l'état intact, pour la garde de navigation.
+   */
   private remplir(profil: Profil | null): void {
     this.competences.clear();
     (profil?.competences ?? []).forEach((c) => this.competences.push(this.creerLigne(c)));
@@ -256,6 +286,7 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     this.formulaire.markAsUntouched();
   }
 
+  /** Crée la ligne de formulaire d'une compétence. */
   private creerLigne(competence: Competence): FormulaireCompetence {
     return this.fb.group({
       nom: [competence.nom, [Validators.required, Validators.maxLength(100)]],
