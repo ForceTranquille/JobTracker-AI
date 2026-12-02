@@ -8,7 +8,7 @@ Prérequis : Node.js 22 LTS. L'API doit tourner sur le profil `https` (port 7080
 
 ```bash
 # À la racine du dépôt
-dotnet run --project src/JobTracker.Api --launch-profile https
+dotnet run --project src/JobTracker.Api   # profil https par défaut (port 7080)
 
 # Dans ce dossier
 npm install

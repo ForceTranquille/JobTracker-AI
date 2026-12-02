@@ -145,22 +145,24 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
             return offres;
         }
 
+        // Hôte exact : les liens Jooble pointent vers le site du pays (ma.jooble.org/jdp/…), et une comparaison par
+        // suffixe laisserait passer tous les pays quand le site attendu est jooble.org (États-Unis).
         var gardees = offres
-            .Where(o => !Uri.TryCreate(o.Url, UriKind.Absolute, out var lien)
-                || lien.Host.Equals(site, StringComparison.OrdinalIgnoreCase)
-                || lien.Host.EndsWith("." + site, StringComparison.OrdinalIgnoreCase))
+            .Where(o => Uri.TryCreate(o.Url, UriKind.Absolute, out var lien) && lien.Host.Equals(site, StringComparison.OrdinalIgnoreCase))
             .ToList();
-
-        var ecartees = offres.Count - gardees.Count;
-        if (ecartees > 0)
-        {
-            _logger.LogWarning("Jooble : {Ecartees} offres d'un autre site que {Site} écartées ({Pays}).", ecartees, site, pays);
-        }
 
         if (offres.Count > 0 && gardees.Count == 0)
         {
             throw new FournisseurOffresIndisponibleException(
                 $"Jooble a renvoyé des offres d'un autre pays que « {pays} » : la clé a sans doute été demandée sur un autre site Jooble que {site}.");
+        }
+
+        var ecartees = offres.Count - gardees.Count;
+        if (ecartees > 0)
+        {
+            _logger.LogWarning(
+                "Jooble : {Ecartees} {Libelle} d'un autre site que {Site} ({Pays}).",
+                ecartees, ecartees > 1 ? "offres écartées" : "offre écartée", site, pays);
         }
 
         return gardees;
