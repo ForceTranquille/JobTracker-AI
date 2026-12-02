@@ -12,7 +12,7 @@ Captures faites avec des données de démonstration.
 
 ![Offres suggérées classées par score de correspondance](docs/captures/offres-suggerees.jpg)
 
-**À faire aujourd'hui** : le récapitulatif du tableau de bord, aussi envoyé par courriel et sur le téléphone. On y trouve les relances dues, les étapes du radar, les candidatures préparées et les meilleures offres sans candidature.
+**À faire aujourd'hui** : le récapitulatif du tableau de bord, envoyé aussi par courriel et en notification sur le cellulaire. On y trouve les relances dues, les étapes du radar, les candidatures préparées et les meilleures offres sans candidature.
 
 ![Récapitulatif du jour sur le tableau de bord](docs/captures/recapitulatif.jpg)
 
