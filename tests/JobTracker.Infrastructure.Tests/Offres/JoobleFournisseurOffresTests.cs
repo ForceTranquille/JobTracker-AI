@@ -128,7 +128,7 @@ public class JoobleFournisseurOffresTests
             () => Jooble(Americaines).RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
 
         Assert.Contains("ma.jooble.org", erreur.Message);
-        Assert.DoesNotContain("cle-maroc", erreur.Message);
+        Assert.DoesNotContain("cle-ma", erreur.Message);
     }
 
     [Fact]
@@ -136,14 +136,15 @@ public class JoobleFournisseurOffresTests
     {
         const string Melange = """
             { "jobs": [
-              { "id": 1, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/jdp/1" },
-              { "id": 2, "title": "Développeur", "company": "OCP", "link": "https://ma.jooble.org/jdp/2" }
+              { "id": 1, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/desc/1" },
+              { "id": 2, "title": "Développeur", "company": "OCP", "link": "https://ma.jooble.org/desc/2" },
+              { "id": 3, "title": "Engineer", "company": "Fabrikam", "link": "https://www.jooble.org/desc/3" }
             ] }
             """;
 
         var offres = await Jooble(Melange, "us").RechercherAsync(new CritereRecherche("developer", "", 30, 10, "us"));
 
-        Assert.Equal("Riverside", Assert.Single(offres).NomEntreprise);
+        Assert.Equal(["Riverside", "Fabrikam"], offres.Select(o => o.NomEntreprise));
     }
 
     [Fact]
@@ -152,7 +153,7 @@ public class JoobleFournisseurOffresTests
         Assert.Empty(await Jooble("""{ "jobs": [] }""").RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
 
         const string Americaines = """
-            { "jobs": [ { "id": 2, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/jdp/2" } ] }
+            { "jobs": [ { "id": 2, "title": "Developer", "company": "Riverside", "link": "https://jooble.org/desc/2" } ] }
             """;
         var proxy = Jooble(Americaines, urlBase: "https://proxy.test/jooble/");
         Assert.Single(await proxy.RechercherAsync(new CritereRecherche("développeur", "", 30, 10, "ma")));
@@ -161,7 +162,7 @@ public class JoobleFournisseurOffresTests
     private static JoobleFournisseurOffres Jooble(string reponse, string pays = "ma", string? urlBase = null)
     {
         var options = new OptionsJooble();
-        options.Cles[pays] = "cle-maroc";
+        options.Cles[pays] = $"cle-{pays}";
         if (urlBase is not null)
         {
             options.UrlBase = urlBase;

@@ -145,10 +145,10 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
             return offres;
         }
 
-        // Hôte exact : les liens Jooble pointent vers le site du pays (ma.jooble.org/jdp/…), et une comparaison par
+        // Hôte exact : les liens Jooble pointent vers le site du pays (ma.jooble.org/desc/…), et une comparaison par
         // suffixe laisserait passer tous les pays quand le site attendu est jooble.org (États-Unis).
         var gardees = offres
-            .Where(o => Uri.TryCreate(o.Url, UriKind.Absolute, out var lien) && lien.Host.Equals(site, StringComparison.OrdinalIgnoreCase))
+            .Where(o => Uri.TryCreate(o.Url, UriKind.Absolute, out var lien) && SansWww(lien.Host).Equals(site, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         if (offres.Count > 0 && gardees.Count == 0)
@@ -167,6 +167,9 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
 
         return gardees;
     }
+
+    private static string SansWww(string hote) =>
+        hote.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? hote[4..] : hote;
 
     /// <summary>Corps JSON de la recherche (noms de champs exigés par Jooble).</summary>
     internal static Dictionary<string, object> ConstruireCorps(CritereRecherche critere) => new()
