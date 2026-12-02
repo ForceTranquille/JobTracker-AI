@@ -83,3 +83,5 @@ Thumbs.db
 
 # Scripts PowerShell locaux (peuvent contenir une clé d'API)
 *.ps1
+_site/
+documentation/api/
