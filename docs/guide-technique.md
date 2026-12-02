@@ -1,6 +1,6 @@
 # Guide technique de JobTracker-AI
 
-La référence complète : modèle du domaine, routes de l'API, calcul du score, frontend, sources d'offres, radar, alertes, Docker et CI. Pour la présentation du projet, voir le [README](../README.md). Les mentions « étape 10 », « étape 11 » et « étape 12 » renvoient aux étapes de développement de la feuille de route.
+La référence complète : modèle du domaine, routes de l'API, calcul du score, frontend, sources d'offres, radar, alertes, Docker et CI. Pour la présentation du projet, voir le [README](https://github.com/ForceTranquille/JobTracker-AI#readme). Les mentions « étape 10 », « étape 11 » et « étape 12 » renvoient aux étapes de développement de la feuille de route.
 
 ## Sommaire
 

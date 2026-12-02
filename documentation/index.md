@@ -8,8 +8,8 @@ Cette documentation est générée à partir du code source à chaque fusion dan
 |---|---|
 | Comprendre le projet, ses modules et ses choix | le [README sur GitHub](https://github.com/ForceTranquille/JobTracker-AI#readme) |
 | Lire le fonctionnement en détail : domaine, routes, score, radar, alertes, Docker, CI | le [guide technique](../docs/guide-technique.md) |
-| Chercher une classe, une méthode ou une règle du backend | l'[API .NET](api/index.md) |
-| Explorer les composants, services et routes Angular | le [frontend Angular](frontend/index.html) |
+| Chercher une classe, une méthode ou une règle du backend | l'[API .NET](xref:JobTracker.Domain) |
+| Explorer les composants, services et routes Angular | le [frontend Angular](https://forcetranquille.github.io/JobTracker-AI/frontend/) |
 | Reprendre les couleurs, la typographie et les composants de l'interface | le [système de conception](../frontend/docs/design-system.md) |
 | Mettre l'application en ligne sur Azure | le [déploiement Azure](../docs/deploiement-azure.md) |
 
