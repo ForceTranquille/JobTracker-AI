@@ -5,16 +5,22 @@ import { Observable } from 'rxjs';
 import { OptionsRequete, contexteOptions } from '../http/contexte-http';
 import { CreerOffreEmploiRequete, IdentifiantRessource, OffreEmploi } from '../models/api.models';
 
+/**
+ * Offres d'emploi saisies à la main (ou créées depuis une offre suggérée), avec l'analyse IA
+ * qui en extrait les compétences utilisées ensuite par le score de correspondance.
+ */
 @Injectable({ providedIn: 'root' })
 export class ServiceOffresEmploi {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/offres-emploi';
 
+  /** Toutes les offres, ou seulement celles d'une entreprise si `entrepriseId` est fourni. */
   lister(entrepriseId?: string, options?: OptionsRequete): Observable<OffreEmploi[]> {
     const params = entrepriseId ? new HttpParams().set('entrepriseId', entrepriseId) : undefined;
     return this.http.get<OffreEmploi[]>(this.url, { params, context: contexteOptions(options) });
   }
 
+  /** Une offre par son identifiant ; un 404 passe par la notification d'erreur habituelle. */
   obtenir(id: string): Observable<OffreEmploi> {
     return this.http.get<OffreEmploi>(`${this.url}/${id}`);
   }

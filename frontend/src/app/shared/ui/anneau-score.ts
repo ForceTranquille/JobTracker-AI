@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { LIBELLES_NIVEAU, niveauScore } from './niveau-score';
 
+// Rayon dans le viewBox 120 × 120 : avec un trait de 8, l'anneau va jusqu'à 56 et n'est jamais rogné.
 const RAYON = 52;
+// L'arc est dessiné avec stroke-dasharray = circonférence et un décalage proportionnel au score.
 const CIRCONFERENCE = 2 * Math.PI * RAYON;
 
 /**
@@ -52,15 +54,24 @@ const CIRCONFERENCE = 2 * Math.PI * RAYON;
   `,
 })
 export class AnneauScore {
+  /** Score de 0 à 100 ; une valeur hors bornes ou décimale est ramenée à un entier de 0 à 100. */
   readonly valeur = input.required<number>();
+  /** Côté du composant, en pixels. */
   readonly taille = input(132);
+  /** Mot sous le nombre, repris au début du nom accessible. */
   readonly libelle = input('Correspondance');
 
+  /** Rayon du cercle, exposé au gabarit. */
   protected readonly rayon = RAYON;
+  /** Longueur du tiret de l'arc (stroke-dasharray). */
   protected readonly circonference = CIRCONFERENCE;
+  /** Valeur arrondie et bornée : un score hors plage ne doit pas dessiner un arc de plus d'un tour. */
   protected readonly valeurBornee = computed(() => Math.max(0, Math.min(100, Math.round(this.valeur()))));
+  /** Plage du score, qui choisit la couleur de l'arc. */
   protected readonly niveau = computed(() => niveauScore(this.valeurBornee()));
+  /** Partie non remplie de l'arc : 0 à 100 %, la circonférence entière à 0 %. */
   protected readonly decalage = computed(() => CIRCONFERENCE * (1 - this.valeurBornee() / 100));
+  /** Nom de l'image : valeur et niveau en mots, pour ne pas dépendre de la couleur. */
   protected readonly nomAccessible = computed(
     () => `${this.libelle()} : ${this.valeurBornee()} sur 100, ${LIBELLES_NIVEAU[this.niveau()].toLowerCase()}`,
   );

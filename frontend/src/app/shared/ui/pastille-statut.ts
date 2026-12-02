@@ -21,10 +21,13 @@ import { LIBELLES_STATUT } from '../libelles';
   `,
 })
 export class PastilleStatut {
+  /** Statut à afficher. */
   readonly statut = input.required<StatutCandidature>();
   /** « nu » : point + texte sans fond (en-têtes de colonnes). */
   readonly nu = input(false);
 
+  /** Libellé français du statut. */
   protected readonly libelle = computed(() => LIBELLES_STATUT[this.statut()]);
+  /** « statut--<valeur> » choisit les jetons --fond, --texte et --point définis dans les styles globaux. */
   protected readonly classes = computed(() => `statut statut--${this.statut().toLowerCase()}${this.nu() ? ' nu' : ''}`);
 }

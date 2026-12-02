@@ -77,8 +77,13 @@ import {
 /** Données d'une icône Lucide : liste de [balise SVG, attributs]. */
 export type DonneesIcone = readonly (readonly [string, Readonly<Record<string, string | number>>])[];
 
+// Convertit les données LucideIconData vers notre type en lecture seule, sans dépendre du type de la bibliothèque.
 const icone = (donnees: unknown): DonneesIcone => donnees as DonneesIcone;
 
+/**
+ * Catalogue nom métier → icône Lucide. On nomme par usage (« relance », « veilles ») plutôt que par dessin,
+ * pour changer un pictogramme partout sans toucher aux gabarits.
+ */
 export const ICONES = {
   ajouter: icone(Plus),
   alerte: icone(CircleAlert),
@@ -153,4 +158,5 @@ export const ICONES = {
   voir: icone(Eye),
 } as const;
 
+/** Nom d'icône valide : une faute de frappe dans un gabarit est détectée à la compilation. */
 export type NomIcone = keyof typeof ICONES;

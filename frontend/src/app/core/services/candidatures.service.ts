@@ -18,20 +18,27 @@ import {
 } from '../models/api.models';
 import { StatutCandidature } from '../models/enums';
 
+/**
+ * Candidatures : cycle de vie (statuts, relances, notes) et fonctions IA (score, lettre, CV adapté).
+ * Les transitions de statut sont validées par le domaine côté API, pas ici.
+ */
 @Injectable({ providedIn: 'root' })
 export class ServiceCandidatures {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/candidatures';
 
+  /** Toutes les candidatures, ou seulement celles d'un statut. */
   lister(statut?: StatutCandidature): Observable<Candidature[]> {
     const params = statut ? new HttpParams().set('statut', statut) : undefined;
     return this.http.get<Candidature[]>(this.url, { params });
   }
 
+  /** Candidatures dont la date de relance planifiée est arrivée (date du serveur). */
   listerRelancesDues(): Observable<Candidature[]> {
     return this.http.get<Candidature[]>(`${this.url}/relances-dues`);
   }
 
+  /** Détail complet d'une candidature, historique des statuts compris. */
   obtenir(id: string): Observable<Candidature> {
     return this.http.get<Candidature>(`${this.url}/${id}`);
   }

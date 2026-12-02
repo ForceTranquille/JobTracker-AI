@@ -21,12 +21,16 @@ export const intercepteurErreurs: HttpInterceptorFn = (requete, suivant) => {
 
   return suivant(requete).pipe(
     catchError((erreur: unknown) => {
+      // Erreur côté client (RxJS, code applicatif) : rien à traduire, on la laisse remonter telle quelle.
       if (!(erreur instanceof HttpErrorResponse)) {
         return throwError(() => erreur);
       }
+      // 404 attendu par l'appelant (ex. profil pas encore créé) : aucun message.
       if (erreur.status === 404 && requete.context.get(IGNORER_ERREUR_404)) {
         return throwError(() => erreur);
       }
+      // Le 401 passe avant le mode silencieux : une session expirée doit toujours ramener à la connexion.
+      // On exclut l'URL de connexion, où un 401 veut seulement dire « identifiants invalides ».
       if (erreur.status === 401 && requete.url !== URL_CONNEXION) {
         auth.deconnexion();
         snackBar.open('Votre session a expiré. Veuillez vous reconnecter.', 'Fermer', {

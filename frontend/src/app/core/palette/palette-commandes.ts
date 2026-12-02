@@ -203,23 +203,34 @@ export class PaletteCommandes {
   private readonly source = inject(ServiceCommandes);
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  /** Texte saisi dans le champ. */
   protected readonly requete = signal('');
+  /** Vrai tant que candidatures et offres ne sont pas chargées ; les commandes fixes sont déjà utilisables. */
   protected readonly chargement = signal(true);
   private readonly fixes = signal<Commande[]>(this.source.commandesFixes());
   private readonly recherche = signal<Commande[]>([]);
+  // Index dans la liste aplatie (tous groupes confondus), pour que ↑ / ↓ traversent les groupes.
   private readonly indexActif = signal(0);
 
+  /** Résultats filtrés et regroupés, recalculés à chaque frappe. */
   protected readonly groupes = computed(() =>
     filtrerCommandes([...this.fixes(), ...this.recherche()], this.requete()),
   );
   private readonly aplaties = computed(() => this.groupes().flatMap((g) => g.commandes));
+  /** Option mise en évidence, exécutée par Entrée. */
   protected readonly actif = computed<Commande | null>(
     () => this.aplaties()[this.indexActif()] ?? null,
   );
+  /** Id DOM de l'option active, lié à aria-activedescendant du champ. */
   protected readonly idActif = computed(() => {
     const actif = this.actif();
     return actif ? `palette-${actif.id}` : null;
   });
+  /**
+   * Nombre de résultats lu par la région aria-live : le focus ne quitte jamais le champ,
+   * un lecteur d'écran n'aurait sinon aucun retour sur l'effet de la saisie.
+   * Vide quand la requête est vide, pour ne rien annoncer à l'ouverture.
+   */
   protected readonly annonce = computed(() => {
     const n = this.aplaties().length;
     return this.requete().trim() === ''
@@ -249,13 +260,16 @@ export class PaletteCommandes {
     });
   }
 
+  /** Nouvelle requête : la première option redevient active, l'ancien index n'a plus de sens. */
   protected saisir(evenement: Event): void {
     this.requete.set((evenement.target as HTMLInputElement).value);
     this.indexActif.set(0);
   }
 
+  /** Navigation clavier du motif combobox ; le focus reste dans le champ pendant tout ce temps. */
   protected clavier(evenement: KeyboardEvent): void {
     const total = this.aplaties().length;
+    // preventDefault : ↑ / ↓ déplaceraient sinon le curseur dans le champ, et Entrée pourrait soumettre.
     switch (evenement.key) {
       case 'ArrowDown':
         evenement.preventDefault();
@@ -278,6 +292,11 @@ export class PaletteCommandes {
     }
   }
 
+  /**
+   * La souris suit le même index que le clavier : une seule option active à la fois.
+   * Écouté sur mousemove plutôt que mouseenter, pour qu'un défilement au clavier sous un
+   * pointeur immobile ne vole pas la sélection.
+   */
   protected survoler(commande: Commande): void {
     const index = this.aplaties().findIndex((c) => c.id === commande.id);
     if (index >= 0 && index !== this.indexActif()) {
@@ -285,6 +304,7 @@ export class PaletteCommandes {
     }
   }
 
+  /** Exécute une commande choisie au clic ou à l'Entrée. */
   protected executer(commande: Commande): void {
     // Fermer d'abord : le focus revient au déclencheur, puis la commande peut ouvrir un dialogue ou naviguer.
     this.reference.close(commande.id);

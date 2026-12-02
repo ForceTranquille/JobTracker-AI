@@ -13,6 +13,7 @@ export function depuisDateIso(valeur: DateIso | null | undefined): Date | null {
   if (!valeur) {
     return null;
   }
+  // Pas de new Date(valeur) : une chaîne « yyyy-MM-dd » y est lue en UTC et donnerait la veille au Québec.
   const [annee, mois, jour] = valeur.split('-').map(Number);
   return new Date(annee, mois - 1, jour);
 }

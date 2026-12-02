@@ -4,6 +4,7 @@ import { gardeAuthentification } from './core/auth/garde-authentification';
 import type { DonneesRouteCoquille } from './core/layout/coquille';
 import { gardeModificationsNonEnregistrees } from './shared/garde-modifications';
 
+// Section parente affichée dans le fil d'Ariane des pages de détail.
 const sectionCandidatures: DonneesRouteCoquille = { section: { libelle: 'Candidatures', lien: '/candidatures' } };
 const sectionOffres: DonneesRouteCoquille = { section: { libelle: 'Offres', lien: '/offres' } };
 

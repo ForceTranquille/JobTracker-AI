@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 /** Initiales d'un nom : « Banque Nationale » → « BN », « Desjardins » → « DE ». */
 export function initiales(nom: string): string {
+  // Accents retirés, puis découpage sur les séparateurs usuels des raisons sociales (« Bell-Média », « A&W »).
+  // Les fragments sans lettre ni chiffre (un « + » isolé, par exemple) sont écartés.
   const mots = nom
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
@@ -18,6 +20,7 @@ export function initiales(nom: string): string {
 
 /** Teinte déterministe (1 à 8) : le même nom donne toujours la même couleur. */
 export function teinteAvatar(nom: string): number {
+  // Hachage de type Java (× 31), gardé en entier non signé 32 bits par >>> 0 pour éviter un modulo négatif.
   let empreinte = 0;
   for (const caractere of nom.trim().toLowerCase()) {
     empreinte = (empreinte * 31 + caractere.charCodeAt(0)) >>> 0;
@@ -49,8 +52,12 @@ export function teinteAvatar(nom: string): number {
   `,
 })
 export class Avatar {
+  /** Nom de l'entreprise, source des initiales et de la teinte. */
   readonly nom = input.required<string>();
+  /** Côté du carré en pixels ; la police passe de 12 à 10 px à 24 px et moins. */
   readonly taille = input(24);
+  /** Initiales affichées. */
   protected readonly lettres = computed(() => initiales(this.nom()));
+  /** Numéro de teinte (1 à 8) des jetons --avatar-N-fond / --avatar-N-texte. */
   protected readonly teinte = computed(() => teinteAvatar(this.nom()));
 }

@@ -27,9 +27,16 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   `,
 })
 export class Squelette {
+  /** Nombre de barres. */
   readonly lignes = input(3);
+  /** Hauteur de chaque barre, en pixels. */
   readonly hauteur = input(12);
+  /** Texte annoncé aux lecteurs d'écran ; à préciser quand plusieurs zones chargent en même temps. */
   readonly libelle = input('Chargement…');
+  /**
+   * Largeurs variées (100 %, 88 %, 76 %…) et dernière ligne à 60 % : l'aspect d'un vrai paragraphe
+   * plutôt qu'un bloc uniforme. Une ligne unique reste pleine largeur.
+   */
   protected readonly largeurs = computed(() =>
     Array.from({ length: this.lignes() }, (_, i) => (i === this.lignes() - 1 && i > 0 ? '60%' : `${100 - (i % 3) * 12}%`)),
   );

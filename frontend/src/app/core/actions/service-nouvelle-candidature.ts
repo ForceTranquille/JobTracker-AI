@@ -10,12 +10,18 @@ export class ServiceNouvelleCandidature {
   private readonly dialogue = inject(Dialog);
   private ouvert = false;
 
+  /**
+   * Ouvre le dialogue, sauf s'il l'est déjà : un double clic pendant le chargement du composant
+   * n'en empile pas un second.
+   */
   async ouvrir(): Promise<void> {
     if (this.ouvert) {
       return;
     }
+    // Le drapeau est levé avant l'import dynamique, qui peut prendre un moment sur un réseau lent.
     this.ouvert = true;
     try {
+      // Import dynamique : le formulaire de création reste hors du paquet initial.
       const { DialogueNouvelleCandidature } = await import(
         '../../features/candidatures/creation/dialogue-nouvelle-candidature'
       );
@@ -29,6 +35,7 @@ export class ServiceNouvelleCandidature {
       });
       reference.closed.subscribe(() => (this.ouvert = false));
     } catch {
+      // Échec du chargement (déploiement remplacé, réseau coupé) : on permet un nouvel essai.
       this.ouvert = false;
     }
   }
