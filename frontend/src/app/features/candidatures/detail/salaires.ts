@@ -7,6 +7,7 @@ export interface OffreComparable {
   salaire: Salaire | null;
 }
 
+/** Salaires annuels des offres semblables : 1er quartile, médiane et 3e quartile, arrondis au millier. */
 export interface RepereMarche {
   /** Nombre d'offres comparables avec un salaire. */
   nombre: number;
@@ -17,8 +18,10 @@ export interface RepereMarche {
   haut: number;
 }
 
+/** Période de paie déduite d'un montant. */
 export type Periode = 'horaire' | 'mensuel' | 'annuel';
 
+/** Tout ce qu'affiche le panneau Salaire, calculé d'un coup pour rester cohérent. */
 export interface EstimationSalaire {
   annonce: Salaire | null;
   /** Période déduite du montant annoncé (« 45 à 55 » = horaire), null sans annonce. */
@@ -34,6 +37,10 @@ export interface EstimationSalaire {
 /** En dessous, le repère du marché n'est pas affiché : trop peu d'offres pour dire quelque chose. */
 export const MINIMUM_OFFRES_MARCHE = 3;
 
+/**
+ * Mots trop génériques pour rapprocher deux postes : presque tous les titres visés les contiennent.
+ * Écrits sans accents, puisque le titre passe par normaliser() avant la comparaison.
+ */
 const MOTS_VIDES = new Set([
   'developpeur', 'developpeuse', 'programmeur', 'programmeuse', 'de', 'des', 'du', 'la', 'le', 'les', 'et', 'en', 'a',
   'h', 'f', 'hf', 'poste', 'emploi', 'stack', 'developer', 'engineer', 'ingenieur', 'ingenieure', 'logiciel', 'logiciels',
@@ -76,6 +83,7 @@ export function annualiser(montant: number): number {
   return p === 'horaire' ? montant * HEURES_PAR_ANNEE : p === 'mensuel' ? montant * 12 : montant;
 }
 
+/** Quantile par interpolation linéaire entre les deux valeurs voisines (même méthode que le tableur). */
 function quantile(valeurs: number[], q: number): number {
   const tri = [...valeurs].sort((a, b) => a - b);
   const position = (tri.length - 1) * q;
@@ -84,6 +92,7 @@ function quantile(valeurs: number[], q: number): number {
   return tri[bas] + (tri[haut] - tri[bas]) * (position - bas);
 }
 
+/** Arrondi au millier : un montant à demander trop précis sonne faux en négociation. */
 const arrondir = (montant: number) => Math.round(montant / 1000) * 1000;
 
 /**
@@ -122,12 +131,14 @@ export function estimerSalaire(
 ): EstimationSalaire {
   const devise = annonce?.devise ?? deviseParDefaut;
   const marche = repereMarche(titre, devise, offres);
+  // Sans score calculé, on ne pénalise pas l'utilisateur : on suppose une bonne correspondance.
   const bonneCorrespondance = score == null || score >= 70;
 
   // Tout est comparé à l'année : « 45 à 55 $ » de l'heure devient 93 600 à 114 400 $.
   const milieuBrut = milieu(annonce);
   const periodeAnnonce = milieuBrut != null && milieuBrut > 0 ? periode(milieuBrut) : null;
   const versAnnee = (montant: number | null | undefined) => (montant != null && montant > 0 ? annualiser(montant) : null);
+  // Annonce « à partir de X » sans maximum : on vise 10 % au-dessus du minimum.
   const hautAnnonce = versAnnee(annonce?.maximum) ?? (annonce?.minimum != null && annonce.minimum > 0 ? annualiser(annonce.minimum) * 1.1 : null);
   const milieuAnnonce = versAnnee(milieuBrut);
   const note = periodeAnnonce === 'horaire' ? ' Taux horaire annoncé, converti sur 2 080 heures par année.'
@@ -137,6 +148,7 @@ export function estimerSalaire(
 
   let aDemander: number | null = null;
   let explication: string;
+  // Avec les deux sources, on garde la plus haute : mieux vaut négocier à la baisse qu'à la hausse.
   if (cibleAnnonce != null && cibleMarche != null) {
     aDemander = arrondir(Math.max(cibleAnnonce, cibleMarche));
     explication = bonneCorrespondance
@@ -163,6 +175,7 @@ export function formaterMontant(montant: number, devise = 'CAD'): string {
   return new Intl.NumberFormat('fr-CA', { style: 'currency', currency: devise, maximumFractionDigits: 0 }).format(montant);
 }
 
+/** Suffixe de période ; rien pour l'annuel, qui est la lecture par défaut d'un salaire. */
 const SUFFIXES: Record<Periode, string> = { horaire: ' / h', mensuel: ' / mois', annuel: '' };
 
 /** « 85 000 $ à 100 000 $ », « 45 $ à 55 $ / h », « à partir de 85 000 $ », « jusqu’à 100 000 $ ». */

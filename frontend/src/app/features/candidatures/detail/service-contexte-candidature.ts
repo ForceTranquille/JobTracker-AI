@@ -7,6 +7,7 @@ import { ServiceOffresSuggerees } from '../../../core/services/offres-suggerees.
 import { ServiceProfil } from '../../../core/services/profil.service';
 import { OffreComparable } from './salaires';
 
+/** Données communes à toutes les candidatures. profil vaut null si l'utilisateur n'en a pas encore créé ou si l'appel a échoué. */
 export interface ContexteCandidature {
   profil: Profil | null;
   /** Offres enregistrées et nouvelles offres suggérées, chacune une seule fois. */
@@ -27,8 +28,16 @@ export class ServiceContexteCandidature {
   private readonly serviceOffres = inject(ServiceOffresEmploi);
   private readonly serviceSuggerees = inject(ServiceOffresSuggerees);
 
+  /**
+   * Flux partagé et son échéance. On garde le flux, pas la valeur : deux sections qui le demandent en même temps
+   * ne déclenchent qu'un seul chargement.
+   */
   private cache: { flux: Observable<ContexteCandidature>; expireLe: number } | null = null;
 
+  /**
+   * Rend le contexte en cache, ou en lance un nouveau chargement s'il est absent ou périmé.
+   * @param maintenant Horodatage courant, injectable pour tester l'expiration sans attendre.
+   */
   obtenir(maintenant = Date.now()): Observable<ContexteCandidature> {
     if (!this.cache || this.cache.expireLe <= maintenant) {
       this.cache = { flux: this.charger().pipe(shareReplay(1)), expireLe: maintenant + DUREE_CACHE_MS };
@@ -41,6 +50,10 @@ export class ServiceContexteCandidature {
     this.cache = null;
   }
 
+  /**
+   * Charge les trois sources en parallèle. Chacune se rabat sur une valeur vide en cas d'échec,
+   * pour qu'une seule panne ne prive pas les autres sections de leurs données.
+   */
   private charger(): Observable<ContexteCandidature> {
     const silencieux = { silencieux: true };
     return defer(() =>

@@ -199,19 +199,26 @@ import { LIBELLES_NIVEAU, niveauScore } from '../../../shared/ui/niveau-score';
   `,
 })
 export class PanneauScore {
+  /** Score de la candidature ; null affiche l'invitation « Calculer le score ». */
   readonly score = input<ScoreCorrespondance | null>(null);
+  /** Compétences extraites de l'offre par l'analyse IA (vide si l'analyse n'a pas été faite). */
   readonly competences = input<CompetenceRequise[]>([]);
+  /** Calcul en cours chez le parent : le bouton passe en chargement et ne peut pas être recliqué. */
   readonly enCours = input(false);
+  /** Demande de calcul ou de recalcul du score. C'est le parent qui appelle l'API. */
   readonly calculer = output<void>();
 
+  /** Niveau en mots (mêmes seuils que les cartes), pour ne pas laisser la couleur de l'anneau parler seule. */
   protected readonly niveau = computed(() => {
     const s = this.score();
     return s ? LIBELLES_NIVEAU[niveauScore(s.valeur)] : '';
   });
+  /** Ancienneté du calcul, pour que l'utilisateur sache s'il vaut la peine de recalculer après avoir changé son profil. */
   protected readonly calculeLe = computed(() => {
     const s = this.score();
     return s ? dateRelative(s.calculeLeUtc) : '';
   });
+  /** Obligatoires d'abord, puis ordre alphabétique : ce qui compte le plus pour l'employeur se lit en premier. */
   protected readonly competencesTriees = computed(() =>
     [...this.competences()].sort(
       (a, b) =>

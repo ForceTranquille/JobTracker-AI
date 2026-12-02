@@ -154,24 +154,36 @@ import { ChampCarte, parametresParDefaut } from './parametres-tableau';
   styleUrl: './carte-kanban.scss',
 })
 export class CarteKanban {
+  /** Candidature affichée, avec son offre et son entreprise déjà jointes. */
   readonly carte = input.required<CarteTableau>();
   /** Champs affichés (Paramètres du tableau). */
   readonly champs = input<Record<ChampCarte, boolean>>(parametresParDefaut().champs);
+  /** Statut choisi dans le menu « Déplacer vers… ». Le parent traite ce choix comme un glisser-déposer. */
   readonly deplacer = output<StatutCandidature>();
 
+  /** Libellés exposés au gabarit. */
   protected readonly libelles = LIBELLES_STATUT;
   protected readonly libellesMode = LIBELLES_MODE_TRAVAIL;
+  /** Statuts permis depuis le statut actuel. Vide pour une candidature terminée : le menu affiche alors un élément désactivé. */
   protected readonly destinations = computed(() => transitionsPossibles(this.carte().statut));
+  /** Dernière activité en format relatif (« il y a 3 j ») ; la date complète reste dans l'infobulle. */
   protected readonly quand = computed(() => dateRelative(this.carte().activiteLe));
+  /** Numéro court affiché en haut de la carte. */
   protected readonly numero = computed(() => idCourt(this.carte().candidature.id));
+  /** Plage de score, qui donne la couleur de la barre latérale. */
   protected readonly plage = computed(() => plageScoreCarte(this.carte().candidature.score?.valeur));
+  /** Plage en mots pour les lecteurs d'écran, puisque la barre n'est qu'une couleur. */
   protected readonly libellePlage = computed(() => LIBELLES_PLAGE[this.plage()]);
+  /** Date de relance convertie en date locale, pour éviter qu'un « yyyy-MM-dd » lu en UTC recule d'un jour au Québec. */
   protected readonly dateRelance = computed(() => depuisDateIso(this.carte().candidature.dateRelance));
+  /** Trois étiquettes au plus sur la carte. */
   protected readonly etiquettes = computed(() => extraireEtiquettes(this.carte().candidature.score));
+  /** Liste complète des compétences manquantes, montrée en infobulle sur la pastille « +N ». */
   protected readonly toutesEtiquettes = computed(() =>
     extraireEtiquettes(this.carte().candidature.score, 99).visibles.join(', '),
   );
 
+  /** Faux quand aucun champ coché n'a de valeur pour cette carte : on évite d'afficher une liste de définitions vide. */
   protected readonly afficherChamps = computed(() => {
     const ch = this.champs();
     const c = this.carte();

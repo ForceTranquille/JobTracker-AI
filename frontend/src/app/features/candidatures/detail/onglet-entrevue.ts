@@ -237,17 +237,24 @@ import { PreparationEntrevue, preparationEnTexte } from './preparation-entrevue'
   `,
 })
 export class OngletEntrevue {
+  /** Préparation calculée par le parent ; null tant que l'offre n'est pas chargée (état vide affiché). */
   readonly preparation = input<PreparationEntrevue | null>(null);
+  /** Titre du poste, repris en tête du texte copié. */
   readonly poste = input<string | null>(null);
+  /** Le presse-papiers a refusé la copie. */
   readonly echecCopie = output<void>();
 
+  /** Mode entraînement : les réponses suggérées sont repliées pour qu'on s'exerce avant de les lire. */
   protected readonly entrainement = signal(false);
+  /** Vrai deux secondes après une copie réussie. */
   protected readonly copiee = signal(false);
+  /** Version texte de la préparation, celle qui part dans le presse-papiers. */
   private readonly texte = computed(() => {
     const p = this.preparation();
     return p ? preparationEnTexte(p, this.poste() ?? 'Entrevue') : '';
   });
 
+  /** Copie toute la préparation, réponses comprises même en mode entraînement. */
   protected async copier(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.texte());
