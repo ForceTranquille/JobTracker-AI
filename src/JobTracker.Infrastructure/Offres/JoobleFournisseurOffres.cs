@@ -122,11 +122,48 @@ public sealed class JoobleFournisseurOffres : IFournisseurOffres
 
             var aujourdhui = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
             var limite = aujourdhui.AddDays(-Math.Max(1, critere.JoursMax));
-            return Convertir(json)
+            var offres = GarderLesOffresDuPays(Convertir(json), critere.Pays, api);
+            return offres
                 .Where(o => o.DatePublication is null || o.DatePublication >= limite)
                 .Take(Math.Max(0, critere.NombreMax))
                 .ToList();
         }
+    }
+
+    /// <summary>
+    /// Garde-fou : chaque offre Jooble pointe vers le site du pays qui l'a publiée (<c>https://ma.jooble.org/desc/…</c>).
+    /// Une offre d'un autre site (une clé de jooble.org donne des offres américaines) est écartée ; si toutes le sont,
+    /// la source est signalée comme mal configurée plutôt que de montrer des offres d'un autre pays.
+    /// </summary>
+    /// <exception cref="FournisseurOffresIndisponibleException">Si toutes les offres viennent d'un autre site.</exception>
+    internal IReadOnlyList<OffreExterne> GarderLesOffresDuPays(IReadOnlyList<OffreExterne> offres, string pays, Uri api)
+    {
+        // Avec une URL configurée (serveur de test, proxy), le site attendu n'est pas connu : pas de filtre.
+        if (!OptionsJooble.SitesParPays.TryGetValue(pays.Trim(), out var site)
+            || !string.Equals(api.Host, site, StringComparison.OrdinalIgnoreCase))
+        {
+            return offres;
+        }
+
+        var gardees = offres
+            .Where(o => !Uri.TryCreate(o.Url, UriKind.Absolute, out var lien)
+                || lien.Host.Equals(site, StringComparison.OrdinalIgnoreCase)
+                || lien.Host.EndsWith("." + site, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var ecartees = offres.Count - gardees.Count;
+        if (ecartees > 0)
+        {
+            _logger.LogWarning("Jooble : {Ecartees} offres d'un autre site que {Site} écartées ({Pays}).", ecartees, site, pays);
+        }
+
+        if (offres.Count > 0 && gardees.Count == 0)
+        {
+            throw new FournisseurOffresIndisponibleException(
+                $"Jooble a renvoyé des offres d'un autre pays que « {pays} » : la clé a sans doute été demandée sur un autre site Jooble que {site}.");
+        }
+
+        return gardees;
     }
 
     /// <summary>Corps JSON de la recherche (noms de champs exigés par Jooble).</summary>

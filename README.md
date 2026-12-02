@@ -40,7 +40,7 @@ dotnet run --project src/JobTracker.Api
 
 Avant le premier lancement, configurer la clé JWT et le compte (voir [API et authentification](#api-et-authentification)) : sans clé, l'API refuse de démarrer.
 
-Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
+L'API écoute en HTTPS sur le port 7080 (celui que vise le frontend) et en HTTP sur le port 5080 ; `--launch-profile http` la lance sur le port 5080 seulement. Ouvrir ensuite <http://localhost:5080/health> : la réponse attendue est `{"status":"ok"}`. La documentation interactive (Scalar) est sur <http://localhost:5080/scalar/v1>.
 
 > **Base de données.** Les migrations sont versionnées (`Initial`, puis `Etape10VeillesEtCv` qui ajoute les offres suggérées, les veilles, les entreprises suivies et le CV adapté, puis `AjoutGabaritCv` pour le gabarit Word du CV, puis `AjoutRadar` et `AjoutRadarSuivi` pour le radar d'embauche). Au démarrage, l'API applique celles qui manquent ; pour le faire à la main : `dotnet ef database update --project src/JobTracker.Infrastructure --startup-project src/JobTracker.Api`.
 
@@ -372,8 +372,8 @@ Le dossier `frontend/` contient l'interface web : **Angular 21** (composants aut
 Prérequis : [Node.js 22 LTS](https://nodejs.org/) (22.18 ou plus récent pour le script de contraste) et npm 10 ou plus.
 
 ```bash
-# 1. Lancer l'API sur le profil https (port 7080), visé par le proxy de développement
-dotnet run --project src/JobTracker.Api --launch-profile https
+# 1. Lancer l'API : le profil https (ports 7080 et 5080) est celui par défaut, visé par le proxy de développement
+dotnet run --project src/JobTracker.Api
 
 # 2. Dans un autre terminal
 cd frontend
