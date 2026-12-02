@@ -5,7 +5,7 @@
 - name: API .NET
   href: api/
 - name: Frontend Angular
-  href: frontend/index.html
+  href: https://forcetranquille.github.io/JobTracker-AI/frontend/
 - name: Système de conception
   href: ../frontend/docs/design-system.md
 - name: Déploiement Azure
