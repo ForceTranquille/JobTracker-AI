@@ -71,6 +71,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/veilles/page-veilles').then((m) => m.PageVeilles),
       },
       {
+        path: 'postes',
+        title: 'Recherche de postes',
+        loadComponent: () => import('./features/postes/page-postes').then((m) => m.PagePostes),
+      },
+      {
         path: 'radar',
         title: 'Radar d’embauche',
         loadComponent: () => import('./features/radar/page-radar').then((m) => m.PageRadar),

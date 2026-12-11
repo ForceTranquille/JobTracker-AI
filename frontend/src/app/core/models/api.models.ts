@@ -383,6 +383,42 @@ export interface CodeCnp {
   titre: string;
 }
 
+/** Critères de GET /api/postes : un métier ou des mots-clés au moins. */
+export interface CriteresPostes {
+  /** Code de la province (« ON ») ; null pour toutes. */
+  province: string | null;
+  codeCnp: string | null;
+  motsCles: string | null;
+}
+
+/** Réponse de GET /api/postes. */
+export interface RecherchePostes {
+  /** Du plus récent au plus ancien. */
+  postes: PosteTrouve[];
+  /** Intitulés réellement cherchés. */
+  motsCles: string[];
+  /** Sources en échec, une fois chacune. */
+  erreurs: string[];
+}
+
+/** Poste trouvé, pas encore enregistré dans JobTracker. */
+export interface PosteTrouve {
+  /** Unique dans les résultats (source et identifiant). */
+  cle: string;
+  titre: string;
+  entreprise: string | null;
+  lieu: string | null;
+  /** Code de la province (« QC »). */
+  province: string;
+  url: string;
+  extrait: string;
+  datePublication: DateIso | null;
+  salaireMin: number | null;
+  salaireMax: number | null;
+  modeTravail: ModeTravail | null;
+  source: string;
+}
+
 /** Critère de recherche du radar (tous les champs sont facultatifs). */
 export interface RechercheRadarRequete {
   /** Ville ; null pour tout le pays. */
