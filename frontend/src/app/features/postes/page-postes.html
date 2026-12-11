@@ -1,0 +1,134 @@
+<app-entete-page
+  titre="Recherche de postes"
+  description="Les offres des 30 derniers jours dans les dix provinces et les trois territoires, par métier ou par mots-clés."
+/>
+
+<form class="recherche" role="search" [formGroup]="formulaire" (ngSubmit)="rechercher()" novalidate aria-label="Chercher des postes au Canada">
+  <div class="champ">
+    <label class="champ__libelle" for="postes-mots">Mots-clés</label>
+    <input id="postes-mots" class="saisie" type="search" formControlName="motsCles" maxlength="100" autocomplete="off"
+      placeholder="Angular, gestion documentaire…" [attr.aria-invalid]="critereManquant() || null"
+      [attr.aria-describedby]="critereManquant() ? 'postes-manque' : null" />
+    @if (critereManquant()) {
+      <p class="manque" id="postes-manque" role="alert">Choisissez un métier ou saisissez des mots-clés.</p>
+    }
+  </div>
+  <div class="champ">
+    <label class="champ__libelle" for="postes-cnp">Métier (code CNP)</label>
+    <select id="postes-cnp" class="saisie" formControlName="codeCnp">
+      <option value="">Aucun métier précis</option>
+      @for (c of codesCnp(); track c.code) {
+        <option [value]="c.code">{{ c.code }} {{ c.titre }}</option>
+      }
+    </select>
+  </div>
+  <div class="champ">
+    <label class="champ__libelle" for="postes-province">Province</label>
+    <select id="postes-province" class="saisie" formControlName="province">
+      <option value="">Toutes les provinces</option>
+      @for (p of provinces; track p.code) {
+        <option [value]="p.code">{{ p.libelle }}</option>
+      }
+    </select>
+  </div>
+  <button appBouton variante="primaire" icone="recherche" type="submit" class="lancer"
+    [chargement]="etat() === 'recherche'" [disabled]="etat() === 'recherche'">
+    Chercher
+  </button>
+</form>
+
+<p class="visuellement-masque" role="status" aria-live="polite">{{ annonce() }}</p>
+
+@switch (etat()) {
+  @case ('attente') {
+    <app-etat-vide icone="recherche" titre="Où chercher ?"
+      message="Choisissez un métier ou tapez des mots-clés. Chaque province est interrogée à part ; pour tout le pays, comptez une vingtaine de secondes." />
+  }
+  @case ('recherche') {
+    <app-squelette [lignes]="6" libelle="Recherche des postes…" />
+  }
+  @case ('erreur') {
+    <app-etat-vide variante="erreur" icone="horsLigne" titre="La recherche a échoué" [message]="erreur()">
+      <button appBouton icone="rafraichir" type="button" (click)="rechercher()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @case ('resultats') {
+    @let r = resultat()!;
+    @if (r.erreurs.length > 0) {
+      <div class="alerte alerte--avertissement">
+        <app-icone nom="avertissement" />
+        <p>Résultats incomplets. {{ r.erreurs.join(' ') }}</p>
+      </div>
+    }
+    @if (r.postes.length === 0) {
+      <app-etat-vide icone="rechercheVide" titre="Aucun poste trouvé"
+        message="Essayez un autre métier, moins de mots-clés ou toutes les provinces." />
+    } @else {
+      @if (toutLePays()) {
+        <div class="provinces" role="group" aria-label="Filtrer par province">
+          <button type="button" class="province" [attr.aria-pressed]="filtreProvince() === null" (click)="filtrerProvince(null)">
+            Canada <span class="province__nombre">{{ r.postes.length }}</span>
+          </button>
+          @for (p of decompte(); track p.code) {
+            <button type="button" class="province" [attr.aria-pressed]="filtreProvince() === p.code" (click)="filtrerProvince(p.code)">
+              {{ p.libelle }} <span class="province__nombre">{{ p.nombre }}</span>
+            </button>
+          }
+        </div>
+      }
+      <div class="barre">
+        <p><strong>{{ bilan() }}</strong>&ngsp;<span class="neutre">pour {{ r.motsCles.join(', ') }}</span></p>
+        <input class="saisie barre__filtre" type="search" aria-label="Filtrer les résultats" placeholder="Filtrer les résultats"
+          [value]="filtreTexte()" (input)="filtrerTexte($event)" />
+      </div>
+      <ul class="postes">
+        @for (a of affiches(); track a.poste.cle) {
+          @let o = a.poste;
+          <li class="poste">
+            <div class="poste__texte">
+              <h2 class="titre">
+                <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.titre }}<span class="visuellement-masque"> (ouvre un nouvel onglet)</span></a>
+              </h2>
+              <p class="meta">
+                <span class="meta__entreprise">{{ o.entreprise ?? 'Entreprise non précisée' }}</span>
+                <span><app-icone nom="lieu" [taille]="14" />{{ o.lieu ?? nomProvince(o.province) }}</span>
+                @if (a.quand) {
+                  <span><app-icone nom="calendrier" [taille]="14" />{{ a.quand }}</span>
+                }
+                @if (a.salaire) {
+                  <span><app-icone nom="salaire" [taille]="14" />{{ a.salaire }}</span>
+                }
+              </p>
+              @if (o.extrait) {
+                <p class="extrait">{{ o.extrait }}</p>
+              }
+              <p class="reperes">
+                <app-badge ton="accent">{{ nomProvince(o.province) }}</app-badge>
+                @if (o.modeTravail; as mode) {
+                  <app-badge>{{ libellesMode[mode] }}</app-badge>
+                }
+                @if (o.source === sourceExemple) {
+                  <app-badge ton="info">Offre d’exemple</app-badge>
+                } @else {
+                  <span class="source">Source : @if (sites[o.source]; as site) {<a [href]="site" target="_blank" rel="noopener noreferrer">{{ o.source }}</a>} @else {{{ o.source }}}</span>
+                }
+              </p>
+            </div>
+            @if (ajoutes().get(o.cle); as id) {
+              <a appBouton taille="sm" iconeFin="flecheDroite" [routerLink]="['/candidatures', id]">Voir la candidature<span class="visuellement-masque"> « {{ o.titre }} »</span></a>
+            } @else {
+              <button appBouton taille="sm" icone="ajouter" type="button" [chargement]="enAjout().has(o.cle)" [disabled]="enAjout().has(o.cle)" (click)="ajouter(o)">
+                Ajouter à mes candidatures<span class="visuellement-masque"> : « {{ o.titre }} »</span>
+              </button>
+            }
+          </li>
+        } @empty {
+          <li><app-etat-vide icone="rechercheVide" titre="Aucun poste avec ce filtre" message="Effacez le filtre ou choisissez une autre province." [compact]="true" /></li>
+        }
+      </ul>
+      @if (restants() > 0) {
+        <p class="plus"><button appBouton type="button" (click)="afficherPlus()">Afficher plus ({{ restants() }})</button></p>
+      }
+    }
+  }
+}
