@@ -70,6 +70,12 @@ describe('Offres suggérées : tri, filtre et libellés', () => {
     expect(messageCollecte({ fournisseur: 'Adzuna', recherches: 36, trouvees: 8, nouvelles: 0, analysees: 0, erreurs: [] })).toBe(
       '8 offres trouvées, aucune nouvelle',
     );
+    expect(
+      messageCollecte({ fournisseur: 'Adzuna + Jooble', recherches: 72, trouvees: 20, nouvelles: 5, analysees: 5, erreurs: [], doublons: 3 }),
+    ).toBe('20 offres trouvées, 5 nouvelles, 3 doublons d’une autre source écartés');
+    expect(
+      messageCollecte({ fournisseur: 'Adzuna + Jooble', recherches: 72, trouvees: 2, nouvelles: 1, analysees: 1, erreurs: [], doublons: 1 }),
+    ).toBe('2 offres trouvées, 1 nouvelle, 1 doublon d’une autre source écarté');
     expect(libelleNavigation(12)).toBe('Offres suggérées, 12 nouvelles');
     expect(libelleNavigation(0)).toBe('Offres suggérées');
     expect(libelleNavigation(null)).toBe('Offres suggérées');

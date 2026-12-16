@@ -92,6 +92,24 @@ public class CapturerOffreCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_MemeOffreDejaRecueDUneAutreSource_RenvoieCelleCiAvecSaSource()
+    {
+        var adzuna = OffreSuggeree.Creer(
+            "Adzuna", "4321", "Développeur .NET (H/F)", "Contoso Inc.", "https://www.adzuna.ca/land/ad/4321", "",
+            Maintenant.UtcDateTime.AddDays(-2), lieu: "Montréal, Québec");
+        _suggestions.Offres.Add(adzuna);
+
+        var resultat = await CreerHandler().Handle(Commande(), CancellationToken.None);
+
+        Assert.True(resultat.DejaCapturee);
+        Assert.Equal(adzuna.Id, resultat.Offre.Id);
+        Assert.Contains("Adzuna", resultat.Avertissement, StringComparison.Ordinal);
+        Assert.Single(_suggestions.Offres);
+        Assert.Equal(0, _unitOfWork.NombreSauvegardes);
+        Assert.Null(_serviceIa.DernierTexteAnalyse);
+    }
+
+    [Fact]
     public async Task Handle_IaEnPanne_EnregistreSansScoreAvecAvertissement()
     {
         _profils.Profil = CreerProfil();
