@@ -1,5 +1,6 @@
 using JobTracker.Application.Dtos;
 using JobTracker.Application.Features.OffresSuggerees.AjouterOffreSuggeree;
+using JobTracker.Application.Features.OffresSuggerees.CapturerOffre;
 using JobTracker.Application.Features.OffresSuggerees.CollecterOffres;
 using JobTracker.Application.Features.OffresSuggerees.IgnorerOffreSuggeree;
 using JobTracker.Application.Features.OffresSuggerees.ListerOffresSuggerees;
@@ -66,6 +67,31 @@ public sealed class OffresSuggereesController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<CollecteResultatDto>> Actualiser(CancellationToken cancellationToken)
         => Ok(await sender.Send(new CollecterOffresCommand(), cancellationToken));
+
+    /// <summary>
+    /// Enregistre une offre capturée par l'extension de navigateur (source « Extension »), avec ses compétences
+    /// et son score.
+    /// </summary>
+    /// <remarks>
+    /// Une même annonce (même adresse une fois les paramètres de suivi retirés) n'est enregistrée qu'une fois :
+    /// une seconde capture renvoie l'offre existante avec <c>dejaCapturee = true</c>.
+    /// </remarks>
+    /// <param name="commande">Offre lue sur la page (titre et adresse obligatoires).</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="201">Offre enregistrée.</response>
+    /// <response code="200">Offre déjà capturée : elle est renvoyée telle quelle.</response>
+    /// <response code="400">Données invalides.</response>
+    [HttpPost("capturer")]
+    [ProducesResponseType(typeof(CaptureOffreResultatDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(CaptureOffreResultatDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<CaptureOffreResultatDto>> Capturer(
+        CapturerOffreCommand commande,
+        CancellationToken cancellationToken)
+    {
+        var resultat = await sender.Send(commande, cancellationToken);
+        return resultat.DejaCapturee ? Ok(resultat) : StatusCode(StatusCodes.Status201Created, resultat);
+    }
 
     /// <summary>Écarte une offre suggérée (sans effet si elle est déjà ignorée).</summary>
     /// <param name="id">Identifiant de l'offre suggérée.</param>

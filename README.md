@@ -54,6 +54,7 @@ J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger
 | **Radar d'embauche** | Entreprises qui recrutent par région, métier (codes CNP) et secteur, dans 18 pays. Tendance des offres, page carrières, recruteur sur LinkedIn, relations importées, contrats publics du SEAO. |
 | **Parcours d'une démarche** | Chaque étape (CV, appel, entretien…) notée à sa vraie date. Le statut avance tout seul, et la prochaine action s'affiche en orange si elle est en retard. |
 | **Entrevue et salaire** | Une dizaine de questions probables avec réponses au format STAR tirées du CV, un mode entraînement, et le salaire à demander d'après les centiles du marché. |
+| **Extension Chrome et Edge** | Un clic sur une offre LinkedIn, Indeed, Jobboom ou d'un site carrière l'envoie dans JobTracker, avec son score. Les doublons sont reconnus même par des liens différents ([guide](extension/README.md)). |
 | **Alertes** | Les nouvelles offres à 80 % ou plus arrivent en notification sur le téléphone (ntfy) et par courriel, avec le récapitulatif du jour. |
 
 ## Aperçu
@@ -219,6 +220,8 @@ Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des off
 - [x] Alertes (ntfy et courriel) et récapitulatif du jour
 - [x] Radar d'embauche : recherche CNP, parcours, relations LinkedIn, contrats publics
 - [x] Docker et intégration continue
+- [x] Extension Chrome et Edge pour capturer une offre en un clic
+- [ ] Détection des offres en double entre les sources
 - [ ] Déploiement Azure (infrastructure prête, à lancer)
 - [ ] Page de paramètres (clés, alertes) et interface en anglais
 

@@ -11,6 +11,14 @@ public interface IOffreSuggereeRepository
     /// <summary>Indique si une offre de cette source porte déjà cet identifiant externe.</summary>
     Task<bool> ExisteAsync(string source, string idExterne, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Retourne l'offre de cette source qui porte cet identifiant externe (suivie), ou <c>null</c> s'il n'y en a pas.
+    /// </summary>
+    Task<OffreSuggeree?> ObtenirParSourceAsync(
+        string source,
+        string idExterne,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Ajoute une nouvelle offre suggérée (enregistrée lors de <see cref="IUnitOfWork.SauvegarderAsync"/>).</summary>
     Task AjouterAsync(OffreSuggeree offre, CancellationToken cancellationToken = default);
 

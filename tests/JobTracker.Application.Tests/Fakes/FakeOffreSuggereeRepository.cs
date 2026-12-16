@@ -23,6 +23,13 @@ public sealed class FakeOffreSuggereeRepository : IOffreSuggereeRepository
     }
 
     /// <inheritdoc />
+    public Task<OffreSuggeree?> ObtenirParSourceAsync(
+        string source,
+        string idExterne,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Offres.FirstOrDefault(o => o.Source == source && o.IdExterne == idExterne));
+
+    /// <inheritdoc />
     public Task AjouterAsync(OffreSuggeree offre, CancellationToken cancellationToken = default)
     {
         Offres.Add(offre);
