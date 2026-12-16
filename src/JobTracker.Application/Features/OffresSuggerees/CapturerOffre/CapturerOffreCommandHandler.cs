@@ -19,7 +19,9 @@ namespace JobTracker.Application.Features.OffresSuggerees.CapturerOffre;
 /// <remarks>
 /// <list type="bullet">
 /// <item>L'identifiant externe est l'empreinte de l'adresse canonique (<see cref="UrlOffre"/>) : capturer deux fois
-/// la même annonce renvoie l'offre existante, sans rien modifier.</item>
+/// la même annonce renvoie l'offre existante, sans rien modifier. Une offre d'une autre source (ou capturée sur
+/// un autre site) avec le même employeur, le même intitulé et la même ville (<see cref="SignatureOffre"/>) est
+/// aussi renvoyée telle quelle, avec sa source dans l'avertissement.</item>
 /// <item>Si l'IA est indisponible ou si le profil n'existe pas, l'offre est tout de même enregistrée, sans score,
 /// et la raison est renvoyée dans <see cref="CaptureOffreResultatDto.Avertissement"/>.</item>
 /// <item>Aucune alerte n'est envoyée : l'utilisateur a l'offre sous les yeux.</item>
@@ -58,6 +60,19 @@ public sealed class CapturerOffreCommandHandler(
         var description = request.Description?.Trim() ?? string.Empty;
         var lieu = request.Lieu?.Trim();
         var maintenantUtc = timeProvider.GetUtcNow().UtcDateTime;
+
+        // Même annonce déjà reçue d'une source (ou capturée sur un autre site) : employeur, intitulé et ville.
+        var registre = RegistreDoublons.Construire(
+            await offreSuggereeRepository.ListerAsync(null, null, cancellationToken),
+            maintenantUtc);
+        var jumelle = registre.TrouverOffre(SignatureOffre.Calculer(titre, request.NomEntreprise, lieu));
+        if (jumelle is not null)
+        {
+            return new CaptureOffreResultatDto(
+                OffreSuggereeDto.FromEntity(jumelle),
+                DejaCapturee: true,
+                $"La même offre est déjà dans JobTracker (source : {jumelle.Source}).");
+        }
 
         var offre = OffreSuggeree.Creer(
             Source,

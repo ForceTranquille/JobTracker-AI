@@ -1,6 +1,7 @@
 using JobTracker.Application.Abstractions.Ia;
 using JobTracker.Application.Abstractions.Offres;
 using JobTracker.Application.Common.Options;
+using JobTracker.Application.Features.OffresSuggerees;
 using JobTracker.Application.Features.OffresSuggerees.CollecterOffres;
 using JobTracker.Application.Tests.Fakes;
 using JobTracker.Domain.Entities;
@@ -261,10 +262,12 @@ public class CollecterOffresCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_garde_une_meme_offre_venue_de_deux_sources()
+    public async Task Handle_ecarte_une_meme_offre_venue_d_une_autre_source()
     {
         var jooble = new FakeFournisseurOffres { Nom = "Jooble" };
-        jooble.Offres.Add(Offre("1"));
+        jooble.Offres.Add(new OffreExterne(
+            "j-77", "Développeuse .NET (H/F) - Hybride", "CONTOSO INC.", "Laval, QC",
+            "https://jooble.org/desc/77", "C# et Angular."));
         _autresSources.Add(jooble);
         _fournisseur.Offres.Add(Offre("1"));
 
@@ -272,7 +275,54 @@ public class CollecterOffresCommandHandlerTests
 
         Assert.Equal(8, resultat.Recherches); // 4 recherches × 2 sources
         Assert.Equal("Adzuna + Jooble", resultat.Fournisseur);
-        Assert.Equal(new[] { "Adzuna", "Jooble" }, _suggestions.Offres.Select(o => o.Source).Order());
+        var offre = Assert.Single(_suggestions.Offres);
+        Assert.Equal("Adzuna", offre.Source); // la première source gardée l'emporte
+        Assert.Equal(1, resultat.Nouvelles);
+        Assert.Equal(1, resultat.Doublons);
+    }
+
+    [Fact]
+    public async Task Handle_ecarte_une_offre_deja_enregistree_par_une_autre_source()
+    {
+        _suggestions.Offres.Add(OffreSuggeree.Creer(
+            "Jooble", "j-77", "Développeur .NET", "Contoso", "https://jooble.org/desc/77", "",
+            Maintenant.UtcDateTime.AddDays(-3), lieu: "Laval"));
+        _fournisseur.Offres.Add(Offre("1"));
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Equal(0, resultat.Nouvelles);
+        Assert.Equal(1, resultat.Doublons);
+        Assert.Single(_suggestions.Offres);
+    }
+
+    [Fact]
+    public async Task Handle_garde_une_annonce_republiee_apres_la_fenetre_ou_dans_une_autre_ville()
+    {
+        _suggestions.Offres.Add(OffreSuggeree.Creer(
+            "Jooble", "j-old", "Développeur .NET", "Contoso", "https://jooble.org/desc/old", "",
+            Maintenant.UtcDateTime.AddDays(-(RegistreDoublons.JoursFenetre + 1)), lieu: "Laval"));
+        var jooble = new FakeFournisseurOffres { Nom = "Jooble" };
+        jooble.Offres.Add(new OffreExterne(
+            "j-78", "Développeur .NET", "Contoso", "Joliette, QC", "https://jooble.org/desc/78", "C#"));
+        _autresSources.Add(jooble);
+        _fournisseur.Offres.Add(Offre("1"));
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Equal(2, resultat.Nouvelles);
+        Assert.Equal(0, resultat.Doublons);
+    }
+
+    [Fact]
+    public async Task Handle_garde_deux_offres_semblables_d_une_meme_source()
+    {
+        _fournisseur.Offres.AddRange([Offre("1"), Offre("2")]);
+
+        var resultat = await CreerHandler().Handle(new CollecterOffresCommand(), CancellationToken.None);
+
+        Assert.Equal(2, resultat.Nouvelles);
+        Assert.Equal(0, resultat.Doublons);
     }
 
     [Fact]

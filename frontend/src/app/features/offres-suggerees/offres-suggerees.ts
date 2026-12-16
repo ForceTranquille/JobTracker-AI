@@ -205,13 +205,17 @@ export function libelleSalaire(salaire: Salaire | null): string | null {
     : `Jusqu’à ${formaterMontant(maximum!, devise)}`;
 }
 
-/** Message de la notification après « Actualiser maintenant » : « 12 offres trouvées, 5 nouvelles ». */
+/**
+ * Message de la notification après « Actualiser maintenant » : « 12 offres trouvées, 5 nouvelles », suivi des
+ * doublons écartés s'il y en a (« , 2 doublons d'une autre source écartés »).
+ */
 export function messageCollecte(resultat: CollecteResultat): string {
   const trouvees = pluriel(resultat.trouvees, 'offre trouvée', 'offres trouvées');
-  if (resultat.nouvelles === 0) {
-    return `${trouvees}, aucune nouvelle`;
-  }
-  return `${trouvees}, ${pluriel(resultat.nouvelles, 'nouvelle', 'nouvelles')}`;
+  const nouvelles = resultat.nouvelles === 0 ? 'aucune nouvelle' : pluriel(resultat.nouvelles, 'nouvelle', 'nouvelles');
+  const doublons = resultat.doublons
+    ? `, ${pluriel(resultat.doublons, 'doublon d’une autre source écarté', 'doublons d’une autre source écartés')}`
+    : '';
+  return `${trouvees}, ${nouvelles}${doublons}`;
 }
 
 /** Nom accessible du lien de navigation : « Offres suggérées, 12 nouvelles ». */

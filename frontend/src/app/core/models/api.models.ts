@@ -299,6 +299,8 @@ export interface CollecteResultat {
   analysees: number;
   /** Messages en français des recherches ou analyses en échec ; vide si tout a réussi. */
   erreurs: string[];
+  /** Annonces écartées parce qu'une autre source avait déjà la même offre. */
+  doublons?: number;
 }
 
 /** Réponse 201 de POST /api/offres-suggerees/{id}/ajouter. */

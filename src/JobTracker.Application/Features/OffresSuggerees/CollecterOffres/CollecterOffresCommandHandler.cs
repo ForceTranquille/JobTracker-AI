@@ -31,7 +31,9 @@ namespace JobTracker.Application.Features.OffresSuggerees.CollecterOffres;
 /// <item>Une recherche en échec (<see cref="FournisseurOffresIndisponibleException"/>) est journalisée et signalée
 /// dans <see cref="CollecteResultatDto.Erreurs"/> ; les autres recherches continuent.</item>
 /// <item>Doublons écartés : même source et même identifiant externe dans la collecte en cours, ou déjà
-/// enregistrés.</item>
+/// enregistrés ; puis même annonce publiée par une autre source (<see cref="SignatureOffre"/> : employeur, intitulé
+/// et ville, dans les <see cref="RegistreDoublons.JoursFenetre"/> derniers jours). La première source gardée
+/// l'emporte ; le nombre d'annonces écartées est renvoyé dans <see cref="CollecteResultatDto.Doublons"/>.</item>
 /// <item>Au plus <see cref="OptionsCollecte.MaxAnalysesIaParCollecte"/> nouvelles offres sont analysées par l'IA
 /// (titre + extrait). Si l'IA est indisponible, l'offre est enregistrée sans compétences ni score, et les
 /// analyses suivantes ne sont pas tentées.</item>
@@ -152,8 +154,35 @@ public sealed class CollecterOffresCommandHandler(
             }
         }
 
-        // 3. Création, analyse et score.
+        // 2 bis. Même annonce déjà connue par une autre source (employeur, intitulé et ville) : écartée.
         var maintenantUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var doublons = 0;
+        if (nouvelles.Count > 0)
+        {
+            var registre = RegistreDoublons.Construire(
+                await offreSuggereeRepository.ListerAsync(null, null, cancellationToken),
+                maintenantUtc);
+            var uniques = new List<Trouvaille>(nouvelles.Count);
+            foreach (var trouvaille in nouvelles)
+            {
+                var signature = SignatureOffre.Calculer(
+                    trouvaille.Offre.Titre,
+                    trouvaille.Offre.NomEntreprise,
+                    trouvaille.Offre.Lieu);
+                if (registre.ExisteDansUneAutreSource(signature, trouvaille.Source))
+                {
+                    doublons++;
+                    continue;
+                }
+
+                registre.Ajouter(signature, trouvaille.Source);
+                uniques.Add(trouvaille);
+            }
+
+            nouvelles = uniques;
+        }
+
+        // 3. Création, analyse et score.
         var profil = await profilRepository.ObtenirAsync(cancellationToken);
         var analysesRestantes = Math.Max(0, configuration.MaxAnalysesIaParCollecte);
         var iaDisponible = true;
@@ -217,10 +246,10 @@ public sealed class CollecterOffresCommandHandler(
 
         logger.LogInformation(
             "Collecte des offres suggérées ({Fournisseur}) : {Recherches} recherches, {Trouvees} offres trouvées, "
-            + "{Nouvelles} nouvelles, {Analysees} analysées, {Erreurs} erreurs.",
-            nomSources, lancees, trouvees, enregistrees, analysees, erreurs.Count);
+            + "{Nouvelles} nouvelles, {Doublons} doublons d'une autre source, {Analysees} analysées, {Erreurs} erreurs.",
+            nomSources, lancees, trouvees, enregistrees, doublons, analysees, erreurs.Count);
 
-        return new CollecteResultatDto(nomSources, lancees, trouvees, enregistrees, analysees, erreurs);
+        return new CollecteResultatDto(nomSources, lancees, trouvees, enregistrees, analysees, erreurs, doublons);
     }
 
     /// <summary>
