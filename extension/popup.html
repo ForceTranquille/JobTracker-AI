@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>JobTracker</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header class="entete">
+      <img class="entete-icone" src="icons/icone-32.png" alt="" width="20" height="20" />
+      <div class="entete-texte">
+        <h1>JobTracker</h1>
+        <p id="entete-page" class="secondaire"></p>
+      </div>
+      <button id="bouton-reglages" class="bouton-icone" type="button" title="Réglages" aria-label="Réglages" hidden>
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+          <path fill="currentColor" d="M11.3 1.9a1 1 0 0 0-1-.9H9.7a1 1 0 0 0-1 .9l-.2 1.6a6.6 6.6 0 0 0-1.5.9l-1.5-.6a1 1 0 0 0-1.2.4l-.3.5a1 1 0 0 0 .2 1.3l1.3 1a6.7 6.7 0 0 0 0 1.8l-1.3 1a1 1 0 0 0-.2 1.3l.3.5a1 1 0 0 0 1.2.4l1.5-.6c.5.4 1 .7 1.5.9l.2 1.6a1 1 0 0 0 1 .9h.6a1 1 0 0 0 1-.9l.2-1.6c.5-.2 1-.5 1.5-.9l1.5.6a1 1 0 0 0 1.2-.4l.3-.5a1 1 0 0 0-.2-1.3l-1.3-1a6.7 6.7 0 0 0 0-1.8l1.3-1a1 1 0 0 0 .2-1.3l-.3-.5a1 1 0 0 0-1.2-.4l-1.5.6a6.6 6.6 0 0 0-1.5-.9l-.2-1.6ZM10 12.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z"/>
+        </svg>
+      </button>
+    </header>
+
+    <main>
+      <!-- Connexion et réglages -->
+      <section id="vue-connexion" class="vue" hidden>
+        <h2>Connexion à JobTracker</h2>
+        <p class="secondaire">Les mêmes identifiants que dans l'application. Le mot de passe n'est pas conservé.</p>
+        <form id="form-connexion" novalidate>
+          <div class="groupe">
+            <label class="champ">
+              <span>Nom d'utilisateur</span>
+              <input id="nom-utilisateur" name="nomUtilisateur" autocomplete="username" required />
+            </label>
+            <label class="champ">
+              <span>Mot de passe</span>
+              <input id="mot-de-passe" name="motDePasse" type="password" autocomplete="current-password" required />
+            </label>
+          </div>
+          <details class="avance">
+            <summary>Adresses de JobTracker</summary>
+            <div class="groupe">
+              <label class="champ">
+                <span>API</span>
+                <input id="adresse-api" name="adresseApi" type="url" inputmode="url" spellcheck="false" required />
+              </label>
+              <label class="champ">
+                <span>Application web</span>
+                <input id="adresse-application" name="adresseApplication" type="url" inputmode="url" spellcheck="false" />
+              </label>
+            </div>
+            <p class="note">Sur Azure, mettez la même adresse dans les deux champs (ex. https://jobtracker.azurewebsites.net).</p>
+          </details>
+          <p id="erreur-connexion" class="message erreur" role="alert" hidden></p>
+          <div class="actions">
+            <button id="bouton-connexion" class="bouton principal" type="submit">Se connecter</button>
+            <button id="bouton-annuler" class="bouton secondaire-bouton" type="button" hidden>Annuler</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Offre lue sur la page -->
+      <section id="vue-capture" class="vue" hidden>
+        <form id="form-capture" novalidate>
+          <div class="groupe">
+            <label class="champ">
+              <span>Poste</span>
+              <input id="titre" name="titre" required maxlength="300" />
+            </label>
+            <label class="champ">
+              <span>Entreprise</span>
+              <input id="nom-entreprise" name="nomEntreprise" maxlength="200" placeholder="Non trouvée sur la page" />
+            </label>
+            <label class="champ">
+              <span>Lieu</span>
+              <input id="lieu" name="lieu" maxlength="200" placeholder="Non précisé" />
+            </label>
+          </div>
+          <details class="annonce">
+            <summary>
+              <span>Texte de l'annonce</span>
+              <span id="longueur-annonce" class="secondaire"></span>
+            </summary>
+            <textarea id="description" name="description" rows="8" maxlength="20000"></textarea>
+          </details>
+          <p id="methode" class="note"></p>
+          <p id="erreur-capture" class="message erreur" role="alert" hidden></p>
+          <button id="bouton-envoyer" class="bouton principal" type="submit">Envoyer à JobTracker</button>
+        </form>
+      </section>
+
+      <!-- Page sans offre lisible -->
+      <section id="vue-vide" class="vue vide" hidden>
+        <h2>Aucune offre sur cette page</h2>
+        <p id="texte-vide" class="secondaire">
+          Ouvrez une offre sur LinkedIn, Indeed, Jobboom, Guichet-Emplois ou le site carrière d'une entreprise,
+          puis cliquez de nouveau sur l'icône.
+        </p>
+      </section>
+
+      <!-- Résultat -->
+      <section id="vue-resultat" class="vue" hidden>
+        <div class="score">
+          <svg class="jauge" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="jauge-fond" cx="60" cy="60" r="52" />
+            <circle id="jauge-valeur" class="jauge-valeur" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="score-texte">
+            <strong id="score-valeur">–</strong>
+            <span id="score-libelle" class="secondaire">correspondance</span>
+          </div>
+        </div>
+        <div class="resultat-titre">
+          <h2 id="resultat-poste"></h2>
+          <p id="resultat-entreprise" class="secondaire"></p>
+        </div>
+        <p id="resultat-etat" class="message" role="status"></p>
+        <div id="bloc-forts" class="pastilles-bloc" hidden>
+          <h3>Vous avez</h3>
+          <ul id="points-forts" class="pastilles forts"></ul>
+        </div>
+        <div id="bloc-manques" class="pastilles-bloc" hidden>
+          <h3>Il vous manque</h3>
+          <ul id="manques" class="pastilles manques"></ul>
+        </div>
+        <p id="erreur-resultat" class="message erreur" role="alert" hidden></p>
+        <div class="actions">
+          <button id="bouton-ajouter" class="bouton principal" type="button">Ajouter à mes candidatures</button>
+          <button id="bouton-ouvrir" class="bouton secondaire-bouton" type="button">Ouvrir dans JobTracker</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

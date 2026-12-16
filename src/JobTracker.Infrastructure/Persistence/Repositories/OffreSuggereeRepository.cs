@@ -17,6 +17,15 @@ public sealed class OffreSuggereeRepository(JobTrackerDbContext context) : IOffr
         context.OffresSuggerees.AnyAsync(o => o.Source == source && o.IdExterne == idExterne, cancellationToken);
 
     /// <inheritdoc />
+    public Task<OffreSuggeree?> ObtenirParSourceAsync(
+        string source,
+        string idExterne,
+        CancellationToken cancellationToken = default) =>
+        context.OffresSuggerees.FirstOrDefaultAsync(
+            o => o.Source == source && o.IdExterne == idExterne,
+            cancellationToken);
+
+    /// <inheritdoc />
     public Task AjouterAsync(OffreSuggeree offre, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(offre);
