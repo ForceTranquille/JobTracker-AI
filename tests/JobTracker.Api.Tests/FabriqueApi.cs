@@ -91,6 +91,8 @@ public class FabriqueApi : WebApplicationFactory<Program>
         builder.UseSetting("Offres:Adzuna:AppId", string.Empty);
         builder.UseSetting("Offres:Adzuna:AppKey", string.Empty);
         builder.UseSetting("Offres:Collecte:Active", "false");
+        // Aucune requête au Guichet-Emplois pendant les tests : la source n'est pas enregistrée.
+        builder.UseSetting("Offres:GuichetEmplois:Active", "false");
 
         // Radar : aucun téléchargement des contrats publics du SEAO pendant les tests.
         builder.UseSetting("Radar:Seao:Active", "false");

@@ -47,7 +47,7 @@ J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger
 
 | Module | Ce qu'il fait |
 |---|---|
-| **Offres suggérées** | Collecte quotidienne (Adzuna, Jooble) selon des veilles par mots-clés, pays et villes. Dédoublonnage, extraction des compétences, score, filtres par compétence et mode de travail. Ajout aux candidatures en un clic. |
+| **Offres suggérées** | Collecte quotidienne (Adzuna, Jooble, Guichet-Emplois du Canada) selon des veilles par mots-clés, pays et villes. Dédoublonnage, extraction des compétences, score, filtres par compétence et mode de travail. Ajout aux candidatures en un clic. |
 | **Candidatures** | Tableau façon Azure Boards (glisser-déposer, couloirs, limites par colonne) ou vue liste. Statuts contrôlés par le domaine, historique, relances, notes. |
 | **Score de correspondance** | Score de 0 à 100 calculé sans IA, avec les points forts et les manques. Agrégation des compétences les plus demandées qui manquent au profil. |
 | **Rédaction avec Claude** | Lettre de motivation selon le ton choisi, CV réécrit pour l'offre (rien d'inventé), exporté en Word dans **votre propre gabarit** ou en PDF, courriel de candidature spontanée. |
@@ -91,7 +91,7 @@ flowchart TB
         direction LR
         Db[(SQL Server)]
         Claude[API Claude]
-        Sources[Adzuna, Jooble, SEAO]
+        Sources[Adzuna, Jooble, Guichet-Emplois, SEAO]
         Alertes[ntfy, SMTP]
     end
     UI -- "/api, JSON" --> Api
@@ -152,7 +152,7 @@ Pour reconnaître une même compétence écrite de deux façons, les noms sont d
 | SQLite en mémoire pour les tests d'intégration | Les vraies requêtes EF Core s'exécutent, en quelques secondes et sans serveur. |
 | Système de conception maison plutôt que les composants Angular Material (seules les notifications l'utilisent encore) | Une interface sobre dans l'esprit d'Apple, et un bundle initial ramené de 564 à 489 kB. |
 | Gabarit Word rempli dans le navigateur (docxtemplater) | Le CV garde exactement la mise en page de l'utilisateur : coordonnées, photo, couleurs et polices. La bibliothèque n'est chargée qu'au moment de l'export. |
-| Uniquement des sources ouvertes ou officielles | Adzuna, Jooble et le SEAO (CC BY 4.0). Le Registre des entreprises du Québec a été écarté, car sa licence interdit l'usage commercial. |
+| Uniquement des sources ouvertes ou officielles | Adzuna, Jooble, le flux officiel du Guichet-Emplois et le SEAO (CC BY 4.0). Le Registre des entreprises du Québec a été écarté, car sa licence interdit l'usage commercial. |
 
 ## Sécurité
 
@@ -201,7 +201,7 @@ dotnet run --project src/JobTracker.Api
 cd frontend && npm install && npm start
 ```
 
-Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des offres d'exemple et une IA factice. Pour activer Claude, Adzuna, Jooble ou les alertes, voir le [guide technique](docs/guide-technique.md).
+Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des offres d'exemple, le Guichet-Emplois (flux public) et une IA factice. Pour activer Claude, Adzuna, Jooble ou les alertes, voir le [guide technique](docs/guide-technique.md).
 
 ## Documentation détaillée
 
