@@ -17,6 +17,9 @@
     <!-- Force la dernière version 2.x, qui corrige la faille connue. La 3.x n'est pas compatible avec .NET 10. -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.*" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.*" />
+    <!-- Arrive par JwtBearer (Microsoft.IdentityModel.Tokens), qui demande la 10.0.2. Référencé ici pour prendre la
+         dernière 10.0.x : les versions jusqu'à 10.0.15 ont une faille de déni de service (CVE-2026-128145). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.*" />
     <!-- Interface web de documentation et d'essai de l'API (remplace Swagger UI). -->
     <PackageReference Include="Scalar.AspNetCore" Version="2.*" />
     <!-- Nécessaire aux commandes « dotnet ef » (migrations) ; non déployé avec l'application. -->
