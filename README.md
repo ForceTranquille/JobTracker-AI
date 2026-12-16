@@ -47,7 +47,7 @@ J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger
 
 | Module | Ce qu'il fait |
 |---|---|
-| **Offres suggérées** | Collecte quotidienne (Adzuna, Jooble, Guichet-Emplois du Canada) selon des veilles par mots-clés, pays et villes. Dédoublonnage, extraction des compétences, score, filtres par compétence et mode de travail. Ajout aux candidatures en un clic. |
+| **Offres suggérées** | Collecte quotidienne (Adzuna, Jooble, Guichet-Emplois du Canada) selon des veilles par mots-clés, pays et villes. Une même offre publiée sur plusieurs sources n'apparaît qu'une fois, extraction des compétences, score, filtres par compétence et mode de travail. Ajout aux candidatures en un clic. |
 | **Candidatures** | Tableau façon Azure Boards (glisser-déposer, couloirs, limites par colonne) ou vue liste. Statuts contrôlés par le domaine, historique, relances, notes. |
 | **Score de correspondance** | Score de 0 à 100 calculé sans IA, avec les points forts et les manques. Agrégation des compétences les plus demandées qui manquent au profil. |
 | **Rédaction avec Claude** | Lettre de motivation selon le ton choisi, CV réécrit pour l'offre (rien d'inventé), exporté en Word dans **votre propre gabarit** ou en PDF, courriel de candidature spontanée. |
@@ -221,7 +221,7 @@ Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des off
 - [x] Radar d'embauche : recherche CNP, parcours, relations LinkedIn, contrats publics
 - [x] Docker et intégration continue
 - [x] Extension Chrome et Edge pour capturer une offre en un clic
-- [ ] Détection des offres en double entre les sources
+- [x] Détection des offres en double entre les sources
 - [ ] Déploiement Azure (infrastructure prête, à lancer)
 - [ ] Page de paramètres (clés, alertes) et interface en anglais
 

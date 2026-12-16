@@ -223,7 +223,7 @@ function afficherResultat() {
   if (offre.statut === 'Ajoutee') {
     afficherMessage('Cette offre est déjà dans vos candidatures.', 'succes');
   } else if (resultat.dejaCapturee) {
-    afficherMessage('Cette offre était déjà dans vos offres suggérées.', 'avertissement');
+    afficherMessage(resultat.avertissement || 'Cette offre était déjà dans vos offres suggérées.', 'avertissement');
   } else if (resultat.avertissement) {
     afficherMessage(resultat.avertissement, 'avertissement');
   } else {
