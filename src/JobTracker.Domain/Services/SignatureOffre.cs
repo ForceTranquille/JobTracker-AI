@@ -61,7 +61,7 @@ public sealed partial record SignatureOffre(string Cle, string Ville)
             return null;
         }
 
-        return new SignatureOffre($"{entreprise}|{poste}", Ville(lieu));
+        return new SignatureOffre($"{entreprise}|{poste}", NormaliserVille(lieu));
     }
 
     /// <summary>
@@ -74,7 +74,7 @@ public sealed partial record SignatureOffre(string Cle, string Ville)
         return Cle == autre.Cle && (Ville.Length == 0 || autre.Ville.Length == 0 || Ville == autre.Ville);
     }
 
-    private static string Ville(string? lieu)
+    private static string NormaliserVille(string? lieu)
     {
         if (string.IsNullOrWhiteSpace(lieu))
         {
