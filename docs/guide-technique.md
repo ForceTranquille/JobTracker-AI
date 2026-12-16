@@ -250,6 +250,7 @@ Toutes les routes `api/*` exigent un jeton JWT (`Authorization: Bearer <jeton>`)
 | `GET` | `/api/offres-suggerees?statut=&scoreMin=` | Offres suggérées (`Nouvelle` par défaut, `Ignoree`, `Ajoutee`), par score décroissant | 200 |
 | `GET` | `/api/offres-suggerees/resume` | Source, nombre de nouvelles offres, meilleur score | 200 |
 | `POST` | `/api/offres-suggerees/actualiser` | Collecte immédiate → `{ fournisseur, recherches, trouvees, nouvelles, analysees, erreurs }` | 200 |
+| `POST` | `/api/offres-suggerees/capturer` | Offre envoyée par l'extension de navigateur (source `Extension`), analysée et notée → `{ offre, dejaCapturee, avertissement }` ; 200 si la même annonce existe déjà (adresse canonique) | 201 |
 | `POST` | `/api/offres-suggerees/{id}/ignorer` | Écarter une offre | 204 |
 | `POST` | `/api/offres-suggerees/{id}/restaurer` | Remettre une offre ignorée parmi les nouvelles | 204 |
 | `POST` | `/api/offres-suggerees/{id}/ajouter` | Créer entreprise, offre et candidature (`Brouillon`, score repris) → `{ candidatureId, offreEmploiId }` ; 422 si déjà ajoutée | 201 |
