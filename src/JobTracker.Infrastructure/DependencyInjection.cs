@@ -28,7 +28,8 @@ public static class DependencyInjection
     /// <summary>
     /// Enregistre EF Core (SQL Server), les dépôts, l'unité de travail, le service d'IA
     /// (factice ou Claude selon <c>Ia:Fournisseur</c>), les sources des offres suggérées (Adzuna si ses clés sont
-    /// configurées, sinon les offres d'exemple ; Jooble en plus si au moins une clé Jooble est configurée), la
+    /// configurées, sinon les offres d'exemple ; Jooble en plus si au moins une clé Jooble est configurée ; le
+    /// Guichet-Emplois, sans clé, sauf si <c>Offres:GuichetEmplois:Active</c> vaut false), la
     /// collecte quotidienne et les alertes (courriel et ntfy, chacun actif seulement s'il est configuré).
     /// </summary>
     /// <exception cref="InvalidOperationException">Si la chaîne de connexion est absente ou vide.</exception>
@@ -189,6 +190,20 @@ public static class DependencyInjection
                 })
                 // La clé fait partie de l'URL : aucun journal d'IHttpClientFactory (qui écrit l'URL).
                 .RemoveAllLoggers();
+        }
+
+        // Guichet-Emplois : flux public du gouvernement du Canada, sans clé, actif sauf avis contraire.
+        var sectionGuichet = configuration.GetSection(OptionsGuichetEmplois.Section);
+        services.Configure<OptionsGuichetEmplois>(sectionGuichet);
+        if (sectionGuichet.GetValue(nameof(OptionsGuichetEmplois.Active), defaultValue: true))
+        {
+            services.AddHttpClient<IFournisseurOffres, GuichetEmploisFournisseurOffres>(
+                GuichetEmploisFournisseurOffres.NomSource,
+                client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("JobTracker-AI/1.0");
+                });
         }
 
         services.AddHostedService<CollecteQuotidienneService>();

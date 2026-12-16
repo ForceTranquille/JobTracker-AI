@@ -11,7 +11,7 @@ La référence complète : modèle du domaine, routes de l'API, calcul du score,
 - [Score de correspondance](#score-de-correspondance)
 - [Frontend Angular](#frontend-angular)
 - [Offres suggérées](#offres-suggérées)
-- [Veilles, Jooble et CV adapté (étape 10)](#veilles-jooble-et-cv-adapté-étape-10)
+- [Veilles, Jooble et CV adapté (étape 10)](#veilles-jooble-et-cv-adapté-étape-10), avec le Guichet-Emplois
 - [Radar d'embauche](#radar-dembauche)
 - [Entrevue, relance et salaire (étape 12)](#entrevue-relance-et-salaire-étape-12)
 - [Alertes des offres à 80 % ou plus (étape 11)](#alertes-des-offres-à-80--ou-plus-étape-11)
@@ -557,6 +557,17 @@ Chaque clé ne fonctionne que sur l'API du site où elle a été demandée : l'a
 
 Jooble est activée dès qu'une clé existe, en plus d'Adzuna ou des offres d'exemple. La clé fait partie de l'URL : elle n'est jamais journalisée. Le salaire de Jooble (texte libre) n'est pas repris.
 
+### Guichet-Emplois (troisième source, Canada)
+
+Le Guichet-Emplois du gouvernement du Canada publie, pour chaque recherche, un flux Atom officiel (le lien « Flux RSS » sous les résultats). Il ne demande aucune clé : la source est active par défaut, pour les veilles du Canada seulement. Elle regroupe les offres publiées directement sur le Guichet-Emplois et celles de ses partenaires, dont **Québec emploi**, Jobillico et Talent.com.
+
+- **Requête** : `https://www.guichetemplois.gc.ca/jobsearch/feed/jobSearchRSSfeed?searchstring=<mots-clés>&fprov=<province>&sort=D&rows=100`. La province vient du lieu de la veille (« Laval, QC », « Ontario », « Montréal ») ; une ville que le référentiel ne rattache à aucune province (« Sainte-Julienne ») donne une recherche dans tout le Canada, que le score trie ensuite. Le flux ne filtre pas par ville.
+- **Ce qui est repris** : titre, lien, employeur, lieu (« Saint-Laurent (QC) »), date de mise à jour, et le salaire en texte dans l'extrait. Le salaire chiffré n'est gardé que s'il est annuel et plausible (au moins 15 000 $) : un salaire horaire n'est pas converti.
+- **Limites** : le flux ne couvre que les derniers jours, d'où son intérêt pour la collecte quotidienne plutôt que pour une recherche ponctuelle. Il ne cherche pas par employeur : les entreprises suivies passent par Adzuna et Jooble.
+- **Politesse** : au moins 5 secondes entre deux requêtes, comme le demande le `robots.txt` du site (`Crawl-delay: 5`), quel que soit le nombre de veilles.
+
+Pour couper la source : `"Offres": { "GuichetEmplois": { "Active": false } }` dans `appsettings.json`, ou la variable d'environnement `Offres__GuichetEmplois__Active=false`. Les tests de l'API la coupent toujours (aucune requête réseau).
+
 ### Québec emploi
 
 Vérifié en novembre 2026 : Québec emploi ne publie ni API ni flux de données ouvertes pour ses offres. Elles ne sont donc pas collectées par l'application ; la veille du matin les cherche par recherche web, avec Jobboom, le Guichet-Emplois et LinkedIn.
@@ -644,7 +655,7 @@ Trois outils sur le détail d'une candidature, calculés dans le navigateur à p
 - **Courriel de relance** (Aperçu) : dès que la candidature est envoyée (Postulée, Entrevue ou Offre reçue), un brouillon adapté à l'étape, prêt à copier ou à ouvrir dans Outlook (`mailto:`).
 - **Salaire** (panneau de droite) : le salaire annoncé ; le repère du marché (25e, 50e et 75e centiles des offres enregistrées ou suggérées qui partagent un mot du titre, au moins 3 offres) ; le montant à demander, au haut de la fourchette quand le score atteint 70, au milieu sinon, arrondi au millier. Ce montant alimente la réponse « attentes salariales » de la préparation d'entrevue.
 
-- **Meilleures sources** (tableau de bord) : taux de réponse par origine de l'offre (Adzuna, Jooble ou ajout manuel), brouillons exclus.
+- **Meilleures sources** (tableau de bord) : taux de réponse par origine de l'offre (Adzuna, Jooble, Guichet-Emplois ou ajout manuel), brouillons exclus.
 
 Logique pure et testée : `preparation-entrevue.ts`, `courriel-relance.ts`, `salaires.ts` (dans `features/candidatures/detail/`).
 
