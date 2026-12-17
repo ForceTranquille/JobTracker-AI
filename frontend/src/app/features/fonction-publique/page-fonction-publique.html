@@ -50,7 +50,7 @@
               <article [attr.aria-labelledby]="'offre-titre-' + offre.id">
                 <header class="offre__entete">
                   @if (ongletActif() === 'aFaire') {
-                    <span class="offre__rang chiffres" [attr.aria-label]="'Priorité ' + (i + 1)">{{ i + 1 }}</span>
+                    <span class="offre__rang chiffres"><span class="visuellement-masque">Priorité </span>{{ i + 1 }}</span>
                   }
                   <div class="offre__titres">
                     <h2 class="offre__titre" [id]="'offre-titre-' + offre.id">{{ offre.titre }}</h2>

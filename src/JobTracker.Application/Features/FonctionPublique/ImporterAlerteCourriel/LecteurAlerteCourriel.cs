@@ -18,6 +18,9 @@ namespace JobTracker.Application.Features.FonctionPublique.ImporterAlerteCourrie
 /// </remarks>
 public static partial class LecteurAlerteCourriel
 {
+    /// <summary>Rend disponibles windows-1252 et les autres pages de code des courriels (une seule fois).</summary>
+    private static readonly bool _pagesDeCode = EnregistrerPagesDeCode();
+
     /// <summary>Taille maximale d'une alerte : 2 Mo.</summary>
     public const int TailleMaxOctets = 2 * 1024 * 1024;
 
@@ -26,6 +29,9 @@ public static partial class LecteurAlerteCourriel
 
     /// <summary>Domaines officiels dont les liens sont des offres.</summary>
     private static readonly string[] _domaines = ["carrieres.gouv.qc.ca"];
+
+    /// <summary>Délai maximal d'une expression régulière sur le courriel (contenu fourni par l'utilisateur).</summary>
+    private static readonly TimeSpan _delaiRegex = TimeSpan.FromSeconds(2);
 
     private static readonly Dictionary<string, int> _mois = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -39,9 +45,10 @@ public static partial class LecteurAlerteCourriel
     public static IReadOnlyList<OffreLue> Lire(byte[] contenu)
     {
         ArgumentNullException.ThrowIfNull(contenu);
-        var brut = Encoding.UTF8.GetString(contenu);
+        var brut = Decoder(contenu);
         var corps = EstCourriel(brut) ? CorpsDuCourriel(brut) : brut;
         var lignes = EnLignes(corps);
+        var numeros = new HashSet<string>(StringComparer.Ordinal);
 
         var offres = new List<OffreLue>();
         for (var i = 0; i < lignes.Count && offres.Count < NombreMaxOffres; i++)
@@ -49,7 +56,14 @@ public static partial class LecteurAlerteCourriel
             foreach (Match lien in Url().Matches(lignes[i].Texte))
             {
                 var url = NettoyerUrl(lien.Value);
-                if (url is null || offres.Any(o => o.Url == url))
+                if (url is null || url.Length > 2000 || offres.Any(o => o.Url == url))
+                {
+                    continue;
+                }
+
+                // Même offre, autre lien (paramètre de suivi) : un seul exemplaire.
+                var numero = Numero().Match(url) is { Success: true } n ? n.Groups[1].Value : null;
+                if (numero is not null && !numeros.Add(numero))
                 {
                     continue;
                 }
@@ -63,20 +77,67 @@ public static partial class LecteurAlerteCourriel
                     continue;
                 }
 
-                var voisinage = string.Join('\n', lignes.Skip(Math.Max(0, i - 2)).Take(6).Select(l => l.Texte));
+                // Les dates de cette offre sont entre son lien et le lien de l'offre suivante, jamais au-delà.
+                var suivant = i + 1;
+                while (suivant < lignes.Count && !EstLienOffre(lignes[suivant].Texte))
+                {
+                    suivant++;
+                }
+
+                var voisinage = string.Join('\n', lignes.Skip(i).Take(Math.Min(suivant - i, 6)).Select(l => l.Texte));
                 var (debut, fin) = Dates(voisinage);
                 offres.Add(new OffreLue(
                     Tronquer(titre, 200),
                     Tronquer(Suivante(lignes, i) ?? "Gouvernement du Québec", 200),
                     DevinerCorps(titre),
                     url,
-                    Numero().Match(url) is { Success: true } n ? n.Groups[1].Value : null,
+                    numero,
                     debut,
                     fin));
             }
         }
 
         return offres;
+    }
+
+    private static bool EnregistrerPagesDeCode()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        return true;
+    }
+
+    private static bool EstLienOffre(string texte) =>
+        Url().Matches(texte).Any(m => NettoyerUrl(m.Value) is not null);
+
+    /// <summary>
+    /// Décode le fichier selon le jeu de caractères qu'il déclare (balise meta d'une page HTML enregistrée par
+    /// Outlook, souvent windows-1252), sinon en UTF-8.
+    /// </summary>
+    private static string Decoder(byte[] contenu)
+    {
+        _ = _pagesDeCode;
+        var debut = Encoding.ASCII.GetString(contenu, 0, Math.Min(contenu.Length, 4096));
+        var declare = MetaCharset().Match(debut);
+        var encodage = declare.Success && !EstCourriel(debut) ? Encodage(declare.Groups[1].Value) : Encoding.UTF8;
+        return encodage.GetString(contenu);
+    }
+
+    /// <summary>Encodage d'après son nom (« iso-8859-1 », « windows-1252 »…), ou UTF-8 s'il est inconnu.</summary>
+    private static Encoding Encodage(string? nom)
+    {
+        if (string.IsNullOrWhiteSpace(nom))
+        {
+            return Encoding.UTF8;
+        }
+
+        try
+        {
+            return Encoding.GetEncoding(nom.Trim().Trim('"', '\''));
+        }
+        catch (ArgumentException)
+        {
+            return Encoding.UTF8;
+        }
     }
 
     /// <summary>Corps d'emploi probable d'après le titre ; « autre » si rien ne correspond.</summary>
@@ -170,11 +231,12 @@ public static partial class LecteurAlerteCourriel
             }
 
             var corps = partie[(separation + 2)..];
-            var encodage = Entete(entetes, "Content-Transfer-Encoding")?.Trim().ToLowerInvariant();
-            resultat.AppendLine(encodage switch
+            var transfert = Entete(entetes, "Content-Transfer-Encoding")?.Trim().ToLowerInvariant();
+            var jeu = Encodage(Regex.Match(type, @"(?i)charset=""?([^"";\s]+)", RegexOptions.None, _delaiRegex).Groups[1].Value);
+            resultat.AppendLine(transfert switch
             {
-                "quoted-printable" => DecoderQuotedPrintable(corps),
-                "base64" => DecoderBase64(corps),
+                "quoted-printable" => DecoderQuotedPrintable(corps, jeu),
+                "base64" => DecoderBase64(corps, jeu),
                 _ => corps,
             });
         }
@@ -211,12 +273,12 @@ public static partial class LecteurAlerteCourriel
 
     private static string? Entete(string entetes, string nom)
     {
-        var deplie = Regex.Replace(entetes, @"\n[ \t]+", " ");
-        var m = Regex.Match(deplie, $@"(?im)^{Regex.Escape(nom)}:\s*(.+)$");
+        var deplie = Regex.Replace(entetes, @"\n[ \t]+", " ", RegexOptions.None, _delaiRegex);
+        var m = Regex.Match(deplie, $@"(?im)^{Regex.Escape(nom)}:\s*(.+)$", RegexOptions.None, _delaiRegex);
         return m.Success ? m.Groups[1].Value.Trim() : null;
     }
 
-    private static string DecoderQuotedPrintable(string texte)
+    private static string DecoderQuotedPrintable(string texte, Encoding jeu)
     {
         var sansCoupures = texte.Replace("=\n", string.Empty, StringComparison.Ordinal);
         var octets = new List<byte>(sansCoupures.Length);
@@ -234,14 +296,14 @@ public static partial class LecteurAlerteCourriel
             }
         }
 
-        return Encoding.UTF8.GetString(octets.ToArray());
+        return jeu.GetString(octets.ToArray());
     }
 
-    private static string DecoderBase64(string texte)
+    private static string DecoderBase64(string texte, Encoding jeu)
     {
         try
         {
-            return Encoding.UTF8.GetString(Convert.FromBase64String(Regex.Replace(texte, @"\s+", string.Empty)));
+            return jeu.GetString(Convert.FromBase64String(Regex.Replace(texte, @"\s+", string.Empty, RegexOptions.None, _delaiRegex)));
         }
         catch (FormatException)
         {
@@ -259,14 +321,16 @@ public static partial class LecteurAlerteCourriel
                 .Select(l => l.Trim()).Where(l => l.Length > 0).Select(l => new Ligne(l, null)).ToList();
         }
 
-        var sansScripts = Regex.Replace(corps, @"(?is)<(script|style)\b.*?</\1>", " ");
+        var sansScripts = Regex.Replace(corps, @"(?is)<(script|style)\b.*?</\1>", " ", RegexOptions.None, _delaiRegex);
         // Un lien devient une ligne « URL » qui retient son texte d'ancre.
         var marque = Regex.Replace(
             sansScripts,
             @"(?is)<a\b[^>]*href\s*=\s*[""']([^""']+)[""'][^>]*>(.*?)</a>",
-            m => $"\n\u0001{m.Groups[1].Value}\u0002{Regex.Replace(m.Groups[2].Value, "<[^>]+>", " ")}\n");
-        var texte = Regex.Replace(marque, @"(?i)<(br|/p|/div|/tr|/li|/h\d)\b[^>]*>", "\n");
-        texte = Regex.Replace(texte, "<[^>]+>", " ");
+            m => $"\n\u0001{m.Groups[1].Value}\u0002{Regex.Replace(m.Groups[2].Value, "<[^>]+>", " ", RegexOptions.None, _delaiRegex)}\n",
+            RegexOptions.None,
+            _delaiRegex);
+        var texte = Regex.Replace(marque, @"(?i)<(br|/p|/div|/tr|/li|/h\d)\b[^>]*>", "\n", RegexOptions.None, _delaiRegex);
+        texte = Regex.Replace(texte, "<[^>]+>", " ", RegexOptions.None, _delaiRegex);
 
         var lignes = new List<Ligne>();
         foreach (var brute in texte.Split('\n'))
@@ -351,23 +415,26 @@ public static partial class LecteurAlerteCourriel
         return new string(decompose.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
     }
 
-    [GeneratedRegex(@"https?://[^\s<>""']+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"https?://[^\s<>""']+", RegexOptions.IgnoreCase, 2000)]
     private static partial Regex Url();
 
-    [GeneratedRegex(@"(?i)\b(?:offre|numero|no|id)[=/:-]?(\d{4,})")]
+    [GeneratedRegex(@"(?i)\b(?:offre|numero|no|id)[=/:-]?(\d{4,})", RegexOptions.None, 2000)]
     private static partial Regex Numero();
 
-    [GeneratedRegex(@"\d{4,}")]
+    [GeneratedRegex(@"\d{4,}", RegexOptions.None, 2000)]
     private static partial Regex ChiffresOffre();
 
-    [GeneratedRegex(@"(?i)boundary=""?([^"";\n]+)""?")]
+    [GeneratedRegex(@"(?i)boundary=""?([^"";\n]+)""?", RegexOptions.None, 2000)]
     private static partial Regex Limite();
 
-    [GeneratedRegex(@"(?i)\b(?<j>\d{1,2})(?:er)?\s+(?<m>janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\s+(?<a>\d{4})\b")]
+    [GeneratedRegex(@"(?i)\b(?<j>\d{1,2})(?:er)?\s+(?<m>janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\s+(?<a>\d{4})\b", RegexOptions.None, 2000)]
     private static partial Regex DateTexte();
 
-    [GeneratedRegex(@"\b(?<a>20\d{2})-(?<m>\d{2})-(?<j>\d{2})\b")]
+    [GeneratedRegex(@"\b(?<a>20\d{2})-(?<m>\d{2})-(?<j>\d{2})\b", RegexOptions.None, 2000)]
     private static partial Regex DateIso();
+
+    [GeneratedRegex(@"(?i)<meta[^>]+charset\s*=\s*[""']?([\w-]+)", RegexOptions.None, 2000)]
+    private static partial Regex MetaCharset();
 
     /// <summary>Ligne de texte, avec le texte d'ancre quand la ligne est un lien HTML.</summary>
     private sealed record Ligne(string Texte, string? Ancre);

@@ -169,6 +169,23 @@ describe('DialogueDiplome', () => {
     expect(fermer).toHaveBeenCalled();
   });
 
+  it('garde le repère du diplôme choisi à la main et ne le réécrit pas', async () => {
+    await demarrer({
+      diplomes: [{ ...BAC, niveauEquivalence: 'Dec' }],
+      fichier: new File(['%PDF-1.7'], 'Relevé.pdf', { type: 'application/pdf' }),
+      lecture: { ...LECTURE_VIDE, typePiece: 'ReleveNotes' },
+    });
+
+    saisir('diplome-cible', 'd2');
+    await fixture.whenStable();
+    expect(champ<HTMLSelectElement>('diplome-equivalence-existant').value).toBe('Dec');
+    await soumettre();
+
+    http.expectNone({ method: 'PUT', url: `${URL}/d2` });
+    http.expectOne({ method: 'POST', url: `${URL}/d2/pieces` }).flush({ id: 'p4', type: 'ReleveNotes', nomFichier: 'Relevé.pdf', typeContenu: 'application/pdf', tailleOctets: 8, ajouteeLeUtc: '2026-12-17T12:00:00Z' });
+    expect(fermer).toHaveBeenCalled();
+  });
+
   it('garde la saisie et affiche l’erreur de l’API', async () => {
     await demarrer({ diplomes: [] });
     saisir('diplome-titre', 'AEC');

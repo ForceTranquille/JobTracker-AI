@@ -70,6 +70,49 @@ public class LecteurAlerteCourrielTests
     }
 
     [Fact]
+    public void Les_dates_d_une_offre_ne_debordent_pas_sur_l_offre_voisine()
+    {
+        var texte = string.Join('\n',
+            "Technicien en informatique",
+            "https://emplois.carrieres.gouv.qc.ca/plateforme-emploi/offre/111111",
+            "Revenu Québec",
+            "Date limite : 20 décembre 2026",
+            "Analyste en informatique",
+            "https://emplois.carrieres.gouv.qc.ca/plateforme-emploi/offre/222222",
+            "Retraite Québec",
+            "Du 1 février 2027 au 15 février 2027");
+
+        var offres = LecteurAlerteCourriel.Lire(Octets(texte));
+
+        Assert.Equal(2, offres.Count);
+        Assert.Null(offres[0].DebutInscription);
+        Assert.Equal(new DateOnly(2026, 12, 20), offres[0].FinInscription);
+        Assert.Equal(new DateOnly(2027, 2, 1), offres[1].DebutInscription);
+        Assert.Equal(new DateOnly(2027, 2, 15), offres[1].FinInscription);
+    }
+
+    [Fact]
+    public void Un_meme_numero_avec_un_parametre_de_suivi_ne_donne_qu_une_offre()
+    {
+        var texte = "Technicien en informatique\nhttps://emplois.carrieres.gouv.qc.ca/offre/333333\nRevenu Québec\n"
+            + "Technicien en informatique (rappel)\nhttps://emplois.carrieres.gouv.qc.ca/offre/333333?utm=alerte\nRevenu Québec";
+
+        Assert.Single(LecteurAlerteCourriel.Lire(Octets(texte)));
+    }
+
+    [Fact]
+    public void Une_page_html_en_windows_1252_garde_ses_accents()
+    {
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        var html = "<html><head><meta charset=\"windows-1252\"></head><body>"
+            + "<a href=\"https://emplois.carrieres.gouv.qc.ca/offre/444444\">Technicienne en informatique</a><br>Ministère de la Santé</body></html>";
+
+        var offre = Assert.Single(LecteurAlerteCourriel.Lire(System.Text.Encoding.GetEncoding(1252).GetBytes(html)));
+
+        Assert.Equal("Ministère de la Santé", offre.Organisme);
+    }
+
+    [Fact]
     public void Un_texte_sans_lien_officiel_ne_donne_aucune_offre()
     {
         Assert.Empty(LecteurAlerteCourriel.Lire(Octets("Bonjour, rien de neuf aujourd'hui. https://exemple.com/offre/1")));

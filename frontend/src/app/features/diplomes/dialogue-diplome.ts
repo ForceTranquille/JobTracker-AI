@@ -24,6 +24,8 @@ export interface DonneesDialogueDiplome {
   fichier?: File;
   /** Lecture de l'IA, ou null si elle a échoué (la fiche se remplit alors à la main). */
   lecture?: LectureDiplome | null;
+  /** Pourquoi le document n'a pas été lu, quand on le sait (photo trop lourde, par exemple). */
+  raisonSansLecture?: string;
 }
 
 /** Valeur spéciale du choix « Rattacher à » : créer un nouveau diplôme. */
@@ -62,7 +64,7 @@ const ANNEE = /^(19[5-9]\d|20\d\d|2100)$/;
           @if (donnees.lecture === null) {
             <div class="alerte alerte--info">
               <app-icone nom="info" />
-              <p>Le document n’a pas pu être lu automatiquement. Remplissez la fiche : le fichier sera quand même joint.</p>
+              <p>{{ donnees.raisonSansLecture ?? 'Le document n’a pas pu être lu automatiquement.' }} Remplissez la fiche : le fichier sera quand même joint.</p>
             </div>
           } @else if (donnees.lecture) {
             <div class="alerte alerte--info">
@@ -293,8 +295,9 @@ export class DialogueDiplome {
       }
     });
     // Le repère d'un diplôme existant reprend celui déjà saisi, sauf si l'IA vient d'en lire un.
-    this.formulaire.controls.cible.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      const cible = this.cibleExistante();
+    // On cherche la cible à partir de la valeur émise : le signal du formulaire n'est pas encore à jour ici.
+    this.formulaire.controls.cible.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
+      const cible = this.donnees.diplomes.find((d) => d.id === id);
       if (cible && !this.donnees.lecture?.niveauEquivalence) {
         this.formulaire.controls.niveauEquivalence.setValue(cible.niveauEquivalence ?? '');
       }

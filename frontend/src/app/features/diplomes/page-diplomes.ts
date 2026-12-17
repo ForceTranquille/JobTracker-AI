@@ -34,6 +34,7 @@ import { Squelette } from '../../shared/ui/squelette';
 import { telecharger } from '../candidatures/detail/export-cv';
 import { DialogueDiplome, DonneesDialogueDiplome } from './dialogue-diplome';
 import {
+  TAILLE_MAX_LECTURE_IMAGE,
   TYPES_ACCEPTES,
   etatDossier,
   prochainTypePiece,
@@ -182,6 +183,17 @@ export class PageDiplomes {
     this.erreurDepot.set(refus);
     if (refus) return;
 
+    // La lecture automatique refuse les images de plus de 5 Mo : la fiche s'ouvre à remplir, avec la raison.
+    if (fichier.type.startsWith('image/') && fichier.size > TAILLE_MAX_LECTURE_IMAGE) {
+      this.ouvrirFiche({
+        diplomes: this.diplomes(),
+        fichier,
+        lecture: null,
+        raisonSansLecture: 'La photo dépasse 5 Mo, la limite de la lecture automatique.',
+      });
+      return;
+    }
+
     this.lecture.set(true);
     this.service
       .lire(fichier, { silencieux: true })
@@ -288,7 +300,7 @@ export class PageDiplomes {
         next: () => {
           this.occupe.set(null);
           this.typeChoisi.update(({ [diplome.id]: _, ...reste }) => reste);
-          this.notifications.succes(`${this.libellesPiece[type]} ajouté au dossier.`);
+          this.notifications.succes(`Document ajouté au dossier : ${this.libellesPiece[type].toLowerCase()}.`);
           this.charger();
         },
         error: (e: unknown) => {

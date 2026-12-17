@@ -176,12 +176,13 @@ const AVEC_ENTREVUE: readonly StatutCandidature[] = ['Entrevue', 'Offre', 'Accep
 export function entonnoir(candidatures: readonly Candidature[], offresPubliques: readonly OffreFonctionPublique[]): Marche[] {
   const atteint = (c: Candidature, statuts: readonly StatutCandidature[]) =>
     statuts.includes(c.statut) || c.historique.some((e) => statuts.includes(e.nouveauStatut));
-  const envoyees = candidatures.filter((c) => c.dateCandidature).length
+  // Une candidature qui a reçu une réponse a forcément été envoyée, même sans date d'envoi notée.
+  const envoyees = candidatures.filter((c) => c.dateCandidature || atteint(c, AVEC_REPONSE)).length
     + offresPubliques.filter((o) => o.statut === 'CandidatureEnvoyee').length;
   const reponses = candidatures.filter((c) => atteint(c, AVEC_REPONSE)).length;
   const entrevues = candidatures.filter((c) => atteint(c, AVEC_ENTREVUE)).length;
   const offres = candidatures.filter((c) => atteint(c, ['Offre', 'Acceptee'])).length;
-  const part = (n: number) => (envoyees === 0 ? 0 : Math.round((n / envoyees) * 100));
+  const part = (n: number) => (envoyees === 0 ? 0 : Math.min(100, Math.round((n / envoyees) * 100)));
   return [
     { libelle: 'Candidatures envoyées', nombre: envoyees, part: envoyees === 0 ? 0 : 100 },
     { libelle: 'Réponses reçues', nombre: reponses, part: part(reponses) },

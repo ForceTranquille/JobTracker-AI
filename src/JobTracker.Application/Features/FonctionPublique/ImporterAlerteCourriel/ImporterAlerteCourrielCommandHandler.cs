@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
 using JobTracker.Application.Abstractions.Persistence;
 using JobTracker.Application.Common.Exceptions;
 using JobTracker.Application.Dtos;
+using JobTracker.Domain.Common;
 using JobTracker.Domain.Entities;
 using JobTracker.Domain.Enums;
 using MediatR;
@@ -27,7 +29,19 @@ public sealed class ImporterAlerteCourrielCommandHandler(
             });
         }
 
-        var lues = LecteurAlerteCourriel.Lire(request.Contenu);
+        IReadOnlyList<OffreLue> lues;
+        try
+        {
+            lues = LecteurAlerteCourriel.Lire(request.Contenu);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw new ValidationApplicationException(new Dictionary<string, string[]>
+            {
+                ["fichier"] = ["Ce courriel est trop complexe pour être lu. Enregistrez-le de nouveau ou collez sa source."],
+            });
+        }
+
         var ajoutees = new List<OffreFonctionPublique>();
         var dejaPresentes = 0;
 
@@ -39,9 +53,19 @@ public sealed class ImporterAlerteCourrielCommandHandler(
                 continue;
             }
 
-            var offre = OffreFonctionPublique.Creer(
-                lue.Titre, lue.Organisme, lue.CodeCorps, null, lue.NumeroOffre, lue.Url,
-                lue.DebutInscription, lue.FinInscription, null, null, SourceOffrePublique.AlerteCourriel);
+            OffreFonctionPublique offre;
+            try
+            {
+                offre = OffreFonctionPublique.Creer(
+                    lue.Titre, lue.Organisme, lue.CodeCorps, null, lue.NumeroOffre, lue.Url,
+                    lue.DebutInscription, lue.FinInscription, null, null, SourceOffrePublique.AlerteCourriel);
+            }
+            catch (DomainException)
+            {
+                // Une offre mal lue (dates inversées, lien trop long) n'empêche pas d'importer les autres.
+                continue;
+            }
+
             await repository.AjouterAsync(offre, cancellationToken);
             ajoutees.Add(offre);
         }

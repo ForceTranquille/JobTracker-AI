@@ -50,6 +50,15 @@ public class FonctionPubliqueTests
     }
 
     [Fact]
+    public void Un_niveau_canadien_insuffisant_reste_a_verifier_si_une_equivalence_est_en_attente()
+    {
+        var resultat = EvaluateurAdmissibilite.Evaluer(Analyste, null, NiveauScolaire.Aec, true, 0);
+
+        Assert.Equal(VerdictAdmissibilite.AVerifier, resultat.Verdict);
+        Assert.Contains("diplôme étranger", resultat.Raison, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Une_experience_exigee_plus_longue_que_celle_du_profil_est_a_verifier()
     {
         Assert.Equal(

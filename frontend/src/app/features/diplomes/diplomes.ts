@@ -5,6 +5,9 @@ import { TonBadge } from '../../shared/ui/badge';
 /** Taille maximale acceptée par l'API (10 Mo). */
 export const TAILLE_MAX_PIECE = 10 * 1024 * 1024;
 
+/** Au-delà, une photo n'est pas envoyée à la lecture automatique (limite du service d'IA). */
+export const TAILLE_MAX_LECTURE_IMAGE = 5 * 1024 * 1024;
+
 /** Types acceptés par le champ fichier ; sur iPhone, ils proposent l'appareil photo et la photothèque. */
 export const TYPES_ACCEPTES = 'application/pdf,image/jpeg,image/png,image/webp';
 

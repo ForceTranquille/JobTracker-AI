@@ -4,7 +4,10 @@ using MediatR;
 
 namespace JobTracker.Application.Features.Diplomes.ListerDiplomes;
 
-/// <summary>Retourne les diplômes, du plus récent au plus ancien, sans charger le contenu des pièces.</summary>
+/// <summary>
+/// Retourne les diplômes, du plus récent au plus ancien (ceux en cours, sans année, en tête), sans charger le contenu
+/// des pièces.
+/// </summary>
 public sealed class ListerDiplomesQueryHandler(IDiplomeRepository repository)
     : IRequestHandler<ListerDiplomesQuery, DossierDiplomesDto>
 {
@@ -16,8 +19,8 @@ public sealed class ListerDiplomesQueryHandler(IDiplomeRepository repository)
 
         var dtos = diplomes
             .Select(d => DiplomeDto.Depuis(d, pieces.TryGetValue(d.Id, out var p) ? p : []))
-            .OrderBy(d => d.AnneeObtention is null)
-            .ThenByDescending(d => d.AnneeObtention)
+            // Sans année : diplôme en cours, donc le plus récent.
+            .OrderByDescending(d => d.AnneeObtention ?? int.MaxValue)
             .ThenByDescending(d => d.Niveau)
             .ThenBy(d => d.Titre, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

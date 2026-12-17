@@ -79,9 +79,9 @@ export function historiqueAlertes(offres: readonly OffreFonctionPublique[]): Jou
 
       @if (collerOuvert()) {
         <div class="champ" id="alerte-texte-zone">
-          <label class="champ__libelle" for="alerte-texte">Texte ou code HTML du courriel</label>
+          <label class="champ__libelle" for="alerte-texte">Source du courriel (avec les liens)</label>
           <textarea id="alerte-texte" class="saisie" rows="5" [(ngModel)]="texte"
-            placeholder="Collez ici le courriel, avec les liens vers les offres."></textarea>
+            placeholder="Collez ici la source du courriel : elle contient les liens vers les offres."></textarea>
           <div>
             <button appBouton taille="sm" type="button" [disabled]="envoi() || !texte.trim()" (click)="importerTexte()">Importer le texte</button>
           </div>
@@ -117,7 +117,8 @@ export function historiqueAlertes(offres: readonly OffreFonctionPublique[]): Jou
           <li>Sur Emplois en ligne, dans votre espace personnel, créez une alerte-emploi (par exemple « informatique », région de Montréal). Elle arrive par courriel dans Outlook.</li>
           <li>Dans Outlook sur le Web ou le nouvel Outlook : ouvrez le courriel, puis « … » &gt; « Télécharger » : vous obtenez un fichier .eml.</li>
           <li>Dans Outlook classique : « Fichier » &gt; « Enregistrer sous », type « HTML ».</li>
-          <li>Déposez le fichier ici. Sur iPhone, copiez plutôt le courriel et utilisez « Coller le texte ».</li>
+          <li>Déposez le fichier ici. Sur iPhone, ouvrez Outlook sur le Web dans Safari et téléchargez le courriel de la même façon : un texte copié depuis l’app Mail perd les liens des offres.</li>
+          <li>« Coller le texte » accepte la source du message (Outlook sur le Web : « … » &gt; « Afficher » &gt; « Afficher la source du message »), qui garde les liens.</li>
         </ol>
       </details>
     </section>

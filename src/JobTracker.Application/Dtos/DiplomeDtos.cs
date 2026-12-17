@@ -68,7 +68,7 @@ public sealed record DiplomeDto(
 }
 
 /// <summary>Tous les diplômes du profil et ce qu'on en retient pour juger de l'admissibilité.</summary>
-/// <param name="Diplomes">Diplômes, du plus récent au plus ancien (ceux sans année à la fin).</param>
+/// <param name="Diplomes">Diplômes, du plus récent au plus ancien (ceux en cours, sans année, en tête).</param>
 /// <param name="NiveauLePlusEleve">Plus haut niveau reconnu au Québec, ou <c>null</c> si aucun.</param>
 /// <param name="DossiersIncomplets">Nombre de diplômes auxquels il manque une pièce ou un repère.</param>
 public sealed record DossierDiplomesDto(

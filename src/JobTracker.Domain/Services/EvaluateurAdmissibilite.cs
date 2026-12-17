@@ -40,6 +40,11 @@ public static class EvaluateurAdmissibilite
         if (niveauReconnu < minimum)
         {
             var exige = Libelle(minimum);
+            if (equivalenceEnAttente)
+            {
+                return new(VerdictAdmissibilite.AVerifier, $"Le poste demande un {exige} : le repère de votre diplôme étranger, encore à saisir, pourrait suffire.");
+            }
+
             return corps.ExperiencePeutCompenser && anneesExperience > 0
                 ? new(VerdictAdmissibilite.AVerifier, $"Le poste demande habituellement un {exige} : vérifiez si vos {anneesExperience} ans d'expérience peuvent compenser.")
                 : new(VerdictAdmissibilite.NonAdmissible, $"Le poste demande un {exige} ; votre niveau reconnu est {Libelle(niveauReconnu.Value)}.");

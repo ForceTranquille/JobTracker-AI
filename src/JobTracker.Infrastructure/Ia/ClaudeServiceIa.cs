@@ -50,6 +50,9 @@ public sealed class ClaudeServiceIa : IServiceIa
         + "de l'établissement, en français. « annee » est l'année d'obtention. Écris les textes comme sur le "
         + "document. Mets null à tout champ que tu ne lis pas avec assurance : n'invente rien.";
 
+    /// <summary>Taille maximale d'une image acceptée par l'API Messages : 5 Mo.</summary>
+    internal const int TailleMaxImage = 5 * 1024 * 1024;
+
     /// <summary>Nombre maximal de caractères lus dans le corps d'une réponse d'erreur.</summary>
     private const int TailleMaxCorpsErreur = 16_384;
 
@@ -149,6 +152,12 @@ public sealed class ClaudeServiceIa : IServiceIa
     {
         ArgumentNullException.ThrowIfNull(contenu);
         ArgumentException.ThrowIfNullOrWhiteSpace(typeContenu);
+
+        if (typeContenu != "application/pdf" && contenu.Length > TailleMaxImage)
+        {
+            throw new ServiceIaIndisponibleException(
+                "La photo dépasse 5 Mo, la limite de lecture de Claude : remplissez la fiche à la main ou envoyez un PDF.");
+        }
 
         var source = new SourceBase64("base64", typeContenu, Convert.ToBase64String(contenu));
         object fichier = typeContenu == "application/pdf"

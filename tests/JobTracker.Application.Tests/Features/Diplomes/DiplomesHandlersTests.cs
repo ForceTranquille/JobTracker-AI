@@ -37,7 +37,7 @@ public class DiplomesHandlersTests
 
         var dossier = await new ListerDiplomesQueryHandler(_repository).Handle(new ListerDiplomesQuery(), CancellationToken.None);
 
-        Assert.Equal(["AEC Analyste-programmeur", "Bac marocain", "AEC IA"], dossier.Diplomes.Select(d => d.Titre));
+        Assert.Equal(["AEC IA", "AEC Analyste-programmeur", "Bac marocain"], dossier.Diplomes.Select(d => d.Titre));
         Assert.Equal(NiveauScolaire.Dec, dossier.NiveauLePlusEleve);
         Assert.Equal(3, dossier.DossiersIncomplets);
     }
