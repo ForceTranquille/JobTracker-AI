@@ -1,0 +1,143 @@
+<app-entete-page
+  titre="Fonction publique"
+  description="Les offres du gouvernement du Québec, avec votre admissibilité selon vos diplômes. Commencez par le haut : c’est là que vos chances et l’urgence se rejoignent."
+>
+  <p meta class="profil">
+    {{ profil() }} · <a routerLink="/diplomes">Gérer mes diplômes</a>
+  </p>
+  <button actions appBouton variante="primaire" icone="ajouter" type="button" (click)="ajouter()">Ajouter une offre</button>
+</app-entete-page>
+
+@switch (etat()) {
+  @case ('chargement') {
+    <app-squelette [lignes]="5" [hauteur]="20" libelle="Chargement des offres…" />
+  }
+  @case ('erreur') {
+    <app-etat-vide variante="erreur" icone="horsLigne" titre="Impossible de charger les offres"
+      message="Vérifiez que l’API est démarrée, puis réessayez.">
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    <app-onglets libelle="Offres de la fonction publique" [onglets]="onglets()" [actif]="ongletActif()"
+      (actifChange)="changerOnglet($event)" />
+
+    <div [id]="'panneau-' + ongletActif()" role="tabpanel" [attr.aria-labelledby]="'onglet-' + ongletActif()">
+      @if (offres().length === 0) {
+        @switch (ongletActif()) {
+          @case ('aFaire') {
+            <app-etat-vide icone="offres" titre="Aucune offre à faire"
+              message="Ajoutez une offre trouvée sur Emplois en ligne : JobTracker vous dit si vous êtes admissible.">
+              <button appBouton variante="primaire" icone="ajouter" type="button" (click)="ajouter()">Ajouter une offre</button>
+            </app-etat-vide>
+          }
+          @case ('envoyees') {
+            <app-etat-vide icone="envoi" titre="Aucune candidature envoyée"
+              message="Quand vous postulez, touchez « J’ai postulé » sur l’offre : elle arrive ici." />
+          }
+          @default {
+            <app-etat-vide icone="vide" titre="Archive vide"
+              message="Les offres écartées et celles dont l’inscription est terminée s’y rangent toutes seules." />
+          }
+        }
+      } @else {
+        <ul class="offres" aria-label="Offres">
+          @for (offre of offres(); track offre.id; let i = $index) {
+            @let ech = echeance(offre);
+            <li class="offre" [class]="'offre offre--' + offre.verdict.toLowerCase()">
+              <article [attr.aria-labelledby]="'offre-titre-' + offre.id">
+                <header class="offre__entete">
+                  @if (ongletActif() === 'aFaire') {
+                    <span class="offre__rang chiffres" [attr.aria-label]="'Priorité ' + (i + 1)">{{ i + 1 }}</span>
+                  }
+                  <div class="offre__titres">
+                    <h2 class="offre__titre" [id]="'offre-titre-' + offre.id">{{ offre.titre }}</h2>
+                    <p class="offre__meta">{{ offre.organisme }}{{ offre.lieu ? ' · ' + offre.lieu : '' }}</p>
+                  </div>
+                  <div class="offre__actions">
+                    <button appBouton variante="fantome" taille="sm" [seuleIcone]="true" icone="modifier" type="button"
+                      [attr.aria-label]="'Modifier ' + offre.titre" (click)="modifier(offre)"></button>
+                    <button appBouton variante="fantome" taille="sm" [seuleIcone]="true" icone="supprimer" type="button"
+                      [attr.aria-label]="'Supprimer ' + offre.titre" (click)="supprimer(offre)"></button>
+                  </div>
+                </header>
+
+                <div class="offre__badges">
+                  <app-badge [ton]="tonVerdict(offre.verdict)">
+                    <app-icone [nom]="offre.verdict === 'Admissible' ? 'reussi' : offre.verdict === 'AVerifier' ? 'avertissement' : 'info'" [taille]="14" />
+                    {{ libellesVerdict[offre.verdict] }}
+                  </app-badge>
+                  <app-badge [ton]="ech.ton"><app-icone nom="calendrier" [taille]="14" />{{ ech.texte }}</app-badge>
+                  <app-badge>{{ offre.corps.libelle }}</app-badge>
+                  @if (offre.source === 'AlerteCourriel') {
+                    <app-badge ton="info">Alerte courriel</app-badge>
+                  }
+                </div>
+
+                <p class="offre__raison">{{ offre.raison }}</p>
+
+                @if (offre.exigences) {
+                  <details class="offre__exigences">
+                    <summary>Exigences de l’offre</summary>
+                    <p>{{ offre.exigences }}</p>
+                  </details>
+                }
+
+                @if (ongletActif() === 'aFaire' && pieces().length > 0) {
+                  <details class="offre__pieces">
+                    <summary>Pièces à joindre ({{ pieces().length }})</summary>
+                    <ul>
+                      @for (p of pieces(); track p.piece.id) {
+                        <li>
+                          <button type="button" class="lien" (click)="ouvrirPiece(p.diplome, p.piece)">
+                            <app-icone nom="telecharger" [taille]="14" />{{ libellesPiece[p.piece.type] }} · {{ p.diplome.titre }}
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
+
+                <footer class="offre__pied">
+                  @if (offre.url) {
+                    <a appBouton taille="sm" iconeFin="lienExterne" [href]="offre.url" target="_blank" rel="noopener noreferrer">
+                      Voir l’offre<span class="visuellement-masque"> {{ offre.titre }} (ouvre un nouvel onglet)</span>
+                    </a>
+                  }
+                  @switch (offre.statut) {
+                    @case ('AEtudier') {
+                      @if (!offre.expiree) {
+                        <button appBouton variante="primaire" taille="sm" icone="coche" type="button"
+                          [chargement]="occupe() === offre.id" [disabled]="occupe() === offre.id"
+                          (click)="changerStatut(offre, 'CandidatureEnvoyee')">
+                          J’ai postulé<span class="visuellement-masque"> à {{ offre.titre }}</span>
+                        </button>
+                      }
+                      <button appBouton variante="fantome" taille="sm" type="button" [disabled]="occupe() === offre.id"
+                        (click)="changerStatut(offre, 'Ecartee')">
+                        Écarter<span class="visuellement-masque"> {{ offre.titre }}</span>
+                      </button>
+                    }
+                    @case ('CandidatureEnvoyee') {
+                      <p class="offre__envoyee">
+                        <app-icone nom="envoi" />Envoyée le {{ offre.dateCandidature ? dateCourte(offre.dateCandidature) : '–' }}
+                      </p>
+                      <button appBouton variante="fantome" taille="sm" type="button" (click)="changerStatut(offre, 'AEtudier')">
+                        Annuler<span class="visuellement-masque"> la candidature notée pour {{ offre.titre }}</span>
+                      </button>
+                    }
+                    @default {
+                      <button appBouton variante="fantome" taille="sm" icone="restaurer" type="button" (click)="changerStatut(offre, 'AEtudier')">
+                        Remettre à faire<span class="visuellement-masque"> : {{ offre.titre }}</span>
+                      </button>
+                    }
+                  }
+                </footer>
+              </article>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+}

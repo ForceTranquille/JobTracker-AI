@@ -4,11 +4,14 @@ import {
   ManqueDossierDiplome,
   ModeTravail,
   NiveauScolaire,
+  SourceOffrePublique,
   StatutCandidature,
+  StatutOffrePublique,
   StatutRadar,
   StatutSuggestion,
   TypeEmploi,
   TypePieceDiplome,
+  VerdictAdmissibilite,
 } from './enums';
 
 // Contrats de l'API (DTO C# sérialisés en camelCase). Les identifiants sont des Guid en chaîne ;
@@ -759,4 +762,64 @@ export interface LectureDiplome {
   niveauEquivalence: NiveauScolaire | null;
   /** Diplôme déjà enregistré auquel le document se rattache probablement. */
   diplomeCorrespondantId: string | null;
+}
+
+/** Corps d'emploi de la fonction publique et sa condition de scolarité habituelle. */
+export interface CorpsEmploi {
+  code: string;
+  libelle: string;
+  categorie: string;
+  niveauMinimum: NiveauScolaire | null;
+  conditions: string;
+}
+
+/** Offre de la fonction publique, évaluée pour aujourd'hui. */
+export interface OffreFonctionPublique {
+  id: string;
+  titre: string;
+  organisme: string;
+  corps: CorpsEmploi;
+  lieu: string | null;
+  numeroOffre: string | null;
+  url: string | null;
+  debutInscription: DateIso | null;
+  /** Dernier jour pour postuler ; null sans date limite. */
+  finInscription: DateIso | null;
+  anneesExperienceExigees: number | null;
+  exigences: string | null;
+  statut: StatutOffrePublique;
+  source: SourceOffrePublique;
+  dateCandidature: DateIso | null;
+  ajouteeLeUtc: string;
+  verdict: VerdictAdmissibilite;
+  /** Pourquoi, en une phrase. */
+  raison: string;
+  /** 0 = dernier jour ; null sans date limite ou une fois expirée. */
+  joursRestants: number | null;
+  expiree: boolean;
+  /** De 0 à 100 : par où commencer. */
+  priorite: number;
+}
+
+/** GET /api/fonction-publique/offres. */
+export interface FonctionPublique {
+  /** Offres à l'étude par priorité, puis les autres. */
+  offres: OffreFonctionPublique[];
+  niveauReconnu: NiveauScolaire | null;
+  anneesExperience: number;
+  corps: CorpsEmploi[];
+}
+
+/** Fiche envoyée pour créer ou modifier une offre de la fonction publique. */
+export interface OffrePubliqueSaisie {
+  titre: string;
+  organisme: string;
+  codeCorps: string;
+  lieu: string | null;
+  numeroOffre: string | null;
+  url: string | null;
+  debutInscription: DateIso | null;
+  finInscription: DateIso | null;
+  anneesExperienceExigees: number | null;
+  exigences: string | null;
 }

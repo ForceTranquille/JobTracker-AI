@@ -78,3 +78,12 @@ export type TypePieceDiplome = (typeof TYPES_PIECE_DIPLOME)[number];
 
 /** Ce qui peut manquer au dossier d'un diplôme. */
 export type ManqueDossierDiplome = 'PieceDiplome' | 'Equivalence' | 'NiveauEquivalence' | 'ReleveNotes';
+
+/** Admissibilité du profil à une offre de la fonction publique. */
+export type VerdictAdmissibilite = 'Admissible' | 'AVerifier' | 'NonAdmissible';
+
+/** Où en est l'utilisateur avec une offre de la fonction publique. */
+export type StatutOffrePublique = 'AEtudier' | 'CandidatureEnvoyee' | 'Ecartee';
+
+/** Comment une offre de la fonction publique est arrivée. */
+export type SourceOffrePublique = 'Manuelle' | 'AlerteCourriel';

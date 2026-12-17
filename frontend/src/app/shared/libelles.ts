@@ -7,6 +7,7 @@ import {
   StatutRadar,
   TypeEmploi,
   TypePieceDiplome,
+  VerdictAdmissibilite,
 } from '../core/models/enums';
 
 // Libellés français des énumérations de l'API. Typées Record<…> : ajouter une valeur à une
@@ -89,4 +90,11 @@ export const LIBELLES_MANQUE_DIPLOME: Record<ManqueDossierDiplome, string> = {
   Equivalence: 'Équivalence manquante',
   NiveauEquivalence: 'Repère québécois à saisir',
   ReleveNotes: 'Relevé de notes manquant',
+};
+
+/** Libellés du verdict d'admissibilité. */
+export const LIBELLES_VERDICT: Record<VerdictAdmissibilite, string> = {
+  Admissible: 'Admissible',
+  AVerifier: 'À vérifier',
+  NonAdmissible: 'Non admissible',
 };

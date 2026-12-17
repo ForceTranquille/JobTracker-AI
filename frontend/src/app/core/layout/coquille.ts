@@ -128,6 +128,7 @@ export class Coquille {
       { chemin: '/postes', libelle: 'Recherche de postes', icone: 'recherche' },
       { chemin: '/veilles', libelle: 'Veilles', icone: 'veilles' },
       { chemin: '/radar', libelle: 'Radar d’embauche', icone: 'cible' },
+      { chemin: '/fonction-publique', libelle: 'Fonction publique', icone: 'entreprise' },
       { chemin: '/competences', libelle: 'Compétences à apprendre', icone: 'apprendre' },
       { chemin: '/diplomes', libelle: 'Diplômes', icone: 'diplome' },
       { chemin: '/profil', libelle: 'Profil', icone: 'profil' },
