@@ -1,0 +1,183 @@
+<app-entete-page
+  titre="Diplômes"
+  description="Vos diplômes, équivalences et relevés de notes, prêts à joindre à une candidature."
+>
+  <button actions appBouton icone="ajouter" type="button" (click)="ajouterManuellement()">Saisir à la main</button>
+</app-entete-page>
+
+<input #selecteurDepot class="cdk-visually-hidden" type="file" [accept]="typesAcceptes" tabindex="-1"
+  aria-hidden="true" (change)="depotChoisi($event)" />
+<input #selecteurPiece class="cdk-visually-hidden" type="file" [accept]="typesAcceptes" tabindex="-1"
+  aria-hidden="true" (change)="pieceChoisie($event)" />
+
+<section
+  class="depot"
+  [class.depot--survol]="survol()"
+  [class.depot--lecture]="lecture()"
+  aria-labelledby="titre-depot"
+  (dragover)="glisserAuDessus($event)"
+  (dragleave)="glisserHors($event)"
+  (drop)="deposer($event)"
+>
+  <span class="depot__icone" aria-hidden="true">
+    <app-icone [nom]="lecture() ? 'chargement' : 'televerser'" [taille]="20" />
+  </span>
+  <div class="depot__texte">
+    <h2 id="titre-depot">Ajouter un document</h2>
+    <p>
+      Déposez un diplôme, une équivalence ou un relevé de notes, en PDF ou en photo (10 Mo au plus). Le document est
+      lu pour préparer la fiche : vous n’avez qu’à vérifier.
+    </p>
+  </div>
+  <button
+    appBouton
+    variante="primaire"
+    icone="televerser"
+    type="button"
+    class="depot__bouton"
+    [chargement]="lecture()"
+    [disabled]="lecture()"
+    (click)="ouvrirSelecteurDepot()"
+  >
+    Choisir un fichier
+  </button>
+  <div class="depot__statut" role="status">
+    @if (lecture()) {
+      Lecture du document…
+    }
+  </div>
+  @if (erreurDepot(); as m) {
+    <p class="champ__erreur depot__erreur" role="alert"><app-icone nom="alerte" />{{ m }}</p>
+  }
+</section>
+
+@switch (etat()) {
+  @case ('chargement') {
+    <app-squelette [lignes]="5" [hauteur]="20" libelle="Chargement des diplômes…" />
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger les diplômes"
+      message="Vérifiez que l’API est démarrée, puis réessayez."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (diplomes().length === 0) {
+      <app-etat-vide
+        icone="diplome"
+        titre="Aucun diplôme pour l’instant"
+        message="Commencez par votre diplôme le plus récent : déposez-le ci-dessus, ou saisissez-le à la main."
+      />
+    } @else {
+      @let d = dossier()!;
+      <section aria-labelledby="titre-synthese">
+        <h2 id="titre-synthese" class="visuellement-masque">Synthèse</h2>
+        <dl class="synthese">
+          <div class="synthese__case">
+            <dt>Niveau reconnu le plus élevé</dt>
+            <dd class="synthese__valeur">{{ d.niveauLePlusEleve ? libellesNiveau[d.niveauLePlusEleve] : '–' }}</dd>
+          </div>
+          <div class="synthese__case">
+            <dt>Diplômes</dt>
+            <dd class="synthese__valeur chiffres">{{ d.diplomes.length }}</dd>
+          </div>
+          <div class="synthese__case" [class.synthese__case--alerte]="d.dossiersIncomplets > 0">
+            <dt>Dossiers à compléter</dt>
+            <dd class="synthese__valeur chiffres">{{ d.dossiersIncomplets }}</dd>
+          </div>
+        </dl>
+        <p class="synthese__resume">{{ resume() }}</p>
+      </section>
+
+      <ul class="liste" aria-label="Diplômes, du plus récent au plus ancien">
+        @for (diplome of diplomes(); track diplome.id) {
+          @let dossierDiplome = etatDossier(diplome);
+          <li class="diplome">
+            <article [attr.aria-labelledby]="'diplome-' + diplome.id">
+              <header class="diplome__entete">
+                <span class="diplome__embleme" aria-hidden="true"><app-icone nom="diplome" [taille]="20" /></span>
+                <div class="diplome__titres">
+                  <h3 class="diplome__titre" [id]="'diplome-' + diplome.id">{{ diplome.titre }}</h3>
+                  <p class="diplome__meta">{{ sousTitre(diplome) }}</p>
+                  <div class="diplome__badges">
+                    <app-badge ton="accent">{{ libellesNiveau[diplome.niveau] }}</app-badge>
+                    @if (!diplome.estObtenuAuCanada) {
+                      @if (diplome.niveauReconnu) {
+                        <app-badge ton="info">Équivalent {{ libellesNiveau[diplome.niveauReconnu] }}</app-badge>
+                      } @else {
+                        <app-badge ton="avertissement">Équivalence à établir</app-badge>
+                      }
+                    }
+                    @if (diplome.domaine) {
+                      <app-badge>{{ diplome.domaine }}</app-badge>
+                    }
+                  </div>
+                </div>
+                <div class="diplome__actions">
+                  <button appBouton variante="fantome" taille="sm" [seuleIcone]="true" icone="modifier" type="button"
+                    [attr.aria-label]="'Modifier ' + diplome.titre" (click)="modifier(diplome)"></button>
+                  <button appBouton variante="fantome" taille="sm" [seuleIcone]="true" icone="supprimer" type="button"
+                    [attr.aria-label]="'Supprimer ' + diplome.titre" (click)="supprimer(diplome)"></button>
+                </div>
+              </header>
+
+              <div class="diplome__dossier">
+                <p class="dossier__etat" [class]="'dossier__etat dossier__etat--' + dossierDiplome.ton">
+                  <app-icone [nom]="dossierDiplome.ton === 'succes' ? 'reussi' : 'avertissement'" />
+                  {{ dossierDiplome.libelle }}
+                </p>
+                @if (diplome.manques.length > 0) {
+                  <ul class="manques" aria-label="Ce qui manque">
+                    @for (m of diplome.manques; track m) {
+                      <li><app-badge [ton]="tonManque(m)">{{ libellesManque[m] }}</app-badge></li>
+                    }
+                  </ul>
+                }
+              </div>
+
+              @if (diplome.pieces.length > 0) {
+                <ul class="pieces" [attr.aria-label]="'Documents de ' + diplome.titre">
+                  @for (piece of diplome.pieces; track piece.id) {
+                    <li class="piece">
+                      <span class="piece__icone" aria-hidden="true"><app-icone nom="document" /></span>
+                      <div class="piece__texte">
+                        <p class="piece__type">{{ libellesPiece[piece.type] }}</p>
+                        <p class="piece__nom">{{ piece.nomFichier }} · {{ taille(piece.tailleOctets) }}</p>
+                      </div>
+                      <button appBouton variante="fantome" taille="sm" icone="telecharger" type="button"
+                        [chargement]="occupe() === piece.id" [disabled]="occupe() === piece.id"
+                        (click)="ouvrirPiece(diplome, piece)">
+                        Ouvrir<span class="visuellement-masque"> {{ piece.nomFichier }}</span>
+                      </button>
+                      <button appBouton variante="fantome" taille="sm" [seuleIcone]="true" icone="supprimer" type="button"
+                        [attr.aria-label]="'Retirer ' + piece.nomFichier" (click)="supprimerPiece(diplome, piece)"></button>
+                    </li>
+                  }
+                </ul>
+              }
+
+              <div class="ajout">
+                <label class="visuellement-masque" [for]="'type-piece-' + diplome.id">Type du document à joindre</label>
+                <select class="saisie ajout__type" [id]="'type-piece-' + diplome.id" [value]="typePour(diplome)"
+                  (change)="choisirType(diplome, $event)">
+                  @for (t of typesPiece; track t) {
+                    <option [value]="t" [selected]="t === typePour(diplome)">{{ libellesPiece[t] }}</option>
+                  }
+                </select>
+                <button appBouton taille="sm" icone="ajouter" type="button"
+                  [chargement]="occupe() === diplome.id" [disabled]="occupe() === diplome.id"
+                  (click)="choisirPiece(diplome)">
+                  Joindre un fichier<span class="visuellement-masque"> à {{ diplome.titre }}</span>
+                </button>
+              </div>
+            </article>
+          </li>
+        }
+      </ul>
+    }
+  }
+}

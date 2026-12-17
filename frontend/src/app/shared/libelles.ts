@@ -1,4 +1,13 @@
-import { ImportanceCompetence, ModeTravail, StatutCandidature, StatutRadar, TypeEmploi } from '../core/models/enums';
+import {
+  ImportanceCompetence,
+  ManqueDossierDiplome,
+  ModeTravail,
+  NiveauScolaire,
+  StatutCandidature,
+  StatutRadar,
+  TypeEmploi,
+  TypePieceDiplome,
+} from '../core/models/enums';
 
 // Libellés français des énumérations de l'API. Typées Record<…> : ajouter une valeur à une
 // énumération sans son libellé fait échouer la compilation.
@@ -42,4 +51,42 @@ export const LIBELLES_STATUT_RADAR: Record<StatutRadar, string> = {
   CandidatureEnvoyee: 'Candidature envoyée',
   EnDiscussion: 'En discussion',
   PasPourMoi: 'Pas pour moi',
+};
+
+/** Libellés courts des niveaux scolaires (badges). */
+export const LIBELLES_NIVEAU_SCOLAIRE: Record<NiveauScolaire, string> = {
+  Secondaire: 'DES',
+  Aec: 'AEC',
+  Dec: 'DEC',
+  CertificatUniversitaire: 'Certificat',
+  Baccalaureat: 'Baccalauréat',
+  Maitrise: 'Maîtrise',
+  Doctorat: 'Doctorat',
+};
+
+/** Libellés complets des niveaux scolaires (listes déroulantes). */
+export const LIBELLES_NIVEAU_SCOLAIRE_COMPLET: Record<NiveauScolaire, string> = {
+  Secondaire: 'Secondaire (DES)',
+  Aec: 'Attestation d’études collégiales (AEC)',
+  Dec: 'Diplôme d’études collégiales (DEC)',
+  CertificatUniversitaire: 'Certificat universitaire',
+  Baccalaureat: 'Baccalauréat',
+  Maitrise: 'Maîtrise ou DESS',
+  Doctorat: 'Doctorat',
+};
+
+/** Libellés des pièces jointes à un diplôme. */
+export const LIBELLES_TYPE_PIECE: Record<TypePieceDiplome, string> = {
+  Diplome: 'Diplôme',
+  Equivalence: 'Équivalence',
+  ReleveNotes: 'Relevé de notes',
+  Autre: 'Autre document',
+};
+
+/** Ce qui manque au dossier d'un diplôme, tel qu'affiché sur la pastille. */
+export const LIBELLES_MANQUE_DIPLOME: Record<ManqueDossierDiplome, string> = {
+  PieceDiplome: 'Copie du diplôme manquante',
+  Equivalence: 'Équivalence manquante',
+  NiveauEquivalence: 'Repère québécois à saisir',
+  ReleveNotes: 'Relevé de notes manquant',
 };
