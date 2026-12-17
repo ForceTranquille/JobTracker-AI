@@ -89,6 +89,7 @@ export const ICONES = {
   alerte: icone(CircleAlert),
   analyser: icone(Sparkles),
   apprendre: icone(GraduationCap),
+  diplome: icone(GraduationCap),
   avertissement: icone(TriangleAlert),
   candidatures: icone(SquareKanban),
   chargement: icone(LoaderCircle),

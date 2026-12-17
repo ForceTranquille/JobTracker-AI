@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using JobTracker.Application.Abstractions.Ia;
 using JobTracker.Application.Features.Candidatures.GenererCvAdapte;
 using JobTracker.Application.Features.Radar.CourrielSpontane;
+using JobTracker.Domain.Enums;
 
 namespace JobTracker.Infrastructure.Ia;
 
@@ -242,6 +243,49 @@ public sealed class FakeServiceIa : IServiceIa
         }
 
         return Task.FromResult(Extraire(texte));
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Sans modèle, le contenu n'est pas lu : seul le nom du fichier sert d'indice (« relevé », « équivalence »,
+    /// « MIFI », « diplôme »…). Les autres champs restent vides et l'utilisateur remplit la fiche lui-même.
+    /// </remarks>
+    public Task<DocumentDiplomeLu> LireDocumentDiplomeAsync(
+        string nomFichier,
+        byte[] contenu,
+        string typeContenu,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var nom = SansAccents(nomFichier ?? string.Empty).ToLowerInvariant();
+        TypePieceDiplome? type =
+            nom.Contains("releve", StringComparison.Ordinal) || nom.Contains("notes", StringComparison.Ordinal)
+                ? TypePieceDiplome.ReleveNotes
+            : nom.Contains("equivalence", StringComparison.Ordinal) || nom.Contains("mifi", StringComparison.Ordinal)
+                || nom.Contains("comparative", StringComparison.Ordinal)
+                ? TypePieceDiplome.Equivalence
+            : nom.Contains("diplome", StringComparison.Ordinal) || nom.Contains("attestation", StringComparison.Ordinal)
+                ? TypePieceDiplome.Diplome
+            : null;
+
+        return Task.FromResult(DocumentDiplomeLu.Vide with { TypePiece = type });
+    }
+
+    /// <summary>Retire les accents (« Relevé » → « Releve »).</summary>
+    private static string SansAccents(string texte)
+    {
+        var decompose = texte.Normalize(NormalizationForm.FormD);
+        var resultat = new StringBuilder(decompose.Length);
+        foreach (var c in decompose)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                resultat.Append(c);
+            }
+        }
+
+        return resultat.ToString();
     }
 
     /// <inheritdoc />

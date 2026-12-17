@@ -57,3 +57,33 @@ export const ETAPES_RADAR = [
 ] as const;
 /** Étape d'un parcours radar, y compris le changement de statut que seule l'API peut créer. */
 export type EtapeRadar = (typeof ETAPES_RADAR)[number] | 'ChangementStatut';
+
+/** Niveaux scolaires québécois, du plus bas au plus haut (ordre utilisé pour comparer). */
+export const NIVEAUX_SCOLAIRES = [
+  'Secondaire',
+  'Aec',
+  'Dec',
+  'CertificatUniversitaire',
+  'Baccalaureat',
+  'Maitrise',
+  'Doctorat',
+] as const;
+/** Niveau d'un diplôme dans le système québécois. */
+export type NiveauScolaire = (typeof NIVEAUX_SCOLAIRES)[number];
+
+/** Natures d'une pièce jointe à un diplôme, dans l'ordre du sélecteur. */
+export const TYPES_PIECE_DIPLOME = ['Diplome', 'Equivalence', 'ReleveNotes', 'Autre'] as const;
+/** Nature d'une pièce jointe à un diplôme. */
+export type TypePieceDiplome = (typeof TYPES_PIECE_DIPLOME)[number];
+
+/** Ce qui peut manquer au dossier d'un diplôme. */
+export type ManqueDossierDiplome = 'PieceDiplome' | 'Equivalence' | 'NiveauEquivalence' | 'ReleveNotes';
+
+/** Admissibilité du profil à une offre de la fonction publique. */
+export type VerdictAdmissibilite = 'Admissible' | 'AVerifier' | 'NonAdmissible';
+
+/** Où en est l'utilisateur avec une offre de la fonction publique. */
+export type StatutOffrePublique = 'AEtudier' | 'CandidatureEnvoyee' | 'Ecartee';
+
+/** Comment une offre de la fonction publique est arrivée. */
+export type SourceOffrePublique = 'Manuelle' | 'AlerteCourriel';

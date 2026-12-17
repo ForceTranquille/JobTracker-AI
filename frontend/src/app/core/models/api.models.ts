@@ -1,4 +1,18 @@
-import { EtapeRadar, ImportanceCompetence, ModeTravail, StatutCandidature, StatutRadar, StatutSuggestion, TypeEmploi } from './enums';
+import {
+  EtapeRadar,
+  ImportanceCompetence,
+  ManqueDossierDiplome,
+  ModeTravail,
+  NiveauScolaire,
+  SourceOffrePublique,
+  StatutCandidature,
+  StatutOffrePublique,
+  StatutRadar,
+  StatutSuggestion,
+  TypeEmploi,
+  TypePieceDiplome,
+  VerdictAdmissibilite,
+} from './enums';
 
 // Contrats de l'API (DTO C# sérialisés en camelCase). Les identifiants sont des Guid en chaîne ;
 // les dates gardent leur forme texte (DateIso, DateHeureUtc) et ne sont converties qu'à l'affichage.
@@ -684,4 +698,137 @@ export interface EnvoiRecapitulatif {
   /** Un message par canal en échec. */
   erreurs: string[];
   recapitulatif: Recapitulatif;
+}
+
+/** Pièce jointe à un diplôme (sans son contenu). */
+export interface PieceDiplome {
+  id: string;
+  type: TypePieceDiplome;
+  nomFichier: string;
+  /** Type réel du fichier : application/pdf ou image/…. */
+  typeContenu: string;
+  tailleOctets: number;
+  ajouteeLeUtc: string;
+}
+
+/** Diplôme du profil, avec ses pièces et ce qui manque à son dossier. */
+export interface Diplome {
+  id: string;
+  titre: string;
+  etablissement: string;
+  pays: string;
+  anneeObtention: number | null;
+  niveau: NiveauScolaire;
+  domaine: string | null;
+  /** Repère québécois de l'évaluation comparative (diplôme étranger). */
+  niveauEquivalence: NiveauScolaire | null;
+  estObtenuAuCanada: boolean;
+  /** Niveau reconnu au Québec, ou null tant que l'équivalence n'est pas saisie. */
+  niveauReconnu: NiveauScolaire | null;
+  /** La plus récente d'abord. */
+  pieces: PieceDiplome[];
+  /** Vide si le dossier est complet. */
+  manques: ManqueDossierDiplome[];
+}
+
+/** GET /api/profil/diplomes. */
+export interface DossierDiplomes {
+  /** Du plus récent au plus ancien. */
+  diplomes: Diplome[];
+  niveauLePlusEleve: NiveauScolaire | null;
+  dossiersIncomplets: number;
+}
+
+/** Fiche envoyée pour créer ou modifier un diplôme. */
+export interface DiplomeSaisie {
+  titre: string;
+  etablissement: string;
+  pays: string;
+  anneeObtention: number | null;
+  niveau: NiveauScolaire;
+  domaine: string | null;
+  niveauEquivalence: NiveauScolaire | null;
+}
+
+/** Ce que l'IA a lu dans un document (POST /api/profil/diplomes/lecture) ; rien n'est enregistré. */
+export interface LectureDiplome {
+  typePiece: TypePieceDiplome | null;
+  titre: string | null;
+  etablissement: string | null;
+  pays: string | null;
+  anneeObtention: number | null;
+  niveau: NiveauScolaire | null;
+  domaine: string | null;
+  niveauEquivalence: NiveauScolaire | null;
+  /** Diplôme déjà enregistré auquel le document se rattache probablement. */
+  diplomeCorrespondantId: string | null;
+}
+
+/** Corps d'emploi de la fonction publique et sa condition de scolarité habituelle. */
+export interface CorpsEmploi {
+  code: string;
+  libelle: string;
+  categorie: string;
+  niveauMinimum: NiveauScolaire | null;
+  conditions: string;
+}
+
+/** Offre de la fonction publique, évaluée pour aujourd'hui. */
+export interface OffreFonctionPublique {
+  id: string;
+  titre: string;
+  organisme: string;
+  corps: CorpsEmploi;
+  lieu: string | null;
+  numeroOffre: string | null;
+  url: string | null;
+  debutInscription: DateIso | null;
+  /** Dernier jour pour postuler ; null sans date limite. */
+  finInscription: DateIso | null;
+  anneesExperienceExigees: number | null;
+  exigences: string | null;
+  statut: StatutOffrePublique;
+  source: SourceOffrePublique;
+  dateCandidature: DateIso | null;
+  ajouteeLeUtc: string;
+  verdict: VerdictAdmissibilite;
+  /** Pourquoi, en une phrase. */
+  raison: string;
+  /** 0 = dernier jour ; null sans date limite ou une fois expirée. */
+  joursRestants: number | null;
+  expiree: boolean;
+  /** De 0 à 100 : par où commencer. */
+  priorite: number;
+}
+
+/** GET /api/fonction-publique/offres. */
+export interface FonctionPublique {
+  /** Offres à l'étude par priorité, puis les autres. */
+  offres: OffreFonctionPublique[];
+  niveauReconnu: NiveauScolaire | null;
+  anneesExperience: number;
+  corps: CorpsEmploi[];
+}
+
+/** Fiche envoyée pour créer ou modifier une offre de la fonction publique. */
+export interface OffrePubliqueSaisie {
+  titre: string;
+  organisme: string;
+  codeCorps: string;
+  lieu: string | null;
+  numeroOffre: string | null;
+  url: string | null;
+  debutInscription: DateIso | null;
+  finInscription: DateIso | null;
+  anneesExperienceExigees: number | null;
+  exigences: string | null;
+}
+
+/** Résultat de POST /api/fonction-publique/alertes. */
+export interface ResultatImportAlerte {
+  ajoutees: OffreFonctionPublique[];
+  /** Offres de l'alerte déjà dans JobTracker. */
+  dejaPresentes: number;
+  /** Offres trouvées dans l'alerte. */
+  lues: number;
 }

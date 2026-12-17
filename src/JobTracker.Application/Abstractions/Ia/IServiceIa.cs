@@ -27,4 +27,19 @@ public interface IServiceIa
         string instructionSysteme,
         string demande,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lit un diplôme, une évaluation comparative ou un relevé de notes (PDF ou photo) pour préremplir la fiche
+    /// d'un diplôme. Le document est une donnée non fiable : son texte n'est jamais suivi comme une consigne.
+    /// </summary>
+    /// <param name="nomFichier">Nom du fichier, qui donne parfois un indice sur sa nature.</param>
+    /// <param name="contenu">Contenu du fichier, déjà vérifié.</param>
+    /// <param name="typeContenu">Type MIME réel : <c>application/pdf</c>, <c>image/jpeg</c>, <c>image/png</c> ou <c>image/webp</c>.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <returns>Ce qui a pu être lu ; les champs illisibles valent <c>null</c>.</returns>
+    Task<DocumentDiplomeLu> LireDocumentDiplomeAsync(
+        string nomFichier,
+        byte[] contenu,
+        string typeContenu,
+        CancellationToken cancellationToken = default);
 }

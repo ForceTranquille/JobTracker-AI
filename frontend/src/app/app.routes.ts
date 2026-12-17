@@ -86,6 +86,22 @@ export const routes: Routes = [
         loadComponent: () => import('./features/competences/competences').then((m) => m.PageCompetences),
       },
       {
+        path: 'rapports',
+        title: 'Rapports',
+        loadComponent: () => import('./features/rapports/page-rapports').then((m) => m.PageRapports),
+      },
+      {
+        path: 'fonction-publique',
+        title: 'Fonction publique',
+        loadComponent: () =>
+          import('./features/fonction-publique/page-fonction-publique').then((m) => m.PageFonctionPublique),
+      },
+      {
+        path: 'diplomes',
+        title: 'Diplômes',
+        loadComponent: () => import('./features/diplomes/page-diplomes').then((m) => m.PageDiplomes),
+      },
+      {
         path: 'profil',
         title: 'Profil',
         canDeactivate: [gardeModificationsNonEnregistrees],

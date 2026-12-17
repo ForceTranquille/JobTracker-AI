@@ -1,0 +1,294 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+
+  // Couleurs des trois volets, vérifiées à au moins 3:1 sur la surface dans les deux thèmes.
+  --volet-candidatures: var(--couleur-accent);
+  --volet-fonctionPublique: var(--statut-entrevue-point);
+  --volet-radar: var(--avertissement-plein);
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espace-5);
+}
+
+.activite {
+  grid-column: 1 / -1;
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-4);
+  margin: 0 0 var(--espace-4);
+  padding: 0;
+  list-style: none;
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espace-1-5);
+  }
+}
+
+.pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--rayon-plein);
+}
+
+.pastille--candidatures,
+.segment--candidatures {
+  background: var(--volet-candidatures);
+}
+
+.pastille--fonctionPublique,
+.segment--fonctionPublique {
+  background: var(--volet-fonctionPublique);
+}
+
+.pastille--radar,
+.segment--radar {
+  background: var(--volet-radar);
+}
+
+.histogramme {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--espace-2);
+  height: 200px;
+}
+
+.histogramme__colonne {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espace-1);
+  min-width: 0;
+}
+
+.histogramme__valeur {
+  min-height: 16px;
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+}
+
+.histogramme__barre {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: min(36px, 100%);
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.segment {
+  display: block;
+  width: 100%;
+  min-height: 4px;
+  border-radius: 4px;
+  transition: height var(--duree-lente) var(--courbe-sortie);
+}
+
+.histogramme__libelle {
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+  white-space: nowrap;
+}
+
+.histogramme__libelle--courante {
+  font-weight: var(--graisse-demi);
+  color: var(--couleur-texte);
+}
+
+.entonnoir,
+.sources {
+  display: grid;
+  gap: var(--espace-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marche__texte {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  margin-bottom: var(--espace-1-5);
+}
+
+.marche__nombre {
+  font-weight: var(--graisse-demi);
+}
+
+.marche__part {
+  font-weight: var(--graisse-normale, 400);
+  color: var(--couleur-texte-secondaire);
+}
+
+.marche__piste {
+  height: 10px;
+  border-radius: var(--rayon-plein);
+  background: var(--couleur-surface-discrete);
+  overflow: hidden;
+}
+
+.marche__barre {
+  display: block;
+  height: 100%;
+  border-radius: var(--rayon-plein);
+  background: var(--couleur-accent);
+  transition: width var(--duree-lente) var(--courbe-sortie);
+}
+
+.marche__barre--source {
+  background: var(--succes-plein);
+}
+
+.note {
+  margin-top: var(--espace-3);
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+}
+
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  margin-bottom: var(--espace-2);
+}
+
+.filtre {
+  min-height: 32px;
+  padding: 0 var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon-plein);
+  background: var(--couleur-surface);
+  color: var(--couleur-texte);
+  font: inherit;
+  font-size: var(--texte-sm);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--couleur-accent);
+    background: var(--couleur-accent-discret);
+    color: var(--couleur-accent-texte);
+    font-weight: var(--graisse-demi);
+  }
+}
+
+.jour {
+  margin: var(--espace-4) 0 var(--espace-2);
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-demi);
+  color: var(--couleur-texte-secondaire);
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.chronologie {
+  position: relative;
+  display: grid;
+  gap: var(--espace-3);
+  margin: 0;
+  padding: 0 0 0 var(--espace-1);
+  list-style: none;
+}
+
+.evenement {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+}
+
+.evenement__icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--rayon-plein);
+  color: var(--couleur-sur-accent);
+}
+
+.evenement--candidatures .evenement__icone {
+  background: var(--volet-candidatures);
+}
+
+.evenement--fonctionPublique .evenement__icone {
+  background: var(--volet-fonctionPublique);
+}
+
+.evenement--radar .evenement__icone {
+  background: var(--volet-radar);
+}
+
+.evenement__texte {
+  flex: 1;
+  min-width: 0;
+}
+
+.evenement__action {
+  font-weight: var(--graisse-demi);
+}
+
+.evenement__sujet {
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+  overflow-wrap: anywhere;
+
+  a {
+    color: inherit;
+  }
+}
+
+.evenement__volet {
+  flex: none;
+  font-size: var(--texte-xs);
+  color: var(--couleur-texte-secondaire);
+}
+
+@media (max-width: 900px) {
+  .grille {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .histogramme {
+    gap: var(--espace-1);
+    height: 170px;
+  }
+
+  .histogramme__libelle {
+    font-size: 10px;
+  }
+
+  // Une semaine sur deux : les libellés ne se chevauchent pas, et la semaine en cours reste nommée.
+  .histogramme__colonne:nth-child(odd) .histogramme__libelle {
+    visibility: hidden;
+  }
+
+  .evenement__volet {
+    display: none;
+  }
+
+  .filtre {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment,
+  .marche__barre {
+    transition: none;
+  }
+}

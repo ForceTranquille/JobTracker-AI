@@ -56,6 +56,9 @@ J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger
 | **Entrevue et salaire** | Une dizaine de questions probables avec réponses au format STAR tirées du CV, un mode entraînement, et le salaire à demander d'après les centiles du marché. |
 | **Extension Chrome et Edge** | Un clic sur une offre LinkedIn, Indeed, Jobboom ou d'un site carrière l'envoie dans JobTracker, avec son score. Les doublons sont reconnus même par des liens différents ([guide](extension/README.md)). |
 | **Alertes** | Les nouvelles offres à 80 % ou plus arrivent en notification sur le téléphone (ntfy) et par courriel, avec le récapitulatif du jour. |
+| **Diplômes** | On dépose un diplôme, une équivalence du MIFI ou un relevé de notes (PDF ou photo) : l'IA prépare la fiche, on vérifie. Chaque diplôme affiche son niveau reconnu au Québec et ce qui manque à son dossier. |
+| **Fonction publique** | Les offres du gouvernement du Québec, saisies ou importées d'une alerte courriel d'Emplois en ligne. Badge d'admissibilité calculé d'après les diplômes (sans IA), raison en une ligne, compte à rebours et ordre de priorité. Une offre expirée passe seule dans l'archive. |
+| **Rapports** | Activité par semaine, de l'envoi à l'offre, taux de réponse par source et historique daté de toutes les démarches : candidatures, fonction publique et radar. |
 
 ## Aperçu
 
@@ -162,7 +165,7 @@ Pour reconnaître une même compétence écrite de deux façons, les noms sont d
 - **Aucun secret versionné** : clés JWT, IA, Adzuna, Jooble et SMTP dans les secrets utilisateur ou les variables d'environnement. Les URL qui contiennent une clé ne sont jamais journalisées ni reprises dans un message d'erreur.
 - **En-têtes stricts** sur toutes les réponses, erreurs comprises : Content-Security-Policy, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, HSTS hors développement.
 - **Injection de consignes** : le texte d'une offre est transmis au modèle comme une donnée non fiable, entre balises, et ces balises sont retirées du texte pour qu'il ne puisse pas en sortir.
-- **Fichiers téléversés vérifiés** : le gabarit Word doit être un vrai `.docx`, sans macro, de 5 Mo au plus et sans bombe ZIP.
+- **Fichiers téléversés vérifiés** : le gabarit Word doit être un vrai `.docx`, sans macro, de 5 Mo au plus et sans bombe ZIP. Les pièces des diplômes sont reconnues par leur signature (PDF, JPEG, PNG ou WebP), jamais par leur nom, et servies avec leur type réel.
 - **Erreurs propres** : réponses `application/problem+json` (RFC 9457) avec le bon code (400, 404, 422, 429, 503), et aucun détail technique hors développement.
 
 ## Qualité
@@ -222,6 +225,8 @@ Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des off
 - [x] Docker et intégration continue
 - [x] Extension Chrome et Edge pour capturer une offre en un clic
 - [x] Détection des offres en double entre les sources
+- [x] Diplômes, offres de la fonction publique avec admissibilité, alertes d'Emplois en ligne et rapports
+- [ ] Lecture automatique des alertes dans Outlook (Microsoft Graph)
 - [ ] Déploiement Azure (infrastructure prête, à lancer)
 - [ ] Page de paramètres (clés, alertes) et interface en anglais
 

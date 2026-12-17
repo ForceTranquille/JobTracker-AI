@@ -1,0 +1,312 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-6);
+}
+
+// Zone de dépôt : grande cible, bordure pointillée qui s'allume au survol d'un fichier.
+.depot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-4);
+  padding: var(--espace-5);
+  border: 1.5px dashed var(--couleur-bordure-forte);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface);
+  transition:
+    border-color var(--duree) var(--courbe-sortie),
+    background var(--duree) var(--courbe-sortie);
+
+  h2 {
+    font-size: var(--texte-md);
+    font-weight: var(--graisse-demi);
+    letter-spacing: var(--approche-titre);
+  }
+
+  p {
+    margin-top: var(--espace-1);
+    color: var(--couleur-texte-secondaire);
+  }
+}
+
+.depot--survol {
+  border-color: var(--couleur-accent);
+  background: var(--couleur-accent-discret);
+}
+
+.depot__icone {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--rayon-plein);
+  background: var(--couleur-accent-discret);
+  color: var(--couleur-accent-texte);
+}
+
+.depot--lecture .depot__icone app-icone {
+  animation: rotation 1s linear infinite;
+}
+
+.depot__statut:empty {
+  display: none;
+}
+
+.depot__statut,
+.depot__erreur {
+  grid-column: 1 / -1;
+}
+
+.depot__statut {
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+}
+
+@keyframes rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// Synthèse : trois chiffres clés, comme sur le tableau de bord.
+.synthese {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espace-3);
+}
+
+.synthese__case {
+  padding: var(--espace-4);
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface);
+
+  dt {
+    font-size: var(--texte-sm);
+    color: var(--couleur-texte-secondaire);
+  }
+}
+
+.synthese__case--alerte .synthese__valeur {
+  color: var(--avertissement-texte);
+}
+
+.synthese__valeur {
+  margin-top: var(--espace-1);
+  font-size: var(--texte-xl);
+  font-weight: var(--graisse-forte);
+  letter-spacing: var(--approche-grand-titre);
+}
+
+.synthese__resume {
+  margin-top: var(--espace-3);
+  color: var(--couleur-texte-secondaire);
+}
+
+// Liste des diplômes.
+.liste {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espace-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.diplome,
+.diplome article {
+  min-width: 0;
+}
+
+.diplome article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+  padding: var(--espace-5);
+  border: 1px solid var(--couleur-bordure-discrete);
+  border-radius: var(--rayon-lg);
+  background: var(--couleur-surface);
+  box-shadow: var(--ombre-sm);
+}
+
+.diplome__entete {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+}
+
+.diplome__embleme {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--rayon-md);
+  background: var(--couleur-accent-discret);
+  color: var(--couleur-accent-texte);
+}
+
+.diplome__titres {
+  flex: 1;
+  min-width: 0;
+}
+
+.diplome__titre {
+  font-size: var(--texte-md);
+  font-weight: var(--graisse-demi);
+  letter-spacing: var(--approche-titre);
+  overflow-wrap: anywhere;
+}
+
+.diplome__meta {
+  margin-top: 2px;
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+  overflow-wrap: anywhere;
+}
+
+.diplome__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1-5);
+  margin-top: var(--espace-2);
+}
+
+.diplome__actions {
+  display: flex;
+  flex: none;
+  gap: var(--espace-1);
+}
+
+.diplome__dossier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-3);
+}
+
+.dossier__etat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1-5);
+  font-size: var(--texte-sm);
+  font-weight: var(--graisse-demi);
+}
+
+.dossier__etat--succes {
+  color: var(--succes-texte);
+}
+
+.dossier__etat--avertissement {
+  color: var(--avertissement-texte);
+}
+
+.dossier__etat--neutre {
+  color: var(--couleur-texte-secondaire);
+}
+
+.manques {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1-5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.pieces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--couleur-bordure-discrete);
+}
+
+.piece {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  padding: var(--espace-3) 0;
+  border-bottom: 1px solid var(--couleur-bordure-discrete);
+}
+
+.piece__icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--rayon-sm);
+  background: var(--couleur-surface-discrete);
+  color: var(--couleur-texte-secondaire);
+}
+
+.piece__texte {
+  flex: 1;
+  min-width: 0;
+}
+
+.piece__type {
+  font-weight: var(--graisse-moyenne);
+}
+
+.piece__nom {
+  font-size: var(--texte-sm);
+  color: var(--couleur-texte-secondaire);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ajout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.ajout__type {
+  width: auto;
+  min-width: 180px;
+}
+
+// iPhone : une colonne, des cibles tactiles de 44 px.
+@media (max-width: 640px) {
+  .depot {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: var(--espace-4);
+  }
+
+  .depot__bouton {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .synthese {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .synthese__case:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .diplome article {
+    padding: var(--espace-4);
+  }
+
+  .ajout__type,
+  .ajout button {
+    flex: 1 1 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .depot--lecture .depot__icone app-icone {
+    animation: none;
+  }
+}

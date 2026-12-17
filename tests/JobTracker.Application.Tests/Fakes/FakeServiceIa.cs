@@ -48,6 +48,24 @@ public sealed class FakeServiceIa : IServiceIa
         return Task.FromResult(TexteRetourne);
     }
 
+    /// <summary>Lecture renvoyée par <see cref="LireDocumentDiplomeAsync"/>.</summary>
+    public DocumentDiplomeLu DocumentLu { get; set; } = DocumentDiplomeLu.Vide;
+
+    /// <summary>Type MIME reçu par le dernier appel à <see cref="LireDocumentDiplomeAsync"/>.</summary>
+    public string? DernierTypeDocument { get; private set; }
+
+    /// <inheritdoc />
+    public Task<DocumentDiplomeLu> LireDocumentDiplomeAsync(
+        string nomFichier,
+        byte[] contenu,
+        string typeContenu,
+        CancellationToken cancellationToken = default)
+    {
+        DernierTypeDocument = typeContenu;
+        LeverSiEchec();
+        return Task.FromResult(DocumentLu);
+    }
+
     private void LeverSiEchec()
     {
         if (Echouer)

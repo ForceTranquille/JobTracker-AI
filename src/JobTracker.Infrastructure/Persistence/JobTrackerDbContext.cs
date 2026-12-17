@@ -48,6 +48,15 @@ public sealed class JobTrackerDbContext(DbContextOptions<JobTrackerDbContext> op
     /// <summary>Gabarit Word du CV (au plus un).</summary>
     public DbSet<GabaritCv> GabaritsCv => Set<GabaritCv>();
 
+    /// <summary>Diplômes du profil.</summary>
+    public DbSet<Diplome> Diplomes => Set<Diplome>();
+
+    /// <summary>Pièces jointes aux diplômes (copie, équivalence, relevé de notes).</summary>
+    public DbSet<PieceDiplome> PiecesDiplomes => Set<PieceDiplome>();
+
+    /// <summary>Offres de la fonction publique du Québec.</summary>
+    public DbSet<OffreFonctionPublique> OffresFonctionPublique => Set<OffreFonctionPublique>();
+
     /// <inheritdoc />
     /// <remarks>
     /// Toutes les dates <see cref="DateTime"/> de l'application sont en UTC, mais <c>datetime2</c> ne garde pas le

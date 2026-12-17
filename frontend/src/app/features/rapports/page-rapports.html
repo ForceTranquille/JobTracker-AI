@@ -1,0 +1,142 @@
+<app-entete-page
+  titre="Rapports"
+  description="Où en est votre recherche : votre rythme semaine après semaine, ce qui se transforme en réponses, et l’historique de toutes vos démarches."
+/>
+
+@switch (etat()) {
+  @case ('chargement') {
+    <app-squelette [lignes]="8" [hauteur]="20" libelle="Chargement des rapports…" />
+  }
+  @case ('erreur') {
+    <app-etat-vide variante="erreur" icone="horsLigne" titre="Impossible de charger les rapports"
+      message="Vérifiez que l’API est démarrée, puis réessayez.">
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+    </app-etat-vide>
+  }
+  @default {
+    @if (demarches().length === 0) {
+      <app-etat-vide icone="historique" titre="Pas encore de démarche"
+        message="Vos candidatures, vos offres de la fonction publique et les étapes notées au radar apparaîtront ici, datées.">
+        <a appBouton variante="primaire" routerLink="/candidatures">Voir mes candidatures</a>
+      </app-etat-vide>
+    } @else {
+      <div class="grille">
+        <app-carte class="activite" titre="Activité des 8 dernières semaines"
+          [description]="nombre(totalSemaines(), 'démarche') + ' au total'" idTitre="titre-activite">
+          <ul class="legende" aria-hidden="true">
+            @for (v of volets; track v) {
+              <li><span class="pastille" [class]="'pastille pastille--' + v"></span>{{ libellesVolet[v] }}</li>
+            }
+          </ul>
+          <div class="histogramme" aria-hidden="true">
+            @for (s of semaines(); track s.lundi; let derniere = $last) {
+              <div class="histogramme__colonne">
+                <span class="histogramme__valeur chiffres">{{ s.total || '' }}</span>
+                <div class="histogramme__barre">
+                  @for (v of volets; track v) {
+                    @if (s[v] > 0) {
+                      <span class="segment" [class]="'segment segment--' + v" [style.height.%]="hauteur(s[v])"></span>
+                    }
+                  }
+                </div>
+                <span class="histogramme__libelle" [class.histogramme__libelle--courante]="derniere">
+                  {{ derniere ? 'Cette sem.' : libelleSemaine(s.lundi) }}
+                </span>
+              </div>
+            }
+          </div>
+          <table class="visuellement-masque">
+            <caption>Démarches par semaine et par volet</caption>
+            <thead>
+              <tr><th scope="col">Semaine du</th>@for (v of volets; track v) {<th scope="col">{{ libellesVolet[v] }}</th>}<th scope="col">Total</th></tr>
+            </thead>
+            <tbody>
+              @for (s of semaines(); track s.lundi) {
+                <tr><th scope="row">{{ libelleSemaine(s.lundi) }}</th><td>{{ s.candidatures }}</td><td>{{ s.fonctionPublique }}</td><td>{{ s.radar }}</td><td>{{ s.total }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </app-carte>
+
+        <app-carte titre="De l’envoi à l’offre" description="Chaque étape en part des candidatures envoyées" idTitre="titre-entonnoir">
+          <ol class="entonnoir">
+            @for (m of marches(); track m.libelle; let i = $index) {
+              <li class="marche">
+                <div class="marche__texte">
+                  <span>{{ m.libelle }}</span>
+                  <span class="chiffres marche__nombre">{{ m.nombre }}@if (i > 0) {<span class="marche__part"> · {{ m.part }} %</span>}</span>
+                </div>
+                <div class="marche__piste" aria-hidden="true">
+                  <span class="marche__barre" [style.width.%]="i === 0 ? (m.nombre > 0 ? 100 : 0) : m.part"></span>
+                </div>
+              </li>
+            }
+          </ol>
+          <p class="note">Les candidatures de la fonction publique comptent dans les envois ; leurs réponses se notent encore à la main.</p>
+        </app-carte>
+
+        @if (sources().length > 0) {
+          <app-carte titre="Taux de réponse par source" idTitre="titre-sources">
+            <ul class="sources">
+              @for (s of sources(); track s.source) {
+                <li class="source">
+                  <div class="marche__texte">
+                    <span>{{ s.source }}</span>
+                    <span class="chiffres">{{ s.taux }} % <span class="marche__part">· {{ s.reponses }} sur {{ s.envoyees }}</span></span>
+                  </div>
+                  <div class="marche__piste" aria-hidden="true">
+                    <span class="marche__barre marche__barre--source" [style.width.%]="s.taux"></span>
+                  </div>
+                  @if (s.peuDeDonnees) {
+                    <p class="note">Encore peu de données : à confirmer.</p>
+                  }
+                </li>
+              }
+            </ul>
+          </app-carte>
+        }
+      </div>
+
+      <app-carte titre="Historique de suivi" description="Toutes vos démarches, datées, la plus récente d’abord" idTitre="titre-historique">
+        <div class="filtres" role="group" aria-label="Filtrer l’historique">
+          @for (f of filtres; track f) {
+            <button type="button" class="filtre" [attr.aria-pressed]="filtre() === f" (click)="choisirFiltre(f)">
+              {{ libelleFiltre(f) }}
+            </button>
+          }
+        </div>
+
+        @if (jours().length === 0) {
+          <p class="note">Aucune démarche dans ce volet pour l’instant.</p>
+        } @else {
+          @for (g of jours(); track g.jour) {
+            <h3 class="jour">{{ g.jour }}</h3>
+            <ol class="chronologie">
+              @for (d of g.demarches; track d.id) {
+                <li class="evenement" [class]="'evenement evenement--' + d.volet">
+                  <span class="evenement__icone" aria-hidden="true"><app-icone [nom]="d.icone" /></span>
+                  <div class="evenement__texte">
+                    <p class="evenement__action">{{ d.action }}</p>
+                    <p class="evenement__sujet">
+                      @if (d.lien) {
+                        <a [routerLink]="d.lien">{{ d.sujet }}</a>
+                      } @else {
+                        {{ d.sujet }}
+                      }
+                    </p>
+                  </div>
+                  <span class="evenement__volet">{{ libellesVolet[d.volet] }}</span>
+                </li>
+              }
+            </ol>
+          }
+          @if (filtrees().length > limite()) {
+            <button appBouton variante="fantome" type="button" (click)="voirPlus()">
+              Voir plus ({{ filtrees().length - limite() }} {{ filtrees().length - limite() > 1 ? 'autres' : 'autre' }})
+            </button>
+          }
+        }
+      </app-carte>
+    }
+  }
+}
