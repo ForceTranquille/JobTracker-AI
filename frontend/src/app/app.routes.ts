@@ -86,6 +86,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/competences/competences').then((m) => m.PageCompetences),
       },
       {
+        path: 'rapports',
+        title: 'Rapports',
+        loadComponent: () => import('./features/rapports/page-rapports').then((m) => m.PageRapports),
+      },
+      {
         path: 'fonction-publique',
         title: 'Fonction publique',
         loadComponent: () =>

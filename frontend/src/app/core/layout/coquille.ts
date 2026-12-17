@@ -117,6 +117,7 @@ export class Coquille {
     return [
       { chemin: '/tableau-de-bord', libelle: 'Tableau de bord', icone: 'tableauDeBord' },
       { chemin: '/candidatures', libelle: 'Candidatures', icone: 'candidatures' },
+      { chemin: '/rapports', libelle: 'Rapports', icone: 'historique' },
       { chemin: '/offres', libelle: 'Offres', icone: 'offres' },
       {
         chemin: '/offres-suggerees',
