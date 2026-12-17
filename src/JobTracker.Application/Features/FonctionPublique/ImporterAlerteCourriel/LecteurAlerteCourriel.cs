@@ -299,14 +299,22 @@ public static partial class LecteurAlerteCourriel
         }
 
         var hote = uri.Host.ToLowerInvariant();
-        return _domaines.Any(d => hote == d || hote.EndsWith("." + d, StringComparison.Ordinal)) ? propre : null;
+        if (!_domaines.Any(d => hote == d || hote.EndsWith("." + d, StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        // Une offre a « offre » dans son chemin ou un numéro : les liens de désabonnement, d'aide ou d'accueil
+        // du même domaine sont ignorés.
+        var chemin = uri.PathAndQuery;
+        return chemin.Contains("offre", StringComparison.OrdinalIgnoreCase) || ChiffresOffre().IsMatch(chemin) ? propre : null;
     }
 
     /// <summary>Textes de lien qui ne sont pas des titres d'offre (« Voir l'offre », « Se désabonner »…).</summary>
     private static bool EstGenerique(string texte)
     {
         var t = SansAccents(texte).ToLowerInvariant();
-        string[] generiques = ["voir", "postuler", "desabonn", "consulter", "cliquez", "ici", "gerer", "politique", "confidentialit", "accueil", "connexion", "plateforme"];
+        string[] generiques = ["se desabonn", "voir", "postuler", "desabonn", "consulter", "cliquez", "ici", "gerer", "politique", "confidentialit", "accueil", "connexion", "plateforme"];
         return t.Length < 6 || generiques.Any(g => t.StartsWith(g, StringComparison.Ordinal));
     }
 
@@ -348,6 +356,9 @@ public static partial class LecteurAlerteCourriel
 
     [GeneratedRegex(@"(?i)\b(?:offre|numero|no|id)[=/:-]?(\d{4,})")]
     private static partial Regex Numero();
+
+    [GeneratedRegex(@"\d{4,}")]
+    private static partial Regex ChiffresOffre();
 
     [GeneratedRegex(@"(?i)boundary=""?([^"";\n]+)""?")]
     private static partial Regex Limite();
