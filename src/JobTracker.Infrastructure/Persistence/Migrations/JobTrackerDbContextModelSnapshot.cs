@@ -107,6 +107,53 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("ContactsLinkedIn", (string)null);
                 });
 
+            modelBuilder.Entity("JobTracker.Domain.Entities.Diplome", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("AnneeObtention")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Domaine")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Etablissement")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Niveau")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("NiveauEquivalence")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Pays")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Titre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Diplomes", (string)null);
+                });
+
             modelBuilder.Entity("JobTracker.Domain.Entities.Entreprise", b =>
                 {
                     b.Property<Guid>("Id")
@@ -474,6 +521,49 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("OffresSuggerees", (string)null);
                 });
 
+            modelBuilder.Entity("JobTracker.Domain.Entities.PieceDiplome", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Contenu")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DiplomeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NomFichier")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TailleOctets")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TypeContenu")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DiplomeId");
+
+                    b.ToTable("PiecesDiplomes", (string)null);
+                });
+
             modelBuilder.Entity("JobTracker.Domain.Entities.Profil", b =>
                 {
                     b.Property<Guid>("Id")
@@ -782,6 +872,15 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                     b.Navigation("Salaire");
 
                     b.Navigation("Score");
+                });
+
+            modelBuilder.Entity("JobTracker.Domain.Entities.PieceDiplome", b =>
+                {
+                    b.HasOne("JobTracker.Domain.Entities.Diplome", null)
+                        .WithMany()
+                        .HasForeignKey("DiplomeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JobTracker.Domain.Entities.Profil", b =>

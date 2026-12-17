@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IVeilleRepository, VeilleRepository>();
         services.AddScoped<IEntrepriseSuivieRepository, EntrepriseSuivieRepository>();
         services.AddScoped<IGabaritCvRepository, GabaritCvRepository>();
+        services.AddScoped<IDiplomeRepository, DiplomeRepository>();
         services.AddScoped<IEntrepriseRadarRepository, EntrepriseRadarRepository>();
         services.AddScoped<IContactLinkedInRepository, ContactLinkedInRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
