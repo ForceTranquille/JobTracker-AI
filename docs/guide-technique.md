@@ -152,7 +152,7 @@ La couche Application orchestre les cas d'utilisation selon le patron **CQRS** a
 La couche Infrastructure implémente les ports de l'Application :
 
 - **Persistance EF Core** : `JobTrackerDbContext` (tables `Entreprises`, `OffresEmploi`, `Profils`, `Candidatures`, `EvenementsCandidature`, `OffresSuggerees`, `OffreSuggereeCompetences`), une configuration `IEntityTypeConfiguration` par entité dans `Persistence/Configurations`, les dépôts dans `Persistence/Repositories` et `UnitOfWork` (`SauvegarderAsync` → `SaveChangesAsync`). Les objets valeur sont des types possédés : `Salaire` et `ScoreCorrespondance` dans les colonnes `Salaire_*` et `Score_*` de leur table (les listes du score en JSON), les compétences dans les tables `OffreEmploiCompetences` et `ProfilCompetences`. Les énumérations sont stockées en texte. La configuration reste indépendante du fournisseur : SQL Server pour l'application, SQLite en mémoire pour les tests.
-- **Service d'IA** (`IServiceIa`) : extraction de compétences et génération de texte. Le fournisseur se choisit avec `Ia:Fournisseur` : `Fake` (par défaut, déterministe et hors ligne) ou `Claude` (API Messages d'Anthropic, HttpClient typé).
+- **Service d'IA** (`IServiceIa`) : extraction de compétences et génération de texte. Le fournisseur se choisit avec `Ia:Fournisseur` : `Fake` (par défaut, déterministe et hors ligne) ou `Claude` (fournisseur d'IA réel, HttpClient typé).
 
 ### Lancer l'API seule
 
@@ -171,7 +171,7 @@ Avant le premier lancement, configurer la clé JWT et le compte (voir [Configura
 |---|---|
 | `tests/JobTracker.Domain.Tests` | Tests unitaires xUnit de la couche Domain. |
 | `tests/JobTracker.Application.Tests` | Tests unitaires xUnit des cas d'utilisation (dépôts factices en mémoire, sans Moq). |
-| `tests/JobTracker.Infrastructure.Tests` | Tests d'intégration xUnit de la persistance (SQLite en mémoire), du service d'IA factice et des messages d'erreur de l'API Claude. |
+| `tests/JobTracker.Infrastructure.Tests` | Tests d'intégration xUnit de la persistance (SQLite en mémoire), du service d'IA factice et des messages d'erreur de l'API d'IA. |
 | `tests/JobTracker.Api.Tests` | Tests d'intégration de l'API (`WebApplicationFactory`, SQLite en mémoire) : authentification, parcours principal, score et lettre de motivation (IA factice), codes d'erreur, service du frontend compilé (repli vers `index.html` sans masquer les routes `/api`). |
 
 ### Base de données locale (LocalDB)
@@ -192,9 +192,9 @@ dotnet ef database update --project src/JobTracker.Infrastructure --startup-proj
 
 Les migrations en attente sont appliquées au démarrage quand `Database:AppliquerMigrationsAuDemarrage` vaut `true` : c'est le cas dans `appsettings.Development.json`, dans `docker-compose.yml` et sur Azure ; la valeur par défaut (`appsettings.json`) est `false`, pour qu'un environnement inconnu ne modifie jamais un schéma sans qu'on l'ait décidé. Jamais dans l'environnement `Testing` (les tests créent leur base SQLite). En développement, les requêtes SQL d'EF Core ne sont plus journalisées (`Microsoft.EntityFrameworkCore.Database.Command` au niveau `Warning`).
 
-### Clé de l'API Claude
+### Clé de l'API d'IA
 
-La clé ne doit jamais être écrite dans `appsettings.json` ni versionnée. En développement, la stocker dans les secrets utilisateur, puis activer le fournisseur Claude :
+La clé ne doit jamais être écrite dans `appsettings.json` ni versionnée. En développement, la stocker dans les secrets utilisateur, puis activer le fournisseur réel :
 
 ```bash
 dotnet user-secrets set "Ia:CleApi" "sk-ant-..." --project src/JobTracker.Api
@@ -291,7 +291,7 @@ Les erreurs sont renvoyées au format `application/problem+json` (RFC 9457) par 
 | 404 | Ressource introuvable (`NotFoundException`) | Candidature inconnue |
 | 422 | Règle métier violée (`DomainException`) | Transition `Brouillon` → `Entrevue` |
 | 429 | Trop de tentatives de connexion (10 par minute et par adresse, 60 au total) ; en-tête `Retry-After` | 11e essai de mot de passe dans la même minute |
-| 503 | Service d'IA indisponible (`ServiceIaIndisponibleException`), titre « Service d'IA indisponible » ; si Anthropic répond par une erreur, le détail reprend le code HTTP, le type et le message du fournisseur (tronqué, jamais la clé) | Clé `Ia:CleApi` absente avec `Ia:Fournisseur=Claude` ; « L'API Claude a refusé la requête (HTTP 400, invalid_request_error). Message de Claude : Your credit balance is too low… » |
+| 503 | Service d'IA indisponible (`ServiceIaIndisponibleException`), titre « Service d'IA indisponible » ; si le fournisseur d'IA répond par une erreur, le détail reprend le code HTTP, le type et le message du fournisseur (tronqué, jamais la clé) | Clé `Ia:CleApi` absente avec `Ia:Fournisseur=Claude` ; « L'API Claude a refusé la requête (HTTP 400, invalid_request_error). Message de Claude : Your credit balance is too low… » |
 | 503 | Source d'offres indisponible (`FournisseurOffresIndisponibleException`) ; message sans clé ni URL | Clés Adzuna invalides (HTTP 401) |
 | 500 | Erreur inattendue ; aucun détail technique hors de l'environnement `Development` | Base de données indisponible |
 
@@ -355,7 +355,7 @@ Le texte d'une offre vient d'un tiers et peut contenir des phrases du type « ig
 
 ### Fournisseur d'IA
 
-Par défaut (`Ia:Fournisseur=Fake`), le service factice est utilisé : extraction par mots-clés et lettre de substitution fixe, clairement identifiée. Pour l'IA réelle, définir `Ia:Fournisseur=Claude` et la clé `Ia:CleApi` dans les secrets utilisateur (voir [Clé de l'API Claude](#clé-de-lapi-claude)). Si la clé manque ou si l'API Claude échoue (réseau, délai, code HTTP d'erreur, réponse illisible), l'API répond **503** « Service d'IA indisponible » avec un message en français, sans jamais exposer la clé.
+Par défaut (`Ia:Fournisseur=Fake`), le service factice est utilisé : extraction par mots-clés et lettre de substitution fixe, clairement identifiée. Pour l'IA réelle, définir `Ia:Fournisseur=Claude` et la clé `Ia:CleApi` dans les secrets utilisateur (voir [Clé de l'API d'IA](#clé-de-lapi-dia)). Si la clé manque ou si l'API d'IA échoue (réseau, délai, code HTTP d'erreur, réponse illisible), l'API répond **503** « Service d'IA indisponible » avec un message en français, sans jamais exposer la clé.
 
 ## Frontend Angular
 
@@ -482,7 +482,7 @@ Chaque matin, JobTracker cherche les offres récentes qui correspondent au profi
 1. **Collecte** (`CollecterOffresCommand`) : pour chaque couple mots-clés × ville de `Offres:Collecte`, la source d'offres (`IFournisseurOffres`) est interrogée. Par défaut : `.NET`, `C#`, `Angular`, `développeur full stack .NET` × Montréal, Laval, Terrebonne, Joliette, Trois-Rivières, Sherbrooke, Gatineau, Québec et Lévis, offres de 2 jours au plus, 20 par recherche. Une recherche en échec est signalée sans arrêter les autres.
 2. **Dédoublonnage** : une offre est identifiée par (`Source`, `IdExterne`), avec un index unique ; une offre déjà vue n'est jamais réenregistrée.
    Une même annonce publiée par plusieurs sources (Adzuna, Jooble, Guichet-Emplois, extension) est aussi reconnue : `SignatureOffre` compare l'employeur (sans « Inc. », « Ltée »…), l'intitulé (sans accents, « (H/F) », « hybride », « temps plein »…, féminin ramené au masculin) et la ville (une ville inconnue est compatible avec toutes). Seules les offres des 45 derniers jours comptent. La première source gardée l'emporte ; les autres sont écartées et comptées dans `doublons`. Deux offres semblables d'une même source restent distinctes (deux postes ouverts).
-3. **Analyse** : pour au plus `MaxAnalysesIaParCollecte` nouvelles offres (20 par défaut, pour maîtriser le coût avec Claude), le service d'IA extrait les compétences du titre et de l'extrait ; `CalculateurCorrespondance` calcule le score si un profil existe. Si l'IA est indisponible, l'offre est gardée sans score.
+3. **Analyse** : pour au plus `MaxAnalysesIaParCollecte` nouvelles offres (20 par défaut, pour maîtriser le coût de l'IA réelle), le service d'IA extrait les compétences du titre et de l'extrait ; `CalculateurCorrespondance` calcule le score si un profil existe. Si l'IA est indisponible, l'offre est gardée sans score.
 4. **Traitement** : onglets Nouvelles, Ignorées et Ajoutées. « Ajouter à mes candidatures » trouve ou crée l'entreprise (nom sans tenir compte de la casse), crée l'offre d'emploi (extrait + « Source : … — lien », compétences, salaire) et une candidature au statut `Brouillon` avec le score, en une seule transaction.
 
 La collecte automatique est un `BackgroundService` (`CollecteQuotidienneService`) : chaque jour à `HeureLocale` dans `FuseauHoraire` (identifiant IANA, repli sur « Eastern Standard Time » puis sur le fuseau local). Une erreur est journalisée sans arrêter l'application. Le bouton « Actualiser maintenant » lance la même collecte.

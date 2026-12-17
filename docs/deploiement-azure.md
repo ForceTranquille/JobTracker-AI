@@ -103,7 +103,7 @@ echo "AZURE_CLIENT_ID=$APP_ID  AZURE_TENANT_ID=$TENANT_ID  AZURE_SUBSCRIPTION_ID
 | `COMPTE_NOM_UTILISATEUR` | nom d'utilisateur de connexion | oui |
 | `COMPTE_MOT_DE_PASSE_HACHE` | hachage produit par `hacher-mot-de-passe` (jamais le mot de passe en clair) | oui |
 | `SQL_MOT_DE_PASSE_ADMIN` | mot de passe de l'administrateur SQL : 12 caractères ou plus, majuscules, minuscules, chiffres et symboles, **sans `;`** | oui |
-| `IA_CLE_API` | clé de l'API Claude, seulement avec `IA_FOURNISSEUR=Claude` | non |
+| `IA_CLE_API` | clé de l'API d'IA, seulement avec `IA_FOURNISSEUR=Claude` | non |
 
 Avec GitHub CLI (`gh secret set` demande la valeur sans l'afficher ni l'écrire dans l'historique du shell) :
 
@@ -154,7 +154,7 @@ az sql server firewall-rule create --resource-group rg-jobtracker --server "<sql
 ```
 
 - **L'API s'arrête au démarrage avec un message sur `Jwt:Cle`** : le secret `JWT_CLE` est absent ou fait moins de 32 caractères ; redéployer l'infrastructure après correction.
-- **Erreur 503 « Service d'IA indisponible »** avec `IA_FOURNISSEUR=Claude` : le détail reprend le code HTTP et le message d'Anthropic (clé invalide, crédit insuffisant…).
+- **Erreur 503 « Service d'IA indisponible »** avec `IA_FOURNISSEUR=Claude` : le détail reprend le code HTTP et le message du fournisseur d'IA (clé invalide, crédit insuffisant…).
 - **Le nom de l'application est déjà pris** : `AZURE_WEBAPP_NAME` doit être unique dans tout Azure.
 
 ## Choix et pistes de durcissement

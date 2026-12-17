@@ -9,7 +9,7 @@ Les offres arrivent chaque matin, déjà classées selon le profil. Chaque candi
 [![CI](https://github.com/ForceTranquille/JobTracker-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/ForceTranquille/JobTracker-AI/actions/workflows/ci.yml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![Angular 21](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)](https://angular.dev)
-[![API Claude](https://img.shields.io/badge/IA-API_Claude-D4A27F)](https://docs.anthropic.com)
+[![IA générative](https://img.shields.io/badge/IA-g%C3%A9n%C3%A9rative-D4A27F)](#architecture)
 [![SQL Server](https://img.shields.io/badge/SQL_Server-EF_Core_10-CC2927?logo=microsoftsqlserver&logoColor=white)](https://learn.microsoft.com/ef/core/)
 [![Docker](https://img.shields.io/badge/Docker-image_unique-2496ED?logo=docker&logoColor=white)](#démarrage-rapide)
 [![Tests](https://img.shields.io/badge/tests-560%2B-2EA44F)](#qualité)
@@ -50,7 +50,7 @@ J'ai conçu l'application pour ma propre recherche, au Québec et à l'étranger
 | **Offres suggérées** | Collecte quotidienne (Adzuna, Jooble, Guichet-Emplois du Canada) selon des veilles par mots-clés, pays et villes. Une même offre publiée sur plusieurs sources n'apparaît qu'une fois, extraction des compétences, score, filtres par compétence et mode de travail. Ajout aux candidatures en un clic. |
 | **Candidatures** | Tableau façon Azure Boards (glisser-déposer, couloirs, limites par colonne) ou vue liste. Statuts contrôlés par le domaine, historique, relances, notes. |
 | **Score de correspondance** | Score de 0 à 100 calculé sans IA, avec les points forts et les manques. Agrégation des compétences les plus demandées qui manquent au profil. |
-| **Rédaction avec Claude** | Lettre de motivation selon le ton choisi, CV réécrit pour l'offre (rien d'inventé), exporté en Word dans **votre propre gabarit** ou en PDF, courriel de candidature spontanée. |
+| **Rédaction assistée par l'IA** | Lettre de motivation selon le ton choisi, CV réécrit pour l'offre (rien d'inventé), exporté en Word dans **votre propre gabarit** ou en PDF, courriel de candidature spontanée. |
 | **Radar d'embauche** | Entreprises qui recrutent par région, métier (codes CNP) et secteur, dans 18 pays. Tendance des offres, page carrières, recruteur sur LinkedIn, relations importées, contrats publics du SEAO. |
 | **Parcours d'une démarche** | Chaque étape (CV, appel, entretien…) notée à sa vraie date. Le statut avance tout seul, et la prochaine action s'affiche en orange si elle est en retard. |
 | **Entrevue et salaire** | Une dizaine de questions probables avec réponses au format STAR tirées du CV, un mode entraînement, et le salaire à demander d'après les centiles du marché. |
@@ -91,19 +91,19 @@ flowchart TB
     subgraph Externes["Services externes"]
         direction LR
         Db[(SQL Server)]
-        Claude[API Claude]
+        Ia[Service d'IA]
         Sources[Adzuna, Jooble, Guichet-Emplois, SEAO]
         Alertes[ntfy, SMTP]
     end
     UI -- "/api, JSON" --> Api
-    Infra --> Db & Claude & Sources & Alertes
+    Infra --> Db & Ia & Sources & Alertes
 ```
 
 | Projet | Rôle |
 |---|---|
 | `src/JobTracker.Domain` | Entités et objets valeur qui protègent leurs invariants, calcul du score, transitions de statut. Aucune dépendance externe. |
 | `src/JobTracker.Application` | Un dossier par cas d'utilisation : commande ou requête, gestionnaire, validateur. Ports vers la persistance, l'IA et les sources d'offres. |
-| `src/JobTracker.Infrastructure` | EF Core et migrations, client de l'API Claude, fournisseurs d'offres, SEAO, alertes, collecte quotidienne (`BackgroundService`). |
+| `src/JobTracker.Infrastructure` | EF Core et migrations, client du service d'IA, fournisseurs d'offres, SEAO, alertes, collecte quotidienne (`BackgroundService`). |
 | `src/JobTracker.Api` | Contrôleurs sans logique, authentification JWT, en-têtes de sécurité, documentation Scalar. |
 | `frontend/` | Angular 21, composants autonomes, système de conception maison, tests Vitest et axe-core. |
 
@@ -146,7 +146,7 @@ Pour reconnaître une même compétence écrite de deux façons, les noms sont d
 | Choix | Pourquoi |
 |---|---|
 | Score calculé dans le domaine, sans IA | Le score doit pouvoir se justifier point par point, ce qu'un modèle ne garantit pas. |
-| Service d'IA factice par défaut | L'application et tous les tests tournent hors ligne et sans clé. Le fournisseur Claude s'active par configuration. |
+| Service d'IA factice par défaut | L'application et tous les tests tournent hors ligne et sans clé. Le fournisseur d'IA réel s'active par configuration. |
 | MediatR figé en 12.5.0 | C'est la dernière version sous licence Apache-2.0 : les suivantes sont commerciales. |
 | Un seul déployable | L'API sert l'application Angular : même origine, pas de CORS en production, une seule image Docker. |
 | `TimeProvider` et date passée en paramètre | Les règles qui dépendent du jour (relances, retards, collecte) se testent sans horloge réelle. |
@@ -159,7 +159,7 @@ Pour reconnaître une même compétence écrite de deux façons, les noms sont d
 
 - **Fermé par défaut** : tous les contrôleurs exigent un jeton JWT, même si un `[Authorize]` est oublié ; seules la connexion et la route `/health` sont anonymes, et un test le vérifie route par route.
 - **Connexion protégée** : mot de passe haché (PBKDF2 d'ASP.NET Core Identity), essais limités à 10 par minute et par adresse, et à 60 par minute toutes adresses confondues, avec `Retry-After`.
-- **Aucun secret versionné** : clés JWT, Claude, Adzuna, Jooble et SMTP dans les secrets utilisateur ou les variables d'environnement. Les URL qui contiennent une clé ne sont jamais journalisées ni reprises dans un message d'erreur.
+- **Aucun secret versionné** : clés JWT, IA, Adzuna, Jooble et SMTP dans les secrets utilisateur ou les variables d'environnement. Les URL qui contiennent une clé ne sont jamais journalisées ni reprises dans un message d'erreur.
 - **En-têtes stricts** sur toutes les réponses, erreurs comprises : Content-Security-Policy, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, HSTS hors développement.
 - **Injection de consignes** : le texte d'une offre est transmis au modèle comme une donnée non fiable, entre balises, et ces balises sont retirées du texte pour qu'il ne puisse pas en sortir.
 - **Fichiers téléversés vérifiés** : le gabarit Word doit être un vrai `.docx`, sans macro, de 5 Mo au plus et sans bombe ZIP.
@@ -202,7 +202,7 @@ dotnet run --project src/JobTracker.Api
 cd frontend && npm install && npm start
 ```
 
-Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des offres d'exemple, le Guichet-Emplois (flux public) et une IA factice. Pour activer Claude, Adzuna, Jooble ou les alertes, voir le [guide technique](docs/guide-technique.md).
+Ouvrir <http://localhost:4200>. Sans clé, l'application fonctionne avec des offres d'exemple, le Guichet-Emplois (flux public) et une IA factice. Pour activer l'IA réelle, Adzuna, Jooble ou les alertes, voir le [guide technique](docs/guide-technique.md).
 
 ## Documentation détaillée
 
