@@ -2,6 +2,7 @@ using JobTracker.Api.Contracts;
 using JobTracker.Application.Dtos;
 using JobTracker.Application.Features.FonctionPublique.ChangerStatutOffrePublique;
 using JobTracker.Application.Features.FonctionPublique.EnregistrerOffrePublique;
+using JobTracker.Application.Features.FonctionPublique.ImporterAlerteCourriel;
 using JobTracker.Application.Features.FonctionPublique.ListerOffresPubliques;
 using JobTracker.Application.Features.FonctionPublique.SupprimerOffrePublique;
 using MediatR;
@@ -98,6 +99,48 @@ public sealed class FonctionPubliqueController(ISender sender) : ControllerBase
     {
         await sender.Send(new SupprimerOffrePubliqueCommand(id), cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Importe une alerte courriel d'Emplois en ligne : fichier (.eml enregistré depuis Outlook, .html, .txt) dans le
+    /// champ <c>fichier</c>, ou texte copié dans le champ <c>texte</c>. Les offres déjà présentes sont ignorées.
+    /// </summary>
+    /// <param name="fichier">Courriel enregistré, de 2 Mo au plus.</param>
+    /// <param name="texte">Texte du courriel, si aucun fichier n'est envoyé.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Offres ajoutées, et nombre d'offres déjà présentes.</response>
+    /// <response code="400">Ni fichier ni texte, ou contenu trop gros.</response>
+    [HttpPost("alertes")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(LecteurAlerteCourriel.TailleMaxOctets + (64 * 1024))]
+    [RequestFormLimits(MultipartBodyLengthLimit = LecteurAlerteCourriel.TailleMaxOctets + (64 * 1024))]
+    [ProducesResponseType(typeof(ResultatImportAlerteDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ResultatImportAlerteDto>> ImporterAlerte(
+        IFormFile? fichier,
+        [FromForm] string? texte,
+        CancellationToken cancellationToken)
+    {
+        byte[] contenu;
+        if (fichier is { Length: > 0 })
+        {
+            using var memoire = new MemoryStream((int)Math.Min(fichier.Length, LecteurAlerteCourriel.TailleMaxOctets + 1));
+            await fichier.CopyToAsync(memoire, cancellationToken);
+            contenu = memoire.ToArray();
+        }
+        else if (!string.IsNullOrWhiteSpace(texte))
+        {
+            contenu = System.Text.Encoding.UTF8.GetBytes(texte);
+        }
+        else
+        {
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+            {
+                ["fichier"] = ["Déposez le courriel d'alerte ou collez son texte."],
+            }));
+        }
+
+        return Ok(await sender.Send(new ImporterAlerteCourrielCommand(contenu), cancellationToken));
     }
 
     private static EnregistrerOffrePubliqueCommand Commande(Guid? id, OffrePubliqueRequete r) =>

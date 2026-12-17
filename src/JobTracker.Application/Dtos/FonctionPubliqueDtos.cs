@@ -77,3 +77,12 @@ public sealed record FonctionPubliqueDto(
     NiveauScolaire? NiveauReconnu,
     int AnneesExperience,
     IReadOnlyList<CorpsEmploiDto> Corps);
+
+/// <summary>Résultat de l'importation d'une alerte courriel.</summary>
+/// <param name="Ajoutees">Offres ajoutées, évaluées.</param>
+/// <param name="DejaPresentes">Offres de l'alerte déjà dans JobTracker (ignorées).</param>
+/// <param name="Lues">Offres trouvées dans l'alerte.</param>
+public sealed record ResultatImportAlerteDto(
+    IReadOnlyList<OffreFonctionPubliqueDto> Ajoutees,
+    int DejaPresentes,
+    int Lues);

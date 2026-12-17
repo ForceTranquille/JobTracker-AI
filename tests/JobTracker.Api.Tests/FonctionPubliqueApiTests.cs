@@ -70,3 +70,33 @@ public sealed class FonctionPubliqueApiTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await fabrique.CreerClient().GetAsync(Route)).StatusCode);
     }
 }
+
+/// <summary>Importation d'une alerte courriel d'Emplois en ligne.</summary>
+public sealed class AlerteCourrielApiTests
+{
+    [Fact]
+    public async Task Le_texte_colle_d_une_alerte_ajoute_les_offres()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+        var texte = "Technicienne ou technicien en informatique\nhttps://emplois.carrieres.gouv.qc.ca/plateforme-emploi/offre/424242\nRevenu Québec\n";
+
+        var reponse = await client.PostAsync("/api/fonction-publique/alertes", new MultipartFormDataContent { { new StringContent(texte), "texte" } });
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        var resultat = await reponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, resultat.GetProperty("ajoutees").GetArrayLength());
+        Assert.Equal("AlerteCourriel", resultat.GetProperty("ajoutees")[0].GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task Une_alerte_vide_est_refusee()
+    {
+        using var fabrique = new FabriqueApi();
+        var client = await fabrique.CreerClientAuthentifieAsync();
+
+        var reponse = await client.PostAsync("/api/fonction-publique/alertes", new MultipartFormDataContent { { new StringContent(" "), "texte" } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+    }
+}
