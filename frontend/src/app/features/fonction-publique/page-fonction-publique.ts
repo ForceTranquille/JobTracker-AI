@@ -21,6 +21,7 @@ import { ServiceConfirmation } from '../../shared/ui/service-confirmation';
 import { Squelette } from '../../shared/ui/squelette';
 import { telecharger } from '../candidatures/detail/export-cv';
 import { DialogueOffrePublique, DonneesDialogueOffrePublique } from './dialogue-offre-publique';
+import { ImportAlerte } from './import-alerte';
 import { Onglet, dateCourte, echeance, ongletDe, tonVerdict } from './fonction-publique';
 
 type Etat = 'chargement' | 'pret' | 'erreur';
@@ -32,7 +33,7 @@ type Etat = 'chargement' | 'pret' | 'erreur';
  */
 @Component({
   selector: 'app-page-fonction-publique',
-  imports: [Badge, Bouton, EntetePage, EtatVide, Icone, Onglets, RouterLink, Squelette],
+  imports: [Badge, Bouton, EntetePage, EtatVide, Icone, ImportAlerte, Onglets, RouterLink, Squelette],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './page-fonction-publique.html',
   styleUrl: './page-fonction-publique.scss',
@@ -184,6 +185,12 @@ export class PageFonctionPublique {
             this.notifications.succes('Offre supprimée.');
           });
       });
+  }
+
+  /** Offres arrivées par une alerte : elles rejoignent la liste, triées par priorité. */
+  protected alerteImportee(offres: OffreFonctionPublique[]): void {
+    for (const offre of offres) this.remplacer(offre);
+    this.ongletActif.set('aFaire');
   }
 
   protected ouvrirPiece(diplome: Diplome, piece: PieceDiplome): void {

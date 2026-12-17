@@ -127,3 +127,16 @@ describe('PageFonctionPublique', () => {
     expect(resultat.violations.map((v) => v.id)).toEqual([]);
   });
 });
+
+describe('historiqueAlertes', () => {
+  it('compte les offres venues d’alertes par jour, le plus récent d’abord', async () => {
+    const { historiqueAlertes } = await import('./import-alerte');
+    const jours = historiqueAlertes([
+      { ...OFFRE, source: 'AlerteCourriel', ajouteeLeUtc: '2026-12-15T15:00:00Z' },
+      { ...OFFRE, source: 'AlerteCourriel', ajouteeLeUtc: '2026-12-17T15:00:00Z' },
+      { ...OFFRE, source: 'AlerteCourriel', ajouteeLeUtc: '2026-12-17T16:00:00Z' },
+      { ...OFFRE, source: 'Manuelle', ajouteeLeUtc: '2026-12-17T16:00:00Z' },
+    ]);
+    expect(jours.map((j) => j.nombre)).toEqual([2, 1]);
+  });
+});

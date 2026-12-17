@@ -823,3 +823,12 @@ export interface OffrePubliqueSaisie {
   anneesExperienceExigees: number | null;
   exigences: string | null;
 }
+
+/** Résultat de POST /api/fonction-publique/alertes. */
+export interface ResultatImportAlerte {
+  ajoutees: OffreFonctionPublique[];
+  /** Offres de l'alerte déjà dans JobTracker. */
+  dejaPresentes: number;
+  /** Offres trouvées dans l'alerte. */
+  lues: number;
+}

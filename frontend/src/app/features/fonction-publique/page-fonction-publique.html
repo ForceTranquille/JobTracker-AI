@@ -19,6 +19,8 @@
     </app-etat-vide>
   }
   @default {
+    <app-import-alerte [offres]="donnees()?.offres ?? []" (importees)="alerteImportee($event)" />
+
     <app-onglets libelle="Offres de la fonction publique" [onglets]="onglets()" [actif]="ongletActif()"
       (actifChange)="changerOnglet($event)" />
 
