@@ -172,7 +172,7 @@ type Etat = 'chargement' | 'pret' | 'erreur';
           <summary>Comment préparer mon gabarit ?</summary>
           <ol>
             <li>Partez du <button type="button" class="lien" (click)="telechargerExemple()">gabarit d’exemple</button> ou de votre propre CV Word.</li>
-            <li>Gardez votre mise en page, vos coordonnées et vos couleurs : tout ce qui n’est pas une balise reste tel quel.</li>
+            <li>Gardez votre mise en page et vos couleurs : tout ce qui n’est pas une balise reste tel quel. Pour vos coordonnées, utilisez la balise <code>{{ '{' }}coordonnees{{ '}' }}</code> (remplie depuis la section Coordonnées du profil) ou écrivez-les à la main, pas les deux.</li>
             <li>Remplacez le contenu qui change d’une offre à l’autre par ces balises. Les balises <code>#</code> et <code>/</code> sont chacune seules sur leur ligne : ces lignes disparaissent du CV final.</li>
           </ol>
           <pre><code>{{ guide }}</code></pre>
@@ -304,6 +304,7 @@ export class GabaritCvProfil {
   protected readonly guide = [
     '{nom}',
     '{titre}',
+    '{coordonnees}      ← ville · courriel · téléphone · liens du profil',
     '{#introduction}',
     '{texte}',
     '{/introduction}',

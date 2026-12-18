@@ -14,6 +14,7 @@ import {
 
 const CV = `# Rabi Marhoum
 Développeur full stack .NET / Angular
+> Laval, QC · rabi@exemple.com
 Sainte-Julienne (Québec)
 
 ## Profil
@@ -83,8 +84,19 @@ describe('gabarit Word du CV', () => {
     ]);
   });
 
+  it('sort la ligne « > » des coordonnées de l’introduction, même sans titre', () => {
+    const avecTitre = donneesGabarit(analyserCv('# Rabi\nDéveloppeur\n> Laval · rabi@exemple.com\n## Profil\nTexte'));
+    expect(avecTitre.titre).toBe('Développeur');
+    expect(avecTitre.coordonnees).toBe('Laval · rabi@exemple.com');
+    expect(avecTitre.introduction).toEqual([]);
+
+    const sansTitre = donneesGabarit(analyserCv('# Rabi\n> Laval\n## Profil'));
+    expect(sansTitre.titre).toBe('');
+    expect(sansTitre.coordonnees).toBe('Laval');
+  });
+
   it('tolère un CV sans titre ni section', () => {
-    expect(donneesGabarit(analyserCv('# Rabi'))).toEqual({ nom: 'Rabi', titre: '', introduction: [], sections: [] });
+    expect(donneesGabarit(analyserCv('# Rabi'))).toEqual({ nom: 'Rabi', titre: '', coordonnees: '', introduction: [], sections: [] });
   });
 
   it('remplit le gabarit d’exemple sans laisser de balise', async () => {
@@ -102,7 +114,7 @@ describe('gabarit Word du CV', () => {
     expect(texte).toContain('Expérience professionnelle');
     expect(texte).toContain('TELUS Santé, Montréal (2021 – 2024) : analyste-programmeur');
     expect(texte).toContain('Intégration Kafka');
-    expect(texte).toContain('vous@exemple.com');
+    expect(texte).toContain('Laval, QC · rabi@exemple.com');
     expect(texte).not.toMatch(/[{}]/);
     // Ordre conservé : la section Expérience précède Compétences, et TELUS précède Novitek.
     expect(texte.indexOf('Expérience professionnelle')).toBeLessThan(texte.indexOf('Compétences clés'));

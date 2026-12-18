@@ -19,7 +19,12 @@ import {
 } from '@angular/forms';
 
 import { focaliserPremiereErreur } from '../../shared/focus';
-import { Competence, CreerOuMettreAJourProfilRequete, Profil } from '../../core/models/api.models';
+import {
+  Competence,
+  Coordonnees,
+  CreerOuMettreAJourProfilRequete,
+  Profil,
+} from '../../core/models/api.models';
 import { ServiceNotifications } from '../../core/notifications/service-notifications';
 import { ServiceProfil } from '../../core/services/profil.service';
 import { ServiceContexteCandidature } from '../candidatures/detail/service-contexte-candidature';
@@ -34,6 +39,33 @@ import { GabaritCvProfil } from './gabarit-cv-profil';
 
 /** État du chargement du profil. */
 type Etat = 'chargement' | 'pret' | 'erreur';
+
+/** Champs de la section Coordonnées. */
+type ChampCoordonnee = keyof Coordonnees;
+
+/** Adresse web complète, comme l'exige l'API (http ou https, sans espace). */
+const MOTIF_ADRESSE_WEB = /^https?:\/\/\S+$/i;
+
+/**
+ * Même règle que l'API : une seule « @ », un point dans le domaine, ni espace ni point final. Les espaces
+ * autour sont tolérés (retirés à l'envoi).
+ */
+const MOTIF_COURRIEL = /^\s*[^@\s]+@[^@\s.][^@\s]*\.[^@\s]*[^@\s.]\s*$/;
+
+/** Coordonnées d'un profil qui n'en a pas encore. */
+const COORDONNEES_VIDES: Coordonnees = {
+  courriel: null,
+  telephone: null,
+  localite: null,
+  linkedIn: null,
+  siteWeb: null,
+};
+
+/** Valeur nettoyée, ou null si le champ est vide : l'API efface alors la coordonnée. */
+function vide(valeur: string): string | null {
+  const texte = valeur.trim();
+  return texte ? texte : null;
+}
 
 /** Ligne de compétence du FormArray : nom et années d'expérience. */
 type FormulaireCompetence = FormGroup<{
@@ -88,6 +120,13 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     anneesExperience: [0, [Validators.required, Validators.min(0), Validators.max(60)]],
     resumeCv: ['', Validators.required],
     competences: this.fb.array<FormulaireCompetence>([]),
+    coordonnees: this.fb.group({
+      localite: ['', Validators.maxLength(200)],
+      courriel: ['', [Validators.pattern(MOTIF_COURRIEL), Validators.maxLength(200)]],
+      telephone: ['', Validators.maxLength(40)],
+      linkedIn: ['', [Validators.pattern(MOTIF_ADRESSE_WEB), Validators.maxLength(500)]],
+      siteWeb: ['', [Validators.pattern(MOTIF_ADRESSE_WEB), Validators.maxLength(500)]],
+    }),
   });
 
   /** Éditeur de compétence (hors du formulaire principal). */
@@ -142,6 +181,65 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
     if (c.hasError('maxlength'))
       return `${c.getError('maxlength').requiredLength} caractères au maximum.`;
     if (c.hasError('min') || c.hasError('max')) return 'Entrez un nombre entre 0 et 60.';
+    return 'Valeur invalide.';
+  }
+
+  /** Champs de la section Coordonnées, dans l'ordre où ils apparaissent sur le CV. */
+  protected readonly champsCoordonnees: readonly {
+    nom: ChampCoordonnee;
+    libelle: string;
+    type: 'text' | 'email' | 'tel' | 'url';
+    autocomplete: string;
+    exemple: string;
+  }[] = [
+    {
+      nom: 'localite',
+      libelle: 'Ville',
+      type: 'text',
+      autocomplete: 'address-level2',
+      exemple: 'Sainte-Julienne, QC',
+    },
+    {
+      nom: 'courriel',
+      libelle: 'Courriel',
+      type: 'email',
+      autocomplete: 'email',
+      exemple: 'prenom.nom@outlook.com',
+    },
+    {
+      nom: 'telephone',
+      libelle: 'Téléphone',
+      type: 'tel',
+      autocomplete: 'tel',
+      exemple: '514 555-0123',
+    },
+    {
+      nom: 'linkedIn',
+      libelle: 'LinkedIn',
+      type: 'url',
+      autocomplete: 'url',
+      exemple: 'https://www.linkedin.com/in/…',
+    },
+    {
+      nom: 'siteWeb',
+      libelle: 'Portfolio ou GitHub',
+      type: 'url',
+      autocomplete: 'url',
+      exemple: 'https://github.com/…',
+    },
+  ];
+
+  /** Message d'erreur d'une coordonnée, une fois visitée ou le formulaire soumis ; null sinon. */
+  protected erreurCoordonnee(nom: ChampCoordonnee): string | null {
+    const c: AbstractControl = this.formulaire.controls.coordonnees.controls[nom];
+    if (c.valid || !(c.touched || this.soumis())) return null;
+    if (c.hasError('pattern')) {
+      return nom === 'courriel'
+        ? 'Entrez un courriel de la forme nom@domaine.ca.'
+        : 'Collez l’adresse complète, qui commence par https://.';
+    }
+    if (c.hasError('maxlength'))
+      return `${c.getError('maxlength').requiredLength} caractères au maximum.`;
     return 'Valeur invalide.';
   }
 
@@ -244,6 +342,13 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
         nom: c.nom.trim(),
         anneesExperience: c.anneesExperience,
       })),
+      coordonnees: {
+        localite: vide(v.coordonnees.localite),
+        courriel: vide(v.coordonnees.courriel),
+        telephone: vide(v.coordonnees.telephone),
+        linkedIn: vide(v.coordonnees.linkedIn),
+        siteWeb: vide(v.coordonnees.siteWeb),
+      },
     };
     this.envoi.set(true);
     this.service
@@ -259,6 +364,7 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
             id,
             ...requete,
             competences: requete.competences ?? [],
+            coordonnees: requete.coordonnees ?? COORDONNEES_VIDES,
             createdAtUtc: this.profilCharge?.createdAtUtc ?? new Date().toISOString(),
             updatedAtUtc: new Date().toISOString(),
           };
@@ -281,6 +387,13 @@ export class PageProfil implements AvecModificationsNonEnregistrees {
       titre: profil?.titre ?? '',
       anneesExperience: profil?.anneesExperience ?? 0,
       resumeCv: profil?.resumeCv ?? '',
+      coordonnees: {
+        localite: profil?.coordonnees?.localite ?? '',
+        courriel: profil?.coordonnees?.courriel ?? '',
+        telephone: profil?.coordonnees?.telephone ?? '',
+        linkedIn: profil?.coordonnees?.linkedIn ?? '',
+        siteWeb: profil?.coordonnees?.siteWeb ?? '',
+      },
     });
     this.formulaire.markAsPristine();
     this.formulaire.markAsUntouched();

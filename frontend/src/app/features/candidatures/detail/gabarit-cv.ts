@@ -7,6 +7,7 @@
  *
  *   {nom}
  *   {titre}
+ *   {coordonnees}          ville · courriel · téléphone · liens, tirés du profil (vide s'ils n'y sont pas)
  *   {#introduction}        lignes placées avant la première section
  *   {texte}
  *   {/introduction}
@@ -25,7 +26,8 @@
  *   {/elements}
  *   {/sections}
  *
- * Tout le reste du document (coordonnées, photo, couleurs, polices, marges) est gardé tel quel.
+ * Tout le reste du document (photo, couleurs, polices, marges, et coordonnées écrites à la main si le gabarit
+ * n'utilise pas {coordonnees}) est gardé tel quel.
  * Les bibliothèques (docxtemplater, pizzip, docx) sont chargées seulement au moment de l'export.
  */
 import { BlocCv } from './export-cv';
@@ -51,6 +53,8 @@ export interface SectionGabarit {
 export interface DonneesGabarit {
   nom: string;
   titre: string;
+  /** Ligne de coordonnées du profil (balise {coordonnees}) ; vide si le profil n'en a pas. */
+  coordonnees: string;
   introduction: { texte: string }[];
   sections: SectionGabarit[];
 }
@@ -86,13 +90,16 @@ export interface VerificationGabarit {
  * puces est un en-tête de poste, comme dans la mise en page par défaut.
  */
 export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
-  const donnees: DonneesGabarit = { nom: '', titre: '', introduction: [], sections: [] };
+  const donnees: DonneesGabarit = { nom: '', titre: '', coordonnees: '', introduction: [], sections: [] };
   let section: SectionGabarit | null = null;
 
   blocs.forEach((bloc, index) => {
     switch (bloc.type) {
       case 'nom':
         donnees.nom ||= bloc.texte;
+        return;
+      case 'coordonnees':
+        donnees.coordonnees ||= bloc.texte;
         return;
       case 'section':
         section = { titre: bloc.texte, elements: [] };
@@ -291,7 +298,7 @@ export async function genererGabaritExemple(): Promise<Blob> {
         children: [
           ligne('{nom}', { gras: true, taille: 44 }),
           ligne('{titre}', { gras: true, taille: 26, couleur: BLEU_FONCE }),
-          ligne('Votre ville · 514 000-0000 · vous@exemple.com · linkedin.com/in/vous', { couleur: GRIS, apres: 160 }),
+          ligne('{coordonnees}', { couleur: GRIS, apres: 160 }),
           balise('{#introduction}'),
           ligne('{texte}', { apres: 80 }),
           balise('{/introduction}'),

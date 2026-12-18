@@ -16,6 +16,7 @@ const profil: Profil = {
   id: 'p', nomComplet: 'Rabi Marhoum', titre: 'Développeur full stack', anneesExperience: 5,
   resumeCv: 'Chez TELUS Santé, développement d’API en C# et ASP.NET pour 2 millions d’utilisateurs.\n- Intégration Kafka.',
   competences: [{ nom: 'C#', anneesExperience: 5 }], createdAtUtc: '', updatedAtUtc: null,
+  coordonnees: { courriel: null, telephone: null, localite: null, linkedIn: null, siteWeb: null },
 };
 
 describe('préparation d’entrevue', () => {

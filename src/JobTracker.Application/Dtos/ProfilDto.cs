@@ -12,6 +12,7 @@ public sealed record ProfilDto(
     string ResumeCv,
     int AnneesExperience,
     IReadOnlyList<CompetenceDto> Competences,
+    CoordonneesDto Coordonnees,
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc)
 {
@@ -26,6 +27,7 @@ public sealed record ProfilDto(
             profil.ResumeCv,
             profil.AnneesExperience,
             profil.Competences.Select(CompetenceDto.FromEntity).ToList(),
+            CoordonneesDto.FromEntity(profil),
             profil.CreatedAtUtc,
             profil.UpdatedAtUtc);
     }

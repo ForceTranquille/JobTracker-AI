@@ -50,4 +50,20 @@ describe('export du CV', () => {
     const html = htmlCv(analyserCv('# A\nTitre\n## Expérience\nTELUS Santé (2021 – 2024)\n- maintien'), 'CV');
     expect(html).toContain('<p class="poste">TELUS Santé (2021 – 2024)</p><ul><li>maintien</li></ul>');
   });
+
+  it('reconnaît la ligne « > » des coordonnées et place le bandeau après elle', () => {
+    const blocs = analyserCv('# A\nTitre\n> Laval · a@b.ca\n## Profil\nTexte');
+    expect(blocs[2]).toEqual({ type: 'coordonnees', texte: 'Laval · a@b.ca' });
+
+    const html = htmlCv(blocs, 'CV', 'bandeau.png');
+    expect(html).toContain(
+      '<p class="titre">Titre</p><p class="coordonnees">Laval · a@b.ca</p><img class="bandeau" src="bandeau.png" alt="">',
+    );
+    expect(html.match(/class="bandeau"/g)).toHaveLength(1);
+  });
+
+  it('garde le bandeau sous le titre quand le CV n’a pas de coordonnées', () => {
+    const html = htmlCv(analyserCv('# A\nTitre\n## Profil'), 'CV', 'bandeau.png');
+    expect(html).toContain('<p class="titre">Titre</p><img class="bandeau"');
+  });
 });

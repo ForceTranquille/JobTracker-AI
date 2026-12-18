@@ -152,8 +152,22 @@ export interface Profil {
   /** Années d'expérience au total, toutes compétences confondues. */
   anneesExperience: number;
   competences: Competence[];
+  /** Coordonnées placées sous le titre du CV adapté. */
+  coordonnees: Coordonnees;
   createdAtUtc: DateHeureUtc;
   updatedAtUtc: DateHeureUtc | null;
+}
+
+/** Coordonnées du candidat ; chaque champ est facultatif (null s'il est vide). */
+export interface Coordonnees {
+  courriel: string | null;
+  telephone: string | null;
+  /** Ville et province, ex. « Sainte-Julienne, QC ». */
+  localite: string | null;
+  /** Adresse complète du profil LinkedIn (http ou https). */
+  linkedIn: string | null;
+  /** Portfolio ou GitHub (http ou https). */
+  siteWeb: string | null;
 }
 
 /** Gabarit Word du CV (GET /api/profil/gabarit-cv), sans son contenu. */
@@ -171,6 +185,8 @@ export interface CreerOuMettreAJourProfilRequete {
   resumeCv: string;
   anneesExperience: number;
   competences?: Competence[] | null;
+  /** Remplace les coordonnées ; absent ou null les laisse inchangées. */
+  coordonnees?: Coordonnees | null;
 }
 
 // ---------- Candidatures ----------

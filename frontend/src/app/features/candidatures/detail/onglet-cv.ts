@@ -68,6 +68,9 @@ import { ErreurGabarit, remplirGabarit } from './gabarit-cv';
             @case ('nom') {
               <p class="apercu__nom">{{ bloc.texte }}</p>
             }
+            @case ('coordonnees') {
+              <p class="apercu__coordonnees">{{ bloc.texte }}</p>
+            }
             @case ('section') {
               <p class="apercu__section">{{ bloc.texte }}</p>
             }
@@ -124,6 +127,10 @@ import { ErreurGabarit, remplirGabarit } from './gabarit-cv';
     .apercu__nom {
       font-size: var(--texte-xl, 1.375rem);
       font-weight: var(--graisse-demi);
+    }
+    .apercu__coordonnees {
+      font-size: var(--texte-sm);
+      color: var(--couleur-texte-secondaire);
     }
     .apercu__section {
       margin-top: var(--espace-4) !important;

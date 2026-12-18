@@ -11,9 +11,14 @@ namespace JobTracker.Application.Features.Profils.CreerOuMettreAJourProfil;
 /// Compétences du candidat. À la mise à jour, elles remplacent entièrement les compétences existantes ;
 /// <c>null</c> laisse les compétences inchangées.
 /// </param>
+/// <param name="Coordonnees">
+/// Coordonnées placées en tête du CV adapté. Elles remplacent les coordonnées existantes ; <c>null</c> les laisse
+/// inchangées.
+/// </param>
 public sealed record CreerOuMettreAJourProfilCommand(
     string NomComplet,
     string Titre,
     string ResumeCv,
     int AnneesExperience,
-    IReadOnlyList<CompetenceDto>? Competences = null) : IRequest<Guid>;
+    IReadOnlyList<CompetenceDto>? Competences = null,
+    CoordonneesDto? Coordonnees = null) : IRequest<Guid>;

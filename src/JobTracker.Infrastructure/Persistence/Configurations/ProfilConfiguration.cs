@@ -23,6 +23,11 @@ internal sealed class ProfilConfiguration : IEntityTypeConfiguration<Profil>
         builder.Property(p => p.Titre).HasMaxLength(Profil.LongueurMaxTexteCourt).IsRequired();
         builder.Property(p => p.ResumeCv).IsRequired();
         builder.Property(p => p.AnneesExperience);
+        builder.Property(p => p.Courriel).HasMaxLength(Profil.LongueurMaxCoordonnee);
+        builder.Property(p => p.Telephone).HasMaxLength(Profil.LongueurMaxTelephone);
+        builder.Property(p => p.Localite).HasMaxLength(Profil.LongueurMaxCoordonnee);
+        builder.Property(p => p.LinkedIn).HasMaxLength(Profil.LongueurMaxAdresseWeb);
+        builder.Property(p => p.SiteWeb).HasMaxLength(Profil.LongueurMaxAdresseWeb);
         builder.Property(p => p.CreatedAtUtc).IsRequired();
         builder.Property(p => p.UpdatedAtUtc);
 

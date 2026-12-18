@@ -73,6 +73,41 @@
         </div>
       </section>
 
+      <section class="section" aria-labelledby="titre-coordonnees" formGroupName="coordonnees">
+        <div class="section__entete">
+          <h2 id="titre-coordonnees">Coordonnées</h2>
+          <p>
+            Placées sous votre titre, en tête de chaque CV adapté. Tous les champs sont facultatifs.
+          </p>
+        </div>
+        <div class="section__champs">
+          @for (champ of champsCoordonnees; track champ.nom) {
+            <div class="champ">
+              <label class="champ__libelle" [for]="'profil-' + champ.nom">{{
+                champ.libelle
+              }}</label>
+              <input
+                [id]="'profil-' + champ.nom"
+                class="saisie"
+                [type]="champ.type"
+                [formControlName]="champ.nom"
+                [attr.autocomplete]="champ.autocomplete"
+                [placeholder]="champ.exemple"
+                [attr.aria-invalid]="erreurCoordonnee(champ.nom) ? 'true' : null"
+                [attr.aria-describedby]="
+                  erreurCoordonnee(champ.nom) ? 'profil-' + champ.nom + '-erreur' : null
+                "
+              />
+              @if (erreurCoordonnee(champ.nom); as m) {
+                <p class="champ__erreur" [id]="'profil-' + champ.nom + '-erreur'">
+                  <app-icone nom="alerte" />{{ m }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
       <section class="section" aria-labelledby="titre-experience">
         <div class="section__entete">
           <h2 id="titre-experience">Expérience</h2>
@@ -129,7 +164,9 @@
       <section class="section" aria-labelledby="titre-gabarit-cv">
         <div class="section__entete">
           <h2 id="titre-gabarit-cv">Gabarit de CV</h2>
-          <p>Votre propre CV Word : chaque CV adapté à une offre est exporté dans cette mise en page.</p>
+          <p>
+            Votre propre CV Word : chaque CV adapté à une offre est exporté dans cette mise en page.
+          </p>
         </div>
         <app-gabarit-cv-profil />
       </section>

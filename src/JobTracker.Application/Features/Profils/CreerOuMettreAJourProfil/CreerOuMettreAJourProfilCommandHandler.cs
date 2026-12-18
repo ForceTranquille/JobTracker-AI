@@ -40,6 +40,16 @@ public sealed class CreerOuMettreAJourProfilCommandHandler(
             }
         }
 
+        if (request.Coordonnees is { } coordonnees)
+        {
+            profil.ModifierCoordonnees(
+                coordonnees.Courriel,
+                coordonnees.Telephone,
+                coordonnees.Localite,
+                coordonnees.LinkedIn,
+                coordonnees.SiteWeb);
+        }
+
         await unitOfWork.SauvegarderAsync(cancellationToken);
         return profil.Id;
     }

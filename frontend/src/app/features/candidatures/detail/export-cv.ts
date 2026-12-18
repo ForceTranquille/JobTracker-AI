@@ -10,13 +10,18 @@
 const BLEU_FONCE = '1F4E79';
 const BLEU = '2E75B6';
 const ENCRE = '262626';
+const GRIS = '595959';
 
 /** Image du bandeau (dossier public du frontend). */
 export const CHEMIN_BANDEAU = 'cv/bandeau-empreinte.png';
 
-/** Unité du CV après analyse. Le paragraphe qui suit le nom est traité comme le titre professionnel. */
+/**
+ * Unité du CV après analyse. Le paragraphe qui suit le nom est traité comme le titre professionnel ; la ligne
+ * « > » ajoutée par l'API sous ce titre porte les coordonnées du profil.
+ */
 export type BlocCv =
   | { type: 'nom'; texte: string }
+  | { type: 'coordonnees'; texte: string }
   | { type: 'section'; texte: string }
   | { type: 'puce'; texte: string }
   | { type: 'paragraphe'; texte: string };
@@ -34,7 +39,10 @@ export function analyserCv(texte: string): BlocCv[] {
     if (!ligne) {
       continue;
     }
-    if (/^#\s+/.test(ligne)) {
+    if (/^>\s*/.test(ligne)) {
+      const coordonnees = nettoyer(ligne.replace(/^>\s*/, ''));
+      if (coordonnees) blocs.push({ type: 'coordonnees', texte: coordonnees });
+    } else if (/^#\s+/.test(ligne)) {
       blocs.push({ type: 'nom', texte: nettoyer(ligne.replace(/^#\s+/, '')) });
     } else if (/^#{2,}\s+/.test(ligne)) {
       blocs.push({ type: 'section', texte: nettoyer(ligne.replace(/^#{2,}\s+/, '')) });
@@ -57,6 +65,24 @@ export function nomFichierCv(blocs: readonly BlocCv[], poste: string | null): st
 /** Paragraphe suivi de puces (« Employeur, ville (dates) : poste ») : affiché en gras comme un en-tête. */
 function enteteDePoste(blocs: readonly BlocCv[], index: number): boolean {
   return blocs[index].type === 'paragraphe' && blocs[index + 1]?.type === 'puce';
+}
+
+/**
+ * Vrai pour le dernier bloc de l'en-tête (nom, titre, coordonnées) : le bandeau se place juste après lui.
+ * L'en-tête se termine sur les coordonnées si elles suivent le nom ou le titre, sinon sur le titre.
+ */
+function finEntete(blocs: readonly BlocCv[], index: number): boolean {
+  const bloc = blocs[index];
+  if (bloc.type === 'coordonnees') {
+    const precedent = blocs[index - 1];
+    return precedent?.type === 'nom' || (precedent !== undefined && estTitre(blocs, index - 1));
+  }
+  return estTitre(blocs, index) && blocs[index + 1]?.type !== 'coordonnees';
+}
+
+/** Vrai pour le titre visé : le paragraphe qui suit directement le nom. */
+function estTitre(blocs: readonly BlocCv[], index: number): boolean {
+  return blocs[index].type === 'paragraphe' && index > 0 && blocs[index - 1].type === 'nom';
 }
 
 /** Le texte vient de l'IA : on l'échappe avant de l'écrire dans le document d'impression. */
@@ -89,13 +115,15 @@ export function htmlCv(blocs: readonly BlocCv[], titre: string, urlBandeau: stri
       corps += `<h1>${echapperHtml(bloc.texte)}</h1>`;
     } else if (bloc.type === 'section') {
       corps += `<h2>${echapperHtml(bloc.texte)}</h2>`;
+    } else if (bloc.type === 'coordonnees') {
+      corps += `<p class="coordonnees">${echapperHtml(bloc.texte)}</p>`;
     } else {
-      const sousTitre = index > 0 && blocs[index - 1].type === 'nom';
+      const sousTitre = estTitre(blocs, index);
       const classe = sousTitre ? ' class="titre"' : enteteDePoste(blocs, index) ? ' class="poste"' : '';
       corps += `<p${classe}>${echapperHtml(bloc.texte)}</p>`;
-      if (sousTitre && urlBandeau) {
-        corps += `<img class="bandeau" src="${echapperHtml(urlBandeau)}" alt="">`;
-      }
+    }
+    if (urlBandeau && finEntete(blocs, index)) {
+      corps += `<img class="bandeau" src="${echapperHtml(urlBandeau)}" alt="">`;
     }
   });
   fermerListe();
@@ -105,6 +133,7 @@ export function htmlCv(blocs: readonly BlocCv[], titre: string, urlBandeau: stri
 body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.35; color: #${ENCRE}; margin: 0; }
 h1 { font-size: 22pt; margin: 0; color: #${ENCRE}; }
 .titre { font-size: 13pt; font-weight: 700; color: #${BLEU_FONCE}; margin: 0 0 6pt; }
+.coordonnees { font-size: 9.5pt; color: #595959; margin: -3pt 0 6pt; }
 .poste { font-weight: 700; margin: 8pt 0 2pt; }
 .bandeau { display: block; width: 100%; height: 0.36in; object-fit: cover; margin: 0 0 8pt; }
 h2 { font-size: 11pt; text-transform: uppercase; color: #${BLEU_FONCE};
@@ -159,6 +188,24 @@ export async function genererDocxCv(blocs: readonly BlocCv[]): Promise<Blob> {
     await import('docx');
   // Tailles docx en demi-points (21 = 10,5 pt) et espacements en twips (20 par point), comme la version imprimée.
   const bandeau = await chargerBandeau();
+  /** Ajoute le bandeau après le dernier bloc de l'en-tête, s'il a pu être chargé. */
+  const avecBandeau = (index: number, paragraphe: InstanceType<typeof Paragraph>) =>
+    !bandeau || !finEntete(blocs, index)
+      ? [paragraphe]
+      : [
+          paragraphe,
+          new Paragraph({
+            spacing: { after: 120 },
+            children: [
+              new ImageRun({
+                type: 'png',
+                data: bandeau,
+                transformation: { width: 708, height: 35 },
+                altText: { name: 'bandeau', title: 'Bandeau', description: 'Bandeau décoratif' },
+              }),
+            ],
+          }),
+        ];
   const paragraphes = blocs.flatMap((bloc, index) => {
     switch (bloc.type) {
       case 'nom':
@@ -169,6 +216,14 @@ export async function genererDocxCv(blocs: readonly BlocCv[]): Promise<Blob> {
             children: [new TextRun({ text: bloc.texte, bold: true, size: 44, color: ENCRE })],
           }),
         ];
+      case 'coordonnees':
+        return avecBandeau(
+          index,
+          new Paragraph({
+            spacing: { after: 80 },
+            children: [new TextRun({ text: bloc.texte, size: 19, color: GRIS })],
+          }),
+        );
       case 'section':
         return [
           new Paragraph({
@@ -188,7 +243,7 @@ export async function genererDocxCv(blocs: readonly BlocCv[]): Promise<Blob> {
           }),
         ];
       default: {
-        const sousTitre = index > 0 && blocs[index - 1].type === 'nom';
+        const sousTitre = estTitre(blocs, index);
         const poste = !sousTitre && enteteDePoste(blocs, index);
         const paragraphe = new Paragraph({
           alignment: AlignmentType.LEFT,
@@ -203,23 +258,7 @@ export async function genererDocxCv(blocs: readonly BlocCv[]): Promise<Blob> {
             }),
           ],
         });
-        if (!sousTitre || !bandeau) {
-          return [paragraphe];
-        }
-        return [
-          paragraphe,
-          new Paragraph({
-            spacing: { after: 120 },
-            children: [
-              new ImageRun({
-                type: 'png',
-                data: bandeau,
-                transformation: { width: 708, height: 35 },
-                altText: { name: 'bandeau', title: 'Bandeau', description: 'Bandeau décoratif' },
-              }),
-            ],
-          }),
-        ];
+        return avecBandeau(index, paragraphe);
       }
     }
   });

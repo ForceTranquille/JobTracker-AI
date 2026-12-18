@@ -47,5 +47,39 @@ public sealed class CreerOuMettreAJourProfilCommandValidator : AbstractValidator
         RuleFor(x => x.Competences)
             .Must(competences => ReglesCommunes.NomsUniques(competences?.Select(c => c.Nom)))
             .WithMessage("Chaque compétence ne doit apparaître qu'une seule fois.");
+
+        When(x => x.Coordonnees is not null, () =>
+        {
+            RuleFor(x => x.Coordonnees!.Courriel)
+                .MaximumLength(Profil.LongueurMaxCoordonnee)
+                .WithMessage($"Le courriel ne doit pas dépasser {Profil.LongueurMaxCoordonnee} caractères.")
+                .Must(courriel => string.IsNullOrWhiteSpace(courriel) || Profil.EstCourrielValide(courriel.Trim()))
+                .WithMessage("Le courriel doit avoir la forme nom@domaine.ca.")
+                .OverridePropertyName("Coordonnees.Courriel");
+
+            RuleFor(x => x.Coordonnees!.Telephone)
+                .MaximumLength(Profil.LongueurMaxTelephone)
+                .WithMessage($"Le téléphone ne doit pas dépasser {Profil.LongueurMaxTelephone} caractères.")
+                .OverridePropertyName("Coordonnees.Telephone");
+
+            RuleFor(x => x.Coordonnees!.Localite)
+                .MaximumLength(Profil.LongueurMaxCoordonnee)
+                .WithMessage($"La localité ne doit pas dépasser {Profil.LongueurMaxCoordonnee} caractères.")
+                .OverridePropertyName("Coordonnees.Localite");
+
+            RuleFor(x => x.Coordonnees!.LinkedIn)
+                .MaximumLength(Profil.LongueurMaxAdresseWeb)
+                .WithMessage($"L'adresse LinkedIn ne doit pas dépasser {Profil.LongueurMaxAdresseWeb} caractères.")
+                .Must(ReglesCommunes.EstUrlHttpOptionnelle)
+                .WithMessage("L'adresse LinkedIn doit commencer par http:// ou https://.")
+                .OverridePropertyName("Coordonnees.LinkedIn");
+
+            RuleFor(x => x.Coordonnees!.SiteWeb)
+                .MaximumLength(Profil.LongueurMaxAdresseWeb)
+                .WithMessage($"L'adresse du site ne doit pas dépasser {Profil.LongueurMaxAdresseWeb} caractères.")
+                .Must(ReglesCommunes.EstUrlHttpOptionnelle)
+                .WithMessage("L'adresse du site doit commencer par http:// ou https://.")
+                .OverridePropertyName("Coordonnees.SiteWeb");
+        });
     }
 }

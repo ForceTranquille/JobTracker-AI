@@ -20,6 +20,46 @@ public class ProfilTests
     }
 
     [Fact]
+    public void ModifierCoordonnees_ValeursValides_SontNettoyeesEtAffichees()
+    {
+        var profil = CreerProfil();
+
+        profil.ModifierCoordonnees(
+            " jean@exemple.com ",
+            "514 555-0123",
+            "Sainte-Julienne, QC",
+            "https://www.linkedin.com/in/jean/",
+            "  ");
+
+        Assert.Equal("jean@exemple.com", profil.Courriel);
+        Assert.Null(profil.SiteWeb);
+        Assert.Equal(
+            ["Sainte-Julienne, QC", "jean@exemple.com", "514 555-0123", "linkedin.com/in/jean"],
+            profil.CoordonneesAffichees());
+    }
+
+    [Theory]
+    [InlineData("jean.exemple.com")]
+    [InlineData("jean@exemple")]
+    [InlineData("jean @exemple.com")]
+    [InlineData("jean@@exemple.com")]
+    public void ModifierCoordonnees_CourrielInvalide_LanceDomainException(string courriel)
+    {
+        var profil = CreerProfil();
+
+        Assert.Throws<DomainException>(() => profil.ModifierCoordonnees(courriel, null, null, null, null));
+    }
+
+    [Fact]
+    public void ModifierCoordonnees_LienSansHttp_LanceDomainException()
+    {
+        var profil = CreerProfil();
+
+        Assert.Throws<DomainException>(
+            () => profil.ModifierCoordonnees(null, null, null, "linkedin.com/in/jean", null));
+    }
+
+    [Fact]
     public void Creer_AnneesExperienceNegatives_LanceDomainException()
     {
         Assert.Throws<DomainException>(
