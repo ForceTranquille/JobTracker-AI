@@ -132,6 +132,9 @@ export interface CreerOffreEmploiRequete {
   competences?: CompetenceRequise[] | null;
 }
 
+/** Corps de PUT /api/offres-emploi/{id} ; sans `competences`, celles de l'offre sont gardées. */
+export type ModifierOffreEmploiRequete = CreerOffreEmploiRequete;
+
 // ---------- Profil ----------
 
 /** Compétence du profil, comparée aux compétences requises des offres. */

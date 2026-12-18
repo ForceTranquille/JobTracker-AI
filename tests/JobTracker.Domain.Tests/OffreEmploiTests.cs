@@ -22,6 +22,47 @@ public class OffreEmploiTests
     }
 
     [Fact]
+    public void Modifier_ValeursValides_RemplaceLesChampsEtEffaceLesFacultatifsVides()
+    {
+        var offre = OffreEmploi.Creer("Ancien titre", "Ancienne description", Guid.NewGuid(), url: "https://exemple.com/1", localisation: "Laval");
+        var entreprise = Guid.NewGuid();
+
+        offre.Modifier("Développeur C#", "Nouvelle description", entreprise, TypeEmploi.Contrat, ModeTravail.Teletravail, " ", null, new DateOnly(2026, 12, 17));
+
+        Assert.Equal("Développeur C#", offre.Titre);
+        Assert.Equal(entreprise, offre.EntrepriseId);
+        Assert.Equal(ModeTravail.Teletravail, offre.ModeTravail);
+        Assert.Null(offre.Url);
+        Assert.Null(offre.Localisation);
+        Assert.Equal(new DateOnly(2026, 12, 17), offre.DatePublication);
+        Assert.NotNull(offre.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void Modifier_UrlInvalide_LaisseLOffreIntacte()
+    {
+        var offre = CreerOffre();
+
+        Assert.Throws<DomainException>(() => offre.Modifier(
+            "Autre titre", "Autre description", offre.EntrepriseId, TypeEmploi.TempsPlein, ModeTravail.Hybride, "ftp://x", null, null));
+        Assert.Equal("Développeur .NET", offre.Titre);
+    }
+
+    [Fact]
+    public void RemplacerCompetences_RemplaceLaListeEtRefuseLesDoublons()
+    {
+        var offre = CreerOffre();
+        offre.AjouterCompetence(CompetenceRequise.Creer("Angular"));
+
+        offre.RemplacerCompetences([CompetenceRequise.Creer("C#"), CompetenceRequise.Creer("SQL Server")]);
+
+        Assert.Equal(["C#", "SQL Server"], offre.Competences.Select(c => c.Nom));
+        Assert.Throws<DomainException>(
+            () => offre.RemplacerCompetences([CompetenceRequise.Creer("C#"), CompetenceRequise.Creer("c#")]));
+        Assert.Equal(2, offre.Competences.Count);
+    }
+
+    [Fact]
     public void Creer_EntrepriseIdVide_LanceDomainException()
     {
         Assert.Throws<DomainException>(

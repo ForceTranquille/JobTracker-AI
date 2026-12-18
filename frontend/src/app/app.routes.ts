@@ -54,6 +54,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/offres/formulaire-offre').then((m) => m.PageFormulaireOffre),
       },
       {
+        path: 'offres/:id/modifier',
+        title: 'Modifier l’offre',
+        data: sectionOffres,
+        loadComponent: () => import('./features/offres/formulaire-offre').then((m) => m.PageFormulaireOffre),
+      },
+      {
         path: 'offres/:id',
         title: 'Offre',
         data: sectionOffres,

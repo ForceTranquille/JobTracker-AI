@@ -3,7 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { OptionsRequete, contexteOptions } from '../http/contexte-http';
-import { CreerOffreEmploiRequete, IdentifiantRessource, OffreEmploi } from '../models/api.models';
+import {
+  CreerOffreEmploiRequete,
+  IdentifiantRessource,
+  ModifierOffreEmploiRequete,
+  OffreEmploi,
+} from '../models/api.models';
 
 /**
  * Offres d'emploi saisies à la main (ou créées depuis une offre suggérée), avec l'analyse IA
@@ -28,6 +33,11 @@ export class ServiceOffresEmploi {
   /** 201 + { id }. */
   creer(requete: CreerOffreEmploiRequete, options?: OptionsRequete): Observable<IdentifiantRessource> {
     return this.http.post<IdentifiantRessource>(this.url, requete, { context: contexteOptions(options) });
+  }
+
+  /** Remplace les informations de l'offre et renvoie l'offre à jour (compétences gardées si absentes). */
+  modifier(id: string, requete: ModifierOffreEmploiRequete, options?: OptionsRequete): Observable<OffreEmploi> {
+    return this.http.put<OffreEmploi>(`${this.url}/${id}`, requete, { context: contexteOptions(options) });
   }
 
   /** Extraction des compétences par IA ; renvoie l'offre à jour (503 si l'IA est indisponible). */

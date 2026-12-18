@@ -20,4 +20,4 @@ public sealed record CreerOffreEmploiCommand(
     string? Localisation = null,
     SalaireDto? Salaire = null,
     DateOnly? DatePublication = null,
-    IReadOnlyList<CompetenceRequiseDto>? Competences = null) : IRequest<Guid>;
+    IReadOnlyList<CompetenceRequiseDto>? Competences = null) : IRequest<Guid>, IDonneesOffreEmploi;

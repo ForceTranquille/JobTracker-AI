@@ -3,6 +3,7 @@ using JobTracker.Application.Dtos;
 using JobTracker.Application.Features.OffresEmploi.AnalyserOffreEmploi;
 using JobTracker.Application.Features.OffresEmploi.CreerOffreEmploi;
 using JobTracker.Application.Features.OffresEmploi.ListerOffresEmploi;
+using JobTracker.Application.Features.OffresEmploi.ModifierOffreEmploi;
 using JobTracker.Application.Features.OffresEmploi.ObtenirOffreEmploi;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -50,6 +51,40 @@ public sealed class OffresEmploiController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OffreEmploiDto>> Obtenir(Guid id, CancellationToken cancellationToken)
         => Ok(await sender.Send(new ObtenirOffreEmploiQuery(id), cancellationToken));
+
+    /// <summary>Modifie une offre d'emploi.</summary>
+    /// <param name="id">Offre à modifier.</param>
+    /// <param name="requete">Nouvelles informations ; sans compétences, celles de l'offre sont gardées.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <response code="200">Offre modifiée, telle qu'enregistrée.</response>
+    /// <response code="400">Données invalides.</response>
+    /// <response code="404">Offre ou entreprise introuvable.</response>
+    /// <response code="422">Règle métier non respectée.</response>
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(typeof(OffreEmploiDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<OffreEmploiDto>> Modifier(
+        Guid id,
+        ModifierOffreEmploiRequete requete,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(requete);
+        var commande = new ModifierOffreEmploiCommand(
+            id,
+            requete.Titre,
+            requete.Description,
+            requete.EntrepriseId,
+            requete.TypeEmploi,
+            requete.ModeTravail,
+            requete.Url,
+            requete.Localisation,
+            requete.Salaire,
+            requete.DatePublication,
+            requete.Competences);
+        return Ok(await sender.Send(commande, cancellationToken));
+    }
 
     /// <summary>
     /// Analyse la description de l'offre avec l'IA et ajoute les compétences détectées qui n'y figurent pas encore.

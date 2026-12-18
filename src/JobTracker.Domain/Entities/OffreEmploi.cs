@@ -85,6 +85,58 @@ public sealed class OffreEmploi : BaseEntity
         };
 
     /// <summary>
+    /// Modifie les informations de l'offre (les compétences et le salaire ont leurs propres méthodes).
+    /// </summary>
+    /// <exception cref="DomainException">
+    /// Si le titre ou la description est vide, si l'entreprise n'est pas précisée ou si l'URL est invalide.
+    /// </exception>
+    public void Modifier(
+        string titre,
+        string description,
+        Guid entrepriseId,
+        TypeEmploi typeEmploi,
+        ModeTravail modeTravail,
+        string? url,
+        string? localisation,
+        DateOnly? datePublication)
+    {
+        // Tout est validé avant la moindre affectation : une valeur refusée laisse l'offre intacte.
+        var titreValide = Guard.AgainstNullOrWhiteSpace(titre, nameof(Titre), LongueurMaxTitre);
+        var descriptionValide = Guard.AgainstNullOrWhiteSpace(description, nameof(Description));
+        var entrepriseValide = Guard.AgainstEmpty(entrepriseId, nameof(EntrepriseId));
+        var urlValide = Guard.UrlOptionnelle(url, nameof(Url), LongueurMaxUrl);
+        var localisationValide = Guard.Optionnel(localisation, nameof(Localisation), LongueurMaxLocalisation);
+
+        Titre = titreValide;
+        Description = descriptionValide;
+        EntrepriseId = entrepriseValide;
+        TypeEmploi = typeEmploi;
+        ModeTravail = modeTravail;
+        Url = urlValide;
+        Localisation = localisationValide;
+        DatePublication = datePublication;
+        MarquerModifie();
+    }
+
+    /// <summary>
+    /// Remplace toutes les compétences demandées par celles fournies.
+    /// </summary>
+    /// <exception cref="DomainException">Si deux compétences portent le même nom (sans tenir compte de la casse).</exception>
+    public void RemplacerCompetences(IEnumerable<CompetenceRequise> competences)
+    {
+        ArgumentNullException.ThrowIfNull(competences);
+        var nouvelles = competences.ToList();
+        if (nouvelles.GroupBy(c => c.Nom.Trim(), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+        {
+            throw new DomainException("Chaque compétence ne doit apparaître qu'une seule fois dans l'offre.");
+        }
+
+        _competences.Clear();
+        _competences.AddRange(nouvelles);
+        MarquerModifie();
+    }
+
+    /// <summary>
     /// Ajoute une compétence demandée.
     /// </summary>
     /// <exception cref="DomainException">Si une compétence du même nom (sans tenir compte de la casse) existe déjà.</exception>

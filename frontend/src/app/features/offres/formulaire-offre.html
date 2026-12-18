@@ -1,171 +1,210 @@
-<app-entete-page
-  titre="Nouvelle offre"
-  description="Enregistrez une offre sans créer de candidature. Pour postuler, utilisez plutôt « Nouvelle candidature »."
-/>
+@if (idOffre) {
+  <app-entete-page
+    titre="Modifier l’offre"
+    description="Corrigez les informations de l’offre. Les compétences déjà trouvées sont gardées : relancez l’analyse IA si le texte a beaucoup changé."
+  />
+} @else {
+  <app-entete-page
+    titre="Nouvelle offre"
+    description="Enregistrez une offre sans créer de candidature. Pour postuler, utilisez plutôt « Nouvelle candidature »."
+  />
+}
 
-<form class="formulaire" [formGroup]="formulaire" (ngSubmit)="soumettre()" novalidate>
-  <section class="section" aria-labelledby="titre-poste">
-    <div class="section__entete">
-      <h2 id="titre-poste">Poste</h2>
-      <p>Le titre et l’entreprise identifient l’offre dans vos listes.</p>
-    </div>
-    <div class="section__champs">
-      <div class="champ">
-        <label class="champ__libelle" for="offre-titre">Titre du poste</label>
-        <input
-          id="offre-titre"
-          class="saisie"
-          type="text"
-          formControlName="titre"
-          aria-required="true"
-          [attr.aria-invalid]="erreur('titre') ? 'true' : null"
-          [attr.aria-describedby]="erreur('titre') ? 'offre-titre-erreur' : null"
-        />
-        @if (erreur('titre'); as m) {
-          <p class="champ__erreur" id="offre-titre-erreur"><app-icone nom="alerte" />{{ m }}</p>
-        }
-      </div>
-      <div class="champ">
-        <label class="champ__libelle" for="offre-entreprise">Entreprise</label>
-        <app-champ-entreprise
-          formControlName="entreprise"
-          idChamp="offre-entreprise"
-          [entreprises]="entreprises()"
-          [invalide]="!!erreur('entreprise')"
-          [decritPar]="erreur('entreprise') ? 'offre-entreprise-erreur' : ''"
-        />
-        @if (erreur('entreprise'); as m) {
-          <p class="champ__erreur" id="offre-entreprise-erreur">
-            <app-icone nom="alerte" />{{ m }}
-          </p>
-        }
-      </div>
-      <div class="ligne">
-        <div class="champ">
-          <label class="champ__libelle" for="offre-type">Type d’emploi</label>
-          <select id="offre-type" class="saisie" formControlName="typeEmploi">
-            @for (t of typesEmploi; track t) {
-              <option [value]="t">{{ t | libelle: 'typeEmploi' }}</option>
+@switch (etat()) {
+  @case ('chargement') {
+    <app-squelette [lignes]="10" [hauteur]="18" libelle="Chargement de l’offre…" />
+  }
+  @case ('erreur') {
+    <app-etat-vide
+      variante="erreur"
+      icone="horsLigne"
+      titre="Impossible de charger cette offre"
+      message="Elle a peut-être été supprimée, ou l’API ne répond pas."
+    >
+      <button appBouton icone="rafraichir" type="button" (click)="charger()">Réessayer</button>
+      <a appBouton variante="fantome" routerLink="/offres">Retour aux offres</a>
+    </app-etat-vide>
+  }
+  @default {
+    <form class="formulaire" [formGroup]="formulaire" (ngSubmit)="soumettre()" novalidate>
+      <section class="section" aria-labelledby="titre-poste">
+        <div class="section__entete">
+          <h2 id="titre-poste">Poste</h2>
+          <p>Le titre et l’entreprise identifient l’offre dans vos listes.</p>
+        </div>
+        <div class="section__champs">
+          <div class="champ">
+            <label class="champ__libelle" for="offre-titre">Titre du poste</label>
+            <input
+              id="offre-titre"
+              class="saisie"
+              type="text"
+              formControlName="titre"
+              aria-required="true"
+              [attr.aria-invalid]="erreur('titre') ? 'true' : null"
+              [attr.aria-describedby]="erreur('titre') ? 'offre-titre-erreur' : null"
+            />
+            @if (erreur('titre'); as m) {
+              <p class="champ__erreur" id="offre-titre-erreur"><app-icone nom="alerte" />{{ m }}</p>
             }
-          </select>
-        </div>
-        <div class="champ">
-          <label class="champ__libelle" for="offre-mode">Mode de travail</label>
-          <select id="offre-mode" class="saisie" formControlName="modeTravail">
-            @for (m of modesTravail; track m) {
-              <option [value]="m">{{ m | libelle: 'modeTravail' }}</option>
+          </div>
+          <div class="champ">
+            <label class="champ__libelle" for="offre-entreprise">Entreprise</label>
+            <app-champ-entreprise
+              formControlName="entreprise"
+              idChamp="offre-entreprise"
+              [entreprises]="entreprises()"
+              [invalide]="!!erreur('entreprise')"
+              [decritPar]="erreur('entreprise') ? 'offre-entreprise-erreur' : ''"
+            />
+            @if (erreur('entreprise'); as m) {
+              <p class="champ__erreur" id="offre-entreprise-erreur">
+                <app-icone nom="alerte" />{{ m }}
+              </p>
             }
-          </select>
+          </div>
+          <div class="ligne">
+            <div class="champ">
+              <label class="champ__libelle" for="offre-type">Type d’emploi</label>
+              <select id="offre-type" class="saisie" formControlName="typeEmploi">
+                @for (t of typesEmploi; track t) {
+                  <option [value]="t">{{ t | libelle: 'typeEmploi' }}</option>
+                }
+              </select>
+            </div>
+            <div class="champ">
+              <label class="champ__libelle" for="offre-mode">Mode de travail</label>
+              <select id="offre-mode" class="saisie" formControlName="modeTravail">
+                @for (m of modesTravail; track m) {
+                  <option [value]="m">{{ m | libelle: 'modeTravail' }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="ligne">
+            <div class="champ">
+              <label class="champ__libelle" for="offre-lieu"
+                >Lieu <span class="champ__facultatif">(facultatif)</span></label
+              >
+              <input
+                id="offre-lieu"
+                class="saisie"
+                type="text"
+                formControlName="localisation"
+                placeholder="Montréal, QC"
+              />
+            </div>
+            <div class="champ">
+              <label class="champ__libelle" for="offre-date"
+                >Date de publication <span class="champ__facultatif">(facultatif)</span></label
+              >
+              <input id="offre-date" class="saisie" type="date" formControlName="datePublication" />
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="champ">
-        <label class="champ__libelle" for="offre-lieu"
-          >Lieu <span class="champ__facultatif">(facultatif)</span></label
+      </section>
+
+      <section class="section" aria-labelledby="titre-contenu">
+        <div class="section__entete">
+          <h2 id="titre-contenu">Contenu</h2>
+          <p>Le texte complet permet à l’IA d’extraire les compétences demandées.</p>
+        </div>
+        <div class="section__champs">
+          <div class="champ">
+            <label class="champ__libelle" for="offre-description">Texte de l’offre</label>
+            <textarea
+              id="offre-description"
+              class="saisie saisie--lecture"
+              rows="12"
+              formControlName="description"
+              aria-required="true"
+              [attr.aria-invalid]="erreur('description') ? 'true' : null"
+              [attr.aria-describedby]="erreur('description') ? 'offre-description-erreur' : null"
+            ></textarea>
+            @if (erreur('description'); as m) {
+              <p class="champ__erreur" id="offre-description-erreur">
+                <app-icone nom="alerte" />{{ m }}
+              </p>
+            }
+          </div>
+          <div class="champ">
+            <label class="champ__libelle" for="offre-url"
+              >Lien vers l’annonce <span class="champ__facultatif">(facultatif)</span></label
+            >
+            <input
+              id="offre-url"
+              class="saisie"
+              type="url"
+              inputmode="url"
+              formControlName="url"
+              placeholder="https://"
+              [attr.aria-invalid]="erreur('url') ? 'true' : null"
+              [attr.aria-describedby]="erreur('url') ? 'offre-url-erreur' : null"
+            />
+            @if (erreur('url'); as m) {
+              <p class="champ__erreur" id="offre-url-erreur"><app-icone nom="alerte" />{{ m }}</p>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="titre-salaire">
+        <div class="section__entete">
+          <h2 id="titre-salaire">Salaire</h2>
+          <p>Annuel, {{ libelleDevise() }}. Facultatif.</p>
+        </div>
+        <div class="section__champs">
+          <div class="ligne">
+            <div class="champ">
+              <label class="champ__libelle" for="offre-min">Minimum</label>
+              <input
+                id="offre-min"
+                class="saisie chiffres"
+                type="number"
+                min="0"
+                step="1000"
+                inputmode="numeric"
+                formControlName="salaireMinimum"
+                [attr.aria-invalid]="erreur('salaireMinimum') ? 'true' : null"
+                [attr.aria-describedby]="erreur('salaireMinimum') ? 'offre-min-erreur' : null"
+              />
+              @if (erreur('salaireMinimum'); as m) {
+                <p class="champ__erreur" id="offre-min-erreur"><app-icone nom="alerte" />{{ m }}</p>
+              }
+            </div>
+            <div class="champ">
+              <label class="champ__libelle" for="offre-max">Maximum</label>
+              <input
+                id="offre-max"
+                class="saisie chiffres"
+                type="number"
+                min="0"
+                step="1000"
+                inputmode="numeric"
+                formControlName="salaireMaximum"
+                [attr.aria-invalid]="erreur('salaireMaximum') ? 'true' : null"
+                [attr.aria-describedby]="erreur('salaireMaximum') ? 'offre-max-erreur' : null"
+              />
+              @if (erreur('salaireMaximum'); as m) {
+                <p class="champ__erreur" id="offre-max-erreur"><app-icone nom="alerte" />{{ m }}</p>
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <a appBouton variante="fantome" [routerLink]="pageRetour()">Annuler</a>
+        <button
+          appBouton
+          variante="primaire"
+          type="submit"
+          [chargement]="envoi()"
+          [disabled]="envoi()"
         >
-        <input
-          id="offre-lieu"
-          class="saisie"
-          type="text"
-          formControlName="localisation"
-          placeholder="Montréal, QC"
-        />
+          {{ idOffre ? 'Enregistrer les modifications' : 'Enregistrer l’offre' }}
+        </button>
       </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="titre-contenu">
-    <div class="section__entete">
-      <h2 id="titre-contenu">Contenu</h2>
-      <p>Le texte complet permet à l’IA d’extraire les compétences demandées.</p>
-    </div>
-    <div class="section__champs">
-      <div class="champ">
-        <label class="champ__libelle" for="offre-description">Texte de l’offre</label>
-        <textarea
-          id="offre-description"
-          class="saisie saisie--lecture"
-          rows="12"
-          formControlName="description"
-          aria-required="true"
-          [attr.aria-invalid]="erreur('description') ? 'true' : null"
-          [attr.aria-describedby]="erreur('description') ? 'offre-description-erreur' : null"
-        ></textarea>
-        @if (erreur('description'); as m) {
-          <p class="champ__erreur" id="offre-description-erreur">
-            <app-icone nom="alerte" />{{ m }}
-          </p>
-        }
-      </div>
-      <div class="champ">
-        <label class="champ__libelle" for="offre-url"
-          >Lien vers l’annonce <span class="champ__facultatif">(facultatif)</span></label
-        >
-        <input
-          id="offre-url"
-          class="saisie"
-          type="url"
-          inputmode="url"
-          formControlName="url"
-          placeholder="https://"
-          [attr.aria-invalid]="erreur('url') ? 'true' : null"
-          [attr.aria-describedby]="erreur('url') ? 'offre-url-erreur' : null"
-        />
-        @if (erreur('url'); as m) {
-          <p class="champ__erreur" id="offre-url-erreur"><app-icone nom="alerte" />{{ m }}</p>
-        }
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="titre-salaire">
-    <div class="section__entete">
-      <h2 id="titre-salaire">Salaire</h2>
-      <p>Annuel, en dollars canadiens. Facultatif.</p>
-    </div>
-    <div class="section__champs">
-      <div class="ligne">
-        <div class="champ">
-          <label class="champ__libelle" for="offre-min">Minimum</label>
-          <input
-            id="offre-min"
-            class="saisie chiffres"
-            type="number"
-            min="0"
-            step="1000"
-            inputmode="numeric"
-            formControlName="salaireMinimum"
-            [attr.aria-invalid]="erreur('salaireMinimum') ? 'true' : null"
-            [attr.aria-describedby]="erreur('salaireMinimum') ? 'offre-min-erreur' : null"
-          />
-          @if (erreur('salaireMinimum'); as m) {
-            <p class="champ__erreur" id="offre-min-erreur"><app-icone nom="alerte" />{{ m }}</p>
-          }
-        </div>
-        <div class="champ">
-          <label class="champ__libelle" for="offre-max">Maximum</label>
-          <input
-            id="offre-max"
-            class="saisie chiffres"
-            type="number"
-            min="0"
-            step="1000"
-            inputmode="numeric"
-            formControlName="salaireMaximum"
-            [attr.aria-invalid]="erreur('salaireMaximum') ? 'true' : null"
-            [attr.aria-describedby]="erreur('salaireMaximum') ? 'offre-max-erreur' : null"
-          />
-          @if (erreur('salaireMaximum'); as m) {
-            <p class="champ__erreur" id="offre-max-erreur"><app-icone nom="alerte" />{{ m }}</p>
-          }
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <div class="actions">
-    <a appBouton variante="fantome" routerLink="/offres">Annuler</a>
-    <button appBouton variante="primaire" type="submit" [chargement]="envoi()" [disabled]="envoi()">
-      Enregistrer l’offre
-    </button>
-  </div>
-</form>
+    </form>
+  }
+}

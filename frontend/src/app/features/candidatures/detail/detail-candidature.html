@@ -47,6 +47,9 @@
             }
             @if (offre(); as o) {
               <a [routerLink]="['/offres', o.id]">Voir l’offre</a>
+              <a [routerLink]="['/offres', o.id, 'modifier']" [queryParams]="{ retour: '/candidatures/' + c.id }"
+                >Modifier l’offre</a
+              >
             }
           </div>
 
