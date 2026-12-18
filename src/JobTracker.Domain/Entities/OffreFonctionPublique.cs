@@ -20,7 +20,7 @@ public sealed class OffreFonctionPublique : BaseEntity
     public const int LongueurMaxUrl = 2000;
 
     /// <summary>Longueur maximale du texte des exigences.</summary>
-    public const int LongueurMaxExigences = 4000;
+    public const int LongueurMaxExigences = 20_000;
 
     /// <summary>Constructeur réservé à EF Core.</summary>
     private OffreFonctionPublique()

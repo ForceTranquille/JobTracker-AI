@@ -7,6 +7,7 @@ import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validatio
 import { messageErreur } from '../../core/http/message-erreur';
 import { CorpsEmploi, OffreFonctionPublique, OffrePubliqueSaisie } from '../../core/models/api.models';
 import { ServiceFonctionPublique } from '../../core/services/fonction-publique.service';
+import { dateCourte, trouverPeriode } from './fonction-publique';
 import { Bouton } from '../../shared/ui/bouton';
 import { Icone } from '../../shared/ui/icone';
 
@@ -17,6 +18,22 @@ export interface DonneesDialogueOffrePublique {
 }
 
 const URL_HTTP = /^https?:\/\/\S+$/i;
+
+/** Longueur maximale du texte collé dans « Exigences » (la même que l'API). */
+const LONGUEUR_MAX_EXIGENCES = 20_000;
+
+/** Champs vérifiés, dans l'ordre de la fiche, pour placer le curseur sur le premier à corriger. */
+const CHAMPS_VERIFIES = ['titre', 'organisme', 'url', 'anneesExperienceExigees', 'exigences'] as const;
+type ChampVerifie = (typeof CHAMPS_VERIFIES)[number];
+
+/** Identifiant HTML de chaque champ vérifié. */
+const ID_CHAMP: Record<ChampVerifie, string> = {
+  titre: 'offre-titre',
+  organisme: 'offre-organisme',
+  url: 'offre-url',
+  anneesExperienceExigees: 'offre-experience',
+  exigences: 'offre-exigences',
+};
 
 /** La fin de l'inscription ne précède pas son début. */
 function datesCoherentes(groupe: AbstractControl): ValidationErrors | null {
@@ -113,7 +130,15 @@ function datesCoherentes(groupe: AbstractControl): ValidationErrors | null {
           <div class="champ champ--large">
             <label class="champ__libelle" for="offre-exigences">Exigences <span class="champ__facultatif">facultatif</span></label>
             <textarea id="offre-exigences" class="saisie" rows="4" formControlName="exigences"
-              placeholder="Collez la section « Exigences » de l’annonce."></textarea>
+              placeholder="Collez la section « Exigences » ou toute l’annonce : les dates d’inscription seront repérées."
+              (input)="chercherDates()"
+              [attr.aria-invalid]="invalide('exigences') ? 'true' : null"
+              [attr.aria-describedby]="invalide('exigences') ? 'offre-exigences-erreur' : datesTrouvees() ? 'offre-dates-trouvees' : null"></textarea>
+            @if (invalide('exigences')) {
+              <p class="champ__erreur" id="offre-exigences-erreur"><app-icone nom="alerte" />Texte trop long : {{ formulaire.controls.exigences.value.length }} caractères sur 20 000 au maximum. Gardez la partie utile de l’annonce.</p>
+            } @else if (datesTrouvees(); as m) {
+              <p class="indice" id="offre-dates-trouvees" role="status"><app-icone nom="calendrier" [taille]="14" />{{ m }}</p>
+            }
           </div>
         </div>
 
@@ -136,6 +161,10 @@ function datesCoherentes(groupe: AbstractControl): ValidationErrors | null {
     .grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espace-4); }
     .champ--large { grid-column: 1 / -1; }
     textarea { resize: vertical; }
+    .indice {
+      display: flex; align-items: center; gap: var(--espace-1-5); margin: var(--espace-1-5) 0 0;
+      font-size: var(--texte-sm); color: var(--couleur-texte-secondaire);
+    }
     @media (max-width: 640px) { .grille { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
@@ -163,15 +192,33 @@ export class DialogueOffrePublique {
         Validators.min(0),
         Validators.max(40),
       ]),
-      exigences: [this.donnees.offre?.exigences ?? '', [Validators.maxLength(4000)]],
+      exigences: [this.donnees.offre?.exigences ?? '', [Validators.maxLength(LONGUEUR_MAX_EXIGENCES)]],
     },
     { validators: datesCoherentes },
   );
 
   private readonly codeCorps = signal(this.formulaire.controls.codeCorps.value);
 
+  /** Message discret quand les dates ont été trouvées dans le texte collé. */
+  protected readonly datesTrouvees = signal<string | null>(null);
+
   constructor() {
     this.formulaire.controls.codeCorps.valueChanges.pipe(takeUntilDestroyed()).subscribe((c) => this.codeCorps.set(c));
+  }
+
+  /**
+   * Quand le texte de l'annonce est collé dans « Exigences », la période d'inscription qu'il mentionne remplit les
+   * dates encore vides (jamais celles déjà saisies).
+   */
+  protected chercherDates(): void {
+    const { debutInscription, finInscription, exigences } = this.formulaire.controls;
+    if (finInscription.value) return;
+    const periode = trouverPeriode(exigences.value);
+    if (!periode) return;
+    finInscription.setValue(periode.fin);
+    finInscription.markAsDirty();
+    if (periode.debut && !debutInscription.value) debutInscription.setValue(periode.debut);
+    this.datesTrouvees.set(`Dates d’inscription trouvées dans le texte : ${periode.debut ? `du ${dateCourte(periode.debut)} ` : ''}au ${dateCourte(periode.fin)}. Vérifiez-les.`);
   }
 
   /** Conditions habituelles du corps choisi, sous la liste. */
@@ -179,7 +226,7 @@ export class DialogueOffrePublique {
     return this.donnees.corps.find((c) => c.code === this.codeCorps())?.conditions ?? '';
   }
 
-  protected invalide(champ: 'titre' | 'organisme' | 'url' | 'anneesExperienceExigees'): boolean {
+  protected invalide(champ: ChampVerifie): boolean {
     const c = this.formulaire.controls[champ];
     return c.invalid && (c.touched || c.dirty);
   }
@@ -194,8 +241,8 @@ export class DialogueOffrePublique {
     if (this.formulaire.invalid) {
       this.formulaire.markAllAsTouched();
       this.formulaire.controls.finInscription.markAsDirty();
-      const premier = ['titre', 'organisme', 'url', 'anneesExperienceExigees'].find((c) => this.formulaire.get(c)?.invalid);
-      document.getElementById(premier ? `offre-${premier === 'anneesExperienceExigees' ? 'experience' : premier}` : 'offre-fin')?.focus();
+      const premier = CHAMPS_VERIFIES.find((c) => this.formulaire.controls[c].invalid);
+      document.getElementById(premier ? ID_CHAMP[premier] : 'offre-fin')?.focus();
       return;
     }
 

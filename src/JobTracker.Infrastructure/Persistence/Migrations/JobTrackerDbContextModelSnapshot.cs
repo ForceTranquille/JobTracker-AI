@@ -463,8 +463,8 @@ namespace JobTracker.Infrastructure.Persistence.Migrations
                         .HasColumnType("date");
 
                     b.Property<string>("Exigences")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                        .HasMaxLength(20000)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateOnly?>("FinInscription")
                         .HasColumnType("date");
