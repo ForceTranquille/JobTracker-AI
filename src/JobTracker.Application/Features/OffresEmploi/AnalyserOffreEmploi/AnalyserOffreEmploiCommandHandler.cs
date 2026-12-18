@@ -3,6 +3,7 @@ using JobTracker.Application.Abstractions.Persistence;
 using JobTracker.Application.Common.Exceptions;
 using JobTracker.Application.Common.Texte;
 using JobTracker.Application.Dtos;
+using JobTracker.Application.Features.Candidatures.CalculerScore;
 using JobTracker.Domain.Common;
 using JobTracker.Domain.Entities;
 using JobTracker.Domain.Enums;
@@ -25,6 +26,7 @@ namespace JobTracker.Application.Features.OffresEmploi.AnalyserOffreEmploi;
 public sealed class AnalyserOffreEmploiCommandHandler(
     IOffreEmploiRepository offreEmploiRepository,
     IServiceIa serviceIa,
+    ActualisateurScores actualisateurScores,
     IUnitOfWork unitOfWork) : IRequestHandler<AnalyserOffreEmploiCommand, OffreEmploiDto>
 {
     /// <summary>Longueur maximale de la description envoyée au service d'IA.</summary>
@@ -60,6 +62,8 @@ public sealed class AnalyserOffreEmploiCommandHandler(
             }
         }
 
+        // Nouvelles compétences : les scores déjà calculés pour cette offre suivent.
+        await actualisateurScores.ActualiserPourOffreAsync(offre, cancellationToken);
         await unitOfWork.SauvegarderAsync(cancellationToken);
 
         return OffreEmploiDto.FromEntity(offre);

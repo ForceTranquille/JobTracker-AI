@@ -53,6 +53,14 @@ public sealed class CandidatureRepository(JobTrackerDbContext context) : ICandid
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Candidature>> ListerPourMiseAJourAsync(
+        Guid? offreEmploiId,
+        CancellationToken cancellationToken = default) =>
+        await context.Candidatures
+            .Where(c => offreEmploiId == null || c.OffreEmploiId == offreEmploiId)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
     public Task AjouterAsync(Candidature candidature, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(candidature);

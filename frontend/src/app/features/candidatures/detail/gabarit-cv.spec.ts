@@ -145,6 +145,8 @@ describe('gabarit Word du CV', () => {
     const texteExemple = await texteDocx(exemple);
     expect(texteExemple).toContain('{nom}');
     expect(texteExemple).toContain('{#sections}');
+    expect(texteExemple).toContain('{entreprise}');
+    expect(texteExemple).toContain('{coordonneesLignes}');
 
     const cv = await remplirGabarit(await exemple.arrayBuffer(), analyserCv(CV));
     const texte = await texteDocx(cv);
@@ -153,9 +155,13 @@ describe('gabarit Word du CV', () => {
     expect(texte).toContain('Développeur full stack .NET / Angular');
     expect(texte).toContain('Sainte-Julienne (Québec)');
     expect(texte).toContain('Expérience professionnelle');
-    expect(texte).toContain('TELUS Santé, Montréal (2021 – 2024) : analyste-programmeur');
+    // Mise en page Signature : employeur, période et poste séparés.
+    expect(texte).toContain('TELUS Santé, Montréal');
+    expect(texte).toContain('2021 – 2024');
+    expect(texte).toContain('analyste-programmeur');
     expect(texte).toContain('Intégration Kafka');
-    expect(texte).toContain('Laval, QC · rabi@exemple.com');
+    expect(texte).toContain('Laval, QC');
+    expect(texte).toContain('rabi@exemple.com');
     expect(texte).not.toMatch(/[{}]/);
     // Ordre conservé : la section Expérience précède Compétences, et TELUS précède Novitek.
     expect(texte.indexOf('Expérience professionnelle')).toBeLessThan(texte.indexOf('Compétences clés'));

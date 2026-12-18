@@ -175,7 +175,7 @@ export function imprimerCv(blocs: readonly BlocCv[], titre: string): boolean {
 }
 
 /** Charge l'image du bandeau ; null si elle est introuvable (le CV sort alors sans bandeau). */
-async function chargerBandeau(): Promise<ArrayBuffer | null> {
+export async function chargerBandeau(): Promise<ArrayBuffer | null> {
   try {
     const reponse = await fetch(new URL(CHEMIN_BANDEAU, document.baseURI).href);
     return reponse.ok ? await reponse.arrayBuffer() : null;

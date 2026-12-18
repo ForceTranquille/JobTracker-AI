@@ -46,7 +46,7 @@
             icone="analyser"
             type="button"
             [chargement]="analyseEnCours()"
-            [disabled]="analyseEnCours()"
+            [disabled]="analyseEnCours() || editionCompetences()"
             (click)="analyser()"
           >
             {{ analyseEnCours() ? 'Analyse en cours…' : 'Analyser avec l’IA' }}
@@ -100,7 +100,28 @@
             titre="Compétences demandées"
             [description]="o.competences.length ? o.competences.length + ' au total' : ''"
           >
-            @if (o.competences.length === 0) {
+            @if (!editionCompetences()) {
+              <button
+                actions
+                appBouton
+                variante="fantome"
+                taille="sm"
+                icone="modifier"
+                type="button"
+                aria-label="Modifier les compétences demandées"
+                (click)="editionCompetences.set(true)"
+              >
+                Modifier
+              </button>
+            }
+            @if (editionCompetences()) {
+              <app-editeur-competences
+                [competences]="o.competences"
+                [enregistrement]="enregistrementCompetences()"
+                (enregistre)="enregistrerCompetences($event)"
+                (annule)="editionCompetences.set(false)"
+              />
+            } @else if (o.competences.length === 0) {
               <p class="neutre">
                 Aucune compétence pour l’instant. « Analyser avec l’IA » les extrait de la
                 description.

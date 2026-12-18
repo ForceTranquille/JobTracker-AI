@@ -1,6 +1,7 @@
 using JobTracker.Application.Abstractions.Persistence;
 using JobTracker.Application.Common.Exceptions;
 using JobTracker.Application.Dtos;
+using JobTracker.Application.Features.Candidatures.CalculerScore;
 using JobTracker.Domain.Entities;
 using JobTracker.Domain.ValueObjects;
 using MediatR;
@@ -11,13 +12,14 @@ namespace JobTracker.Application.Features.OffresEmploi.ModifierOffreEmploi;
 /// Modifie une offre d'emploi existante et l'enregistre.
 /// </summary>
 /// <remarks>
-/// Le score déjà calculé d'une candidature n'est pas recalculé : il reste figé tant que l'utilisateur ne demande
-/// pas un nouveau calcul.
+/// Les scores déjà calculés des candidatures liées sont remis à jour dans la même transaction
+/// (<see cref="ActualisateurScores"/>).
 /// </remarks>
 /// <exception cref="NotFoundException">Si l'offre ou l'entreprise n'existe pas.</exception>
 public sealed class ModifierOffreEmploiCommandHandler(
     IEntrepriseRepository entrepriseRepository,
     IOffreEmploiRepository offreEmploiRepository,
+    ActualisateurScores actualisateurScores,
     IUnitOfWork unitOfWork) : IRequestHandler<ModifierOffreEmploiCommand, OffreEmploiDto>
 {
     /// <inheritdoc />
@@ -53,6 +55,7 @@ public sealed class ModifierOffreEmploiCommandHandler(
                 c => CompetenceRequise.Creer(c.Nom, c.Importance, c.AnneesMinimum)));
         }
 
+        await actualisateurScores.ActualiserPourOffreAsync(offre, cancellationToken);
         await unitOfWork.SauvegarderAsync(cancellationToken);
         return OffreEmploiDto.FromEntity(offre);
     }

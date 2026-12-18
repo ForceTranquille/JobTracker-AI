@@ -31,6 +31,13 @@ public sealed class FakeCandidatureRepository : ICandidatureRepository
             Candidatures.Where(c => c.DateRelance is not null && c.DateRelance <= echeanceMax).ToList());
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<Candidature>> ListerPourMiseAJourAsync(
+        Guid? offreEmploiId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Candidature>>(
+            Candidatures.Where(c => offreEmploiId is null || c.OffreEmploiId == offreEmploiId).ToList());
+
+    /// <inheritdoc />
     public Task AjouterAsync(Candidature candidature, CancellationToken cancellationToken = default)
     {
         Candidatures.Add(candidature);

@@ -15,7 +15,12 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import { ServiceEntete } from '../../core/layout/service-entete';
-import { Candidature, Entreprise, OffreEmploi } from '../../core/models/api.models';
+import {
+  Candidature,
+  CompetenceRequise,
+  Entreprise,
+  OffreEmploi,
+} from '../../core/models/api.models';
 import { ServiceNotifications } from '../../core/notifications/service-notifications';
 import { ServiceCandidatures } from '../../core/services/candidatures.service';
 import { ServiceEntreprises } from '../../core/services/entreprises.service';
@@ -28,6 +33,7 @@ import { EtatVide } from '../../shared/ui/etat-vide';
 import { PastilleStatut } from '../../shared/ui/pastille-statut';
 import { Squelette } from '../../shared/ui/squelette';
 import { ServiceCreationCandidature } from '../candidatures/creation/service-creation-candidature';
+import { EditeurCompetences } from './editeur-competences';
 
 /** État du chargement de la page. */
 type Etat = 'chargement' | 'pret' | 'erreur';
@@ -39,6 +45,7 @@ type Etat = 'chargement' | 'pret' | 'erreur';
 @Component({
   selector: 'app-page-detail-offre',
   imports: [
+    EditeurCompetences,
     DatePipe,
     DecimalPipe,
     RouterLink,
@@ -79,6 +86,10 @@ export class PageDetailOffre {
   protected readonly analyseEnCours = signal(false);
   /** Création de la candidature en cours ; reste vrai jusqu'à la navigation. */
   protected readonly creationEnCours = signal(false);
+  /** L'éditeur de compétences est ouvert. */
+  protected readonly editionCompetences = signal(false);
+  /** Les compétences modifiées sont en cours d'enregistrement. */
+  protected readonly enregistrementCompetences = signal(false);
 
   /** Compétences exigées par l'offre. */
   protected readonly obligatoires = computed(() =>
@@ -153,6 +164,53 @@ export class PageDetailOffre {
         },
         error: () => this.analyseEnCours.set(false),
       });
+  }
+
+  /**
+   * Enregistre la liste complète des compétences (les autres champs de l'offre sont renvoyés tels quels).
+   * L'API recalcule ensuite le score de la candidature liée, s'il y en a une.
+   */
+  protected enregistrerCompetences(competences: CompetenceRequise[]): void {
+    const offre = this.offre();
+    if (!offre) return;
+    this.enregistrementCompetences.set(true);
+    this.serviceOffres
+      .modifier(offre.id, {
+        titre: offre.titre,
+        description: offre.description,
+        entrepriseId: offre.entrepriseId,
+        typeEmploi: offre.typeEmploi,
+        modeTravail: offre.modeTravail,
+        url: offre.url,
+        localisation: offre.localisation,
+        salaire: offre.salaire,
+        datePublication: offre.datePublication,
+        competences,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (aJour) => {
+          this.offre.set(aJour);
+          this.enregistrementCompetences.set(false);
+          this.editionCompetences.set(false);
+          this.notifications.succes('Compétences enregistrées.');
+          this.rafraichirCandidature();
+        },
+        error: () => this.enregistrementCompetences.set(false),
+      });
+  }
+
+  /** Relit la candidature liée : son score a pu être recalculé par l'API. */
+  private rafraichirCandidature(): void {
+    const candidature = this.candidature();
+    if (!candidature) return;
+    this.serviceCandidatures
+      .obtenir(candidature.id)
+      .pipe(
+        catchError(() => of(candidature)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((c) => this.candidature.set(c));
   }
 
   /**

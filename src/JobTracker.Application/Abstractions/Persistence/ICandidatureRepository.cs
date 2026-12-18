@@ -31,6 +31,14 @@ public interface ICandidatureRepository
         DateOnly echeanceMax,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Retourne, en entités suivies (modifiables puis enregistrables), les candidatures liées à cette offre, ou
+    /// toutes si <paramref name="offreEmploiId"/> est <c>null</c>.
+    /// </summary>
+    Task<IReadOnlyList<Candidature>> ListerPourMiseAJourAsync(
+        Guid? offreEmploiId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Ajoute une nouvelle candidature (enregistrée lors de <see cref="IUnitOfWork.SauvegarderAsync"/>).</summary>
     Task AjouterAsync(Candidature candidature, CancellationToken cancellationToken = default);
 }

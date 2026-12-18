@@ -1,5 +1,6 @@
 using JobTracker.Application.Abstractions.Persistence;
 using JobTracker.Application.Dtos;
+using JobTracker.Application.Features.Candidatures.CalculerScore;
 using JobTracker.Domain.Entities;
 using JobTracker.Domain.ValueObjects;
 using MediatR;
@@ -11,6 +12,7 @@ namespace JobTracker.Application.Features.Profils.CreerOuMettreAJourProfil;
 /// </summary>
 public sealed class CreerOuMettreAJourProfilCommandHandler(
     IProfilRepository profilRepository,
+    ActualisateurScores actualisateurScores,
     IUnitOfWork unitOfWork) : IRequestHandler<CreerOuMettreAJourProfilCommand, Guid>
 {
     /// <inheritdoc />
@@ -50,6 +52,8 @@ public sealed class CreerOuMettreAJourProfilCommandHandler(
                 coordonnees.SiteWeb);
         }
 
+        // Compétences ou années changées : les scores déjà affichés suivent le nouveau profil.
+        await actualisateurScores.ActualiserPourProfilAsync(profil, cancellationToken);
         await unitOfWork.SauvegarderAsync(cancellationToken);
         return profil.Id;
     }

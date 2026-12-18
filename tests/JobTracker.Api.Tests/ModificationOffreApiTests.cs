@@ -47,6 +47,46 @@ public sealed class ModificationOffreApiTests(FabriqueApi fabrique) : IClassFixt
     }
 
     [Fact]
+    public async Task ModifierLesCompetences_RecalculeLeScoreDeLaCandidature()
+    {
+        var client = await fabrique.CreerClientAuthentifieAsync();
+        var profil = await client.PutAsJsonAsync("/api/profil", new
+        {
+            nomComplet = "Test Utilisateur",
+            titre = "Développeur .NET",
+            resumeCv = "CV.",
+            anneesExperience = 3,
+            competences = new[] { new { nom = "C#", anneesExperience = 3 } },
+        });
+        Assert.Equal(HttpStatusCode.OK, profil.StatusCode);
+        var entrepriseId = await LireIdAsync(await client.PostAsJsonAsync("/api/entreprises", new { nom = "Initech" }));
+        var offreId = await LireIdAsync(await client.PostAsJsonAsync("/api/offres-emploi", new
+        {
+            titre = "Développeur",
+            description = "Texte.",
+            entrepriseId,
+            competences = new[] { new { nom = "Java", importance = "Obligatoire", anneesMinimum = (int?)null } },
+        }));
+        var candidatureId = await LireIdAsync(await client.PostAsJsonAsync("/api/candidatures", new { offreEmploiId = offreId }));
+        using (var avant = JsonDocument.Parse(await (await client.PostAsync($"/api/candidatures/{candidatureId}/score", null)).Content.ReadAsStringAsync()))
+        {
+            Assert.True(avant.RootElement.GetProperty("valeur").GetInt32() < 100);
+        }
+
+        var reponse = await client.PutAsJsonAsync($"/api/offres-emploi/{offreId}", new
+        {
+            titre = "Développeur",
+            description = "Texte.",
+            entrepriseId,
+            competences = new[] { new { nom = "C#", importance = "Obligatoire", anneesMinimum = (int?)null } },
+        });
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+
+        using var candidature = JsonDocument.Parse(await client.GetStringAsync($"/api/candidatures/{candidatureId}"));
+        Assert.Equal(100, candidature.RootElement.GetProperty("score").GetProperty("valeur").GetInt32());
+    }
+
+    [Fact]
     public async Task Modifier_OffreInconnue_Retourne404()
     {
         var client = await fabrique.CreerClientAuthentifieAsync();

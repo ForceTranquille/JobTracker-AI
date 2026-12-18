@@ -1,3 +1,4 @@
+using JobTracker.Application.Features.Candidatures.CalculerScore;
 using JobTracker.Application.Abstractions.Ia;
 using JobTracker.Application.Common.Exceptions;
 using JobTracker.Application.Features.OffresEmploi.AnalyserOffreEmploi;
@@ -14,7 +15,13 @@ public class AnalyserOffreEmploiCommandHandlerTests
     private readonly FakeServiceIa _serviceIa = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
 
-    private AnalyserOffreEmploiCommandHandler CreerHandler() => new(_offres, _serviceIa, _unitOfWork);
+    private AnalyserOffreEmploiCommandHandler CreerHandler() =>
+        new(
+            _offres,
+            _serviceIa,
+            new ActualisateurScores(
+                new FakeCandidatureRepository(), _offres, new FakeProfilRepository(), new FakeTimeProvider(DateTimeOffset.UnixEpoch)),
+            _unitOfWork);
 
     [Fact]
     public async Task Handle_AjouteLesCompetencesExtraitesSansDoublon()

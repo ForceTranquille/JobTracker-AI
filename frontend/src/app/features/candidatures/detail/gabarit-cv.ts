@@ -32,7 +32,7 @@
  * n'utilise pas {coordonnees}) est gardé tel quel.
  * Les bibliothèques (docxtemplater, pizzip, docx) sont chargées seulement au moment de l'export.
  */
-import { BlocCv } from './export-cv';
+import { BlocCv, chargerBandeau } from './export-cv';
 
 /** Élément d'une section : un seul des trois indicateurs est vrai. */
 export interface ElementGabarit {
@@ -128,7 +128,12 @@ export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
         donnees.sections.push(section);
         return;
       default: {
-        if (bloc.type === 'paragraphe' && !donnees.titre && !section && blocs[index - 1]?.type === 'nom') {
+        if (
+          bloc.type === 'paragraphe' &&
+          !donnees.titre &&
+          !section &&
+          blocs[index - 1]?.type === 'nom'
+        ) {
           donnees.titre = bloc.texte;
           return;
         }
@@ -156,14 +161,26 @@ export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
  * contient une année (ou un repère à compléter comme « [année] »). Sans période, le texte avant « : » est
  * l'employeur ; sans rien de reconnaissable, tout le texte est l'employeur.
  */
-export function decouperEntete(texte: string): { entreprise: string; periode: string; poste: string } {
+export function decouperEntete(texte: string): {
+  entreprise: string;
+  periode: string;
+  poste: string;
+} {
   const m = /^(.*?)\s*\(([^()]*)\)\s*(?::\s*(.*))?$/.exec(texte);
   if (m && /\d|\[/.test(m[2])) {
-    return { entreprise: m[1].replace(/[\s,]+$/, ''), periode: m[2].trim(), poste: (m[3] ?? '').trim() };
+    return {
+      entreprise: m[1].replace(/[\s,]+$/, ''),
+      periode: m[2].trim(),
+      poste: (m[3] ?? '').trim(),
+    };
   }
   const deuxPoints = texte.indexOf(' : ');
   if (deuxPoints > 0) {
-    return { entreprise: texte.slice(0, deuxPoints).trim(), periode: '', poste: texte.slice(deuxPoints + 3).trim() };
+    return {
+      entreprise: texte.slice(0, deuxPoints).trim(),
+      periode: '',
+      poste: texte.slice(deuxPoints + 3).trim(),
+    };
   }
   return { entreprise: texte.trim(), periode: '', poste: '' };
 }
@@ -212,12 +229,18 @@ function expliquer(erreur: ErreurDocxtemplater): string {
 /** Traduit l'erreur levée par docxtemplater (souvent plusieurs erreurs regroupées) en ErreurGabarit. */
 export function traduireErreurGabarit(erreur: unknown): ErreurGabarit {
   const brute = erreur as ErreurDocxtemplater;
-  const toutes = brute?.properties?.errors?.length ? brute.properties.errors : brute?.properties ? [brute] : [];
+  const toutes = brute?.properties?.errors?.length
+    ? brute.properties.errors
+    : brute?.properties
+      ? [brute]
+      : [];
   // Seules les erreurs qui visent une balise sont expliquées ; les autres (type de fichier non reconnu…) donnent
   // le message générique.
   const liste = toutes.filter((e) => e.properties?.xtag || IDS_BALISE.has(e.properties?.id ?? ''));
   if (liste.length === 0) {
-    return new ErreurGabarit('Le gabarit Word n’a pas pu être lu. Vérifiez qu’il s’ouvre bien dans Word.');
+    return new ErreurGabarit(
+      'Le gabarit Word n’a pas pu être lu. Vérifiez qu’il s’ouvre bien dans Word.',
+    );
   }
   const details = [...new Set(liste.map(expliquer))].slice(0, 3).join(' ');
   return new ErreurGabarit(`Votre gabarit contient une erreur de balise : ${details}`);
@@ -225,12 +248,17 @@ export function traduireErreurGabarit(erreur: unknown): ErreurGabarit {
 
 /** Remplit le gabarit .docx avec le CV. Lève ErreurGabarit si le fichier ou ses balises sont invalides. */
 export async function remplirGabarit(modele: ArrayBuffer, blocs: readonly BlocCv[]): Promise<Blob> {
-  const [{ default: PizZip }, { default: Docxtemplater }] = await Promise.all([import('pizzip'), import('docxtemplater')]);
+  const [{ default: PizZip }, { default: Docxtemplater }] = await Promise.all([
+    import('pizzip'),
+    import('docxtemplater'),
+  ]);
   let zip: InstanceType<typeof PizZip>;
   try {
     zip = new PizZip(modele);
   } catch {
-    throw new ErreurGabarit('Le gabarit n’est pas un document Word lisible. Téléversez-le de nouveau dans Profil.');
+    throw new ErreurGabarit(
+      'Le gabarit n’est pas un document Word lisible. Téléversez-le de nouveau dans Profil.',
+    );
   }
   try {
     // paragraphLoop : une boucle seule sur sa ligne n'y laisse pas de paragraphe vide.
@@ -267,7 +295,10 @@ function bouclesEnLigne(paragraphe: string): string[] {
  * illisible ou si une balise est mal formée.
  */
 export async function verifierGabarit(modele: ArrayBuffer): Promise<VerificationGabarit> {
-  const [{ default: PizZip }, { default: Docxtemplater }] = await Promise.all([import('pizzip'), import('docxtemplater')]);
+  const [{ default: PizZip }, { default: Docxtemplater }] = await Promise.all([
+    import('pizzip'),
+    import('docxtemplater'),
+  ]);
   let zip: InstanceType<typeof PizZip>;
   try {
     zip = new PizZip(modele);
@@ -293,27 +324,139 @@ export async function verifierGabarit(modele: ArrayBuffer): Promise<Verification
 }
 
 /**
- * Gabarit d'exemple à télécharger : toutes les balises, déjà mises en forme (nom en grand, sections soulignées,
- * puces natives). L'utilisateur le modifie dans Word (coordonnées, couleurs, police) puis le téléverse.
+ * Gabarit d'exemple à télécharger, mise en page « Signature » : en-tête en deux zones (nom et titre à gauche,
+ * coordonnées empilées à droite derrière un filet vertical), bandeau empreinte digitale, titres de section en
+ * majuscules espacées, employeur en gras avec la période alignée à droite et le poste dessous. Une seule colonne
+ * de texte sous l'en-tête : lisible par les logiciels de tri (ATS). L'utilisateur le modifie dans Word (couleurs,
+ * police) puis le téléverse.
  */
 export async function genererGabaritExemple(): Promise<Blob> {
-  const { AlignmentType, BorderStyle, Document, LevelFormat, Packer, Paragraph, TextRun } = await import('docx');
-  const BLEU = '2E75B6';
-  const BLEU_FONCE = '1F4E79';
-  const GRIS = '7F7F7F';
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    Footer,
+    ImageRun,
+    LevelFormat,
+    Packer,
+    PageNumber,
+    Paragraph,
+    Table,
+    TableCell,
+    TableRow,
+    Tab,
+    TabStopType,
+    TextRun,
+    VerticalAlign,
+    WidthType,
+  } = await import('docx');
+  const POLICE = 'Calibri';
+  const NUIT = '0F2A4A';
+  const ACCENT = '1F6FB5';
+  const ENCRE = '22303F';
+  const GRIS = '667085';
+  const FILET = 'C9D6E5';
+  // Format Lettre en twips ; marges de 0,7 po en haut et en bas, 0,7 po sur les côtés.
+  const LARGEUR = 12240;
+  const COTE = 1008;
+  const UTILE = LARGEUR - 2 * COTE;
+  const AUCUNE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
 
-  /** Paragraphe d'une seule ligne ; taille en demi-points, espacement après en twips. */
-  const ligne = (texte: string, options: { gras?: boolean; taille?: number; couleur?: string; apres?: number } = {}) =>
-    new Paragraph({
-      spacing: { after: options.apres ?? 0 },
-      children: [new TextRun({ text: texte, bold: options.gras, size: options.taille, color: options.couleur })],
-    });
+  const texte = (t: string, o: Record<string, unknown> = {}) =>
+    new TextRun({ text: t, font: POLICE, ...o });
   /** Balise de boucle seule sur sa ligne : la ligne disparaît du CV final. */
-  const balise = (texte: string) => ligne(texte, { couleur: GRIS, taille: 16 });
+  const boucle = (t: string) =>
+    new Paragraph({
+      spacing: { before: 0, after: 0, line: 240 },
+      children: [texte(t, { size: 14, color: 'A0A8B2' })],
+    });
+
+  const gauche = Math.round(UTILE * 0.66);
+  const droite = UTILE - gauche;
+  const enTete = new Table({
+    width: { size: UTILE, type: WidthType.DXA },
+    columnWidths: [gauche, droite],
+    borders: {
+      top: AUCUNE,
+      bottom: AUCUNE,
+      left: AUCUNE,
+      right: AUCUNE,
+      insideHorizontal: AUCUNE,
+      insideVertical: AUCUNE,
+    },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: gauche, type: WidthType.DXA },
+            verticalAlign: VerticalAlign.CENTER,
+            margins: { top: 0, bottom: 0, left: 0, right: 280 },
+            borders: { top: AUCUNE, bottom: AUCUNE, left: AUCUNE, right: AUCUNE },
+            children: [
+              new Paragraph({
+                spacing: { after: 30, line: 240 },
+                children: [
+                  texte('{nom}', { bold: true, size: 60, color: NUIT, characterSpacing: -12 }),
+                ],
+              }),
+              new Paragraph({
+                spacing: { after: 0, line: 264 },
+                children: [texte('{titre}', { bold: true, size: 24, color: ACCENT })],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: droite, type: WidthType.DXA },
+            verticalAlign: VerticalAlign.CENTER,
+            margins: { top: 60, bottom: 60, left: 300, right: 0 },
+            borders: {
+              top: AUCUNE,
+              bottom: AUCUNE,
+              right: AUCUNE,
+              left: { style: BorderStyle.SINGLE, size: 12, color: NUIT },
+            },
+            children: [
+              new Paragraph({
+                spacing: { after: 0, line: 276 },
+                children: [texte('{coordonneesLignes}', { size: 18, color: GRIS })],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+
+  // Bandeau empreinte digitale sur toute la largeur utile ; absent si l'image ne se charge pas.
+  const image = await chargerBandeau();
+  const largeurPx = Math.round(UTILE / 15);
+  const bandeau = image
+    ? [
+        new Paragraph({
+          spacing: { before: 200, after: 120 },
+          children: [
+            new ImageRun({
+              type: 'png',
+              data: image,
+              transformation: { width: largeurPx, height: Math.round(largeurPx / 20) },
+              altText: { name: 'Bandeau', title: 'Bandeau', description: 'Bandeau décoratif' },
+            }),
+          ],
+        }),
+      ]
+    : [new Paragraph({ spacing: { after: 160 }, children: [] })];
 
   const document = new Document({
     creator: 'JobTracker-AI',
-    styles: { default: { document: { run: { font: 'Calibri', size: 21, color: '262626' } } } },
+    title: 'Gabarit de CV',
+    styles: {
+      default: {
+        document: {
+          run: { font: POLICE, size: 21, color: ENCRE },
+          paragraph: { spacing: { line: 276 } },
+        },
+      },
+    },
     numbering: {
       config: [
         {
@@ -322,9 +465,12 @@ export async function genererGabaritExemple(): Promise<Blob> {
             {
               level: 0,
               format: LevelFormat.BULLET,
-              text: '•',
+              text: '▪',
               alignment: AlignmentType.LEFT,
-              style: { run: { color: BLEU }, paragraph: { indent: { left: 360, hanging: 240 } } },
+              style: {
+                run: { color: ACCENT, font: POLICE, size: 18 },
+                paragraph: { indent: { left: 300, hanging: 220 } },
+              },
             },
           ],
         },
@@ -333,38 +479,86 @@ export async function genererGabaritExemple(): Promise<Blob> {
     sections: [
       {
         properties: {
-          page: { size: { width: 12240, height: 15840 }, margin: { top: 737, bottom: 737, left: 850, right: 850 } },
+          page: {
+            size: { width: LARGEUR, height: 15840 },
+            margin: { top: 864, bottom: 864, left: COTE, right: COTE, footer: 460 },
+          },
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                tabStops: [{ type: TabStopType.RIGHT, position: UTILE }],
+                children: [
+                  texte('{nom}', { size: 16, color: GRIS }),
+                  new TextRun({
+                    children: [new Tab(), PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES],
+                    size: 16,
+                    color: GRIS,
+                    font: POLICE,
+                  }),
+                ],
+              }),
+            ],
+          }),
         },
         children: [
-          ligne('{nom}', { gras: true, taille: 44 }),
-          ligne('{titre}', { gras: true, taille: 26, couleur: BLEU_FONCE }),
-          ligne('{coordonnees}', { couleur: GRIS, apres: 160 }),
-          balise('{#introduction}'),
-          ligne('{texte}', { apres: 80 }),
-          balise('{/introduction}'),
-          balise('{#sections}'),
+          enTete,
+          ...bandeau,
+          boucle('{#introduction}'),
           new Paragraph({
-            spacing: { before: 220, after: 80 },
-            border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: BLEU, space: 1 } },
-            keepNext: true,
-            children: [new TextRun({ text: '{titre}', bold: true, size: 22, color: BLEU_FONCE, allCaps: true })],
+            spacing: { after: 80 },
+            children: [texte('{texte}', { italics: true, color: GRIS })],
           }),
-          balise('{#elements}'),
-          balise('{#entete}'),
+          boucle('{/introduction}'),
+          boucle('{#sections}'),
           new Paragraph({
-            spacing: { before: 120, after: 30 },
             keepNext: true,
-            children: [new TextRun({ text: '{texte}', bold: true })],
+            spacing: { before: 260, after: 110, line: 240 },
+            border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: FILET, space: 4 } },
+            children: [
+              texte('{titre}', {
+                bold: true,
+                allCaps: true,
+                size: 22,
+                color: NUIT,
+                characterSpacing: 24,
+              }),
+            ],
           }),
-          balise('{/entete}'),
-          balise('{#puce}'),
-          new Paragraph({ numbering: { reference: 'puces', level: 0 }, spacing: { after: 30 }, children: [new TextRun('{texte}')] }),
-          balise('{/puce}'),
-          balise('{#paragraphe}'),
-          ligne('{texte}', { apres: 100 }),
-          balise('{/paragraphe}'),
-          balise('{/elements}'),
-          balise('{/sections}'),
+          boucle('{#elements}'),
+          boucle('{#entete}'),
+          new Paragraph({
+            keepNext: true,
+            keepLines: true,
+            tabStops: [{ type: TabStopType.RIGHT, position: UTILE }],
+            spacing: { before: 150, after: 0, line: 264 },
+            children: [
+              texte('{entreprise}', { bold: true, size: 22, color: NUIT }),
+              new TextRun({ children: [new Tab()] }),
+              texte('{periode}', { bold: true, size: 19, color: GRIS }),
+            ],
+          }),
+          boucle('{#poste}'),
+          new Paragraph({
+            keepNext: true,
+            spacing: { before: 10, after: 50, line: 264 },
+            children: [texte('{poste}', { bold: true, size: 20, color: ACCENT })],
+          }),
+          boucle('{/poste}'),
+          boucle('{/entete}'),
+          boucle('{#puce}'),
+          new Paragraph({
+            numbering: { reference: 'puces', level: 0 },
+            spacing: { after: 40, line: 276 },
+            children: [texte('{texte}')],
+          }),
+          boucle('{/puce}'),
+          boucle('{#paragraphe}'),
+          new Paragraph({ spacing: { after: 90, line: 288 }, children: [texte('{texte}')] }),
+          boucle('{/paragraphe}'),
+          boucle('{/elements}'),
+          boucle('{/sections}'),
         ],
       },
     ],
