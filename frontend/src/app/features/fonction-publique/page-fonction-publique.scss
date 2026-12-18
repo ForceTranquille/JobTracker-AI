@@ -14,6 +14,44 @@
   }
 }
 
+.entete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-3) var(--espace-4);
+
+  .recherche {
+    flex: 1 1 280px;
+    max-width: 420px;
+  }
+
+  .resume {
+    margin: 0 0 0 auto;
+    font-size: var(--texte-sm);
+    color: var(--couleur-texte-secondaire);
+  }
+}
+
+.filtre-case {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  font-size: var(--texte-sm);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--couleur-accent);
+  }
+}
+
 .offres {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

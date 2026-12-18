@@ -10,7 +10,7 @@ import { ServiceNotifications } from '../../core/notifications/service-notificat
 import { ServiceDiplomes } from '../../core/services/diplomes.service';
 import { ServiceFonctionPublique } from '../../core/services/fonction-publique.service';
 import { LIBELLES_NIVEAU_SCOLAIRE, LIBELLES_TYPE_PIECE, LIBELLES_VERDICT } from '../../shared/libelles';
-import { pluriel } from '../../shared/texte';
+import { correspond, pluriel } from '../../shared/texte';
 import { Badge } from '../../shared/ui/badge';
 import { Bouton } from '../../shared/ui/bouton';
 import { EntetePage } from '../../shared/ui/entete-page';
@@ -25,6 +25,12 @@ import { ImportAlerte } from './import-alerte';
 import { Onglet, dateCourte, echeance, ongletDe, tonVerdict } from './fonction-publique';
 
 type Etat = 'chargement' | 'pret' | 'erreur';
+
+/**
+ * Plateforme officielle des offres de la fonction publique du Québec (le même domaine que les liens des alertes).
+ * Ouverte dans un nouvel onglet : JobTracker ne lit pas ce site, il s'y rend avec l'utilisateur.
+ */
+export const ADRESSE_EMPLOIS_EN_LIGNE = 'https://emplois.carrieres.gouv.qc.ca/';
 
 /**
  * Offres de la fonction publique du Québec : chacune porte un badge d'admissibilité calculé d'après les diplômes,
@@ -60,11 +66,42 @@ export class PageFonctionPublique {
   protected readonly ongletActif = signal<Onglet>('aFaire');
   /** Offre dont une action est en cours. */
   protected readonly occupe = signal<string | null>(null);
+  /** Texte de la recherche : titre, organisme, corps d'emploi, lieu ou numéro d'offre. */
+  protected readonly recherche = signal('');
+  /** N'afficher que les offres où l'utilisateur est admissible. */
+  protected readonly admissiblesSeulement = signal(false);
+  protected readonly adresseEmploisEnLigne = ADRESSE_EMPLOIS_EN_LIGNE;
+
+  /** Un filtre est actif : les compteurs des onglets et les états vides en tiennent compte. */
+  protected readonly filtreActif = computed(() => this.recherche().trim() !== '' || this.admissiblesSeulement());
+
+  /** Offres qui passent la recherche et le filtre d'admissibilité, dans l'ordre de priorité de l'API. */
+  private readonly filtrees = computed(() => (this.donnees()?.offres ?? []).filter((o) => this.passeLesFiltres(o)));
 
   private readonly parOnglet = computed(() => {
     const groupes: Record<Onglet, OffreFonctionPublique[]> = { aFaire: [], envoyees: [], archives: [] };
-    for (const o of this.donnees()?.offres ?? []) groupes[ongletDe(o)].push(o);
+    for (const o of this.filtrees()) groupes[ongletDe(o)].push(o);
     return groupes;
+  });
+
+  /**
+   * Rang de priorité de chaque offre à faire, calculé sur la liste complète : une recherche ne renumérote pas
+   * (la 2e priorité reste « 2 » même si elle est la seule affichée).
+   */
+  protected readonly rangs = computed(() => {
+    const rangs = new Map<string, number>();
+    (this.donnees()?.offres ?? []).filter((o) => ongletDe(o) === 'aFaire').forEach((o, i) => rangs.set(o.id, i + 1));
+    return rangs;
+  });
+
+  /** Nombre d'offres qui correspondent, tous onglets confondus (pour l'état vide d'un onglet filtré). */
+  protected readonly nombreFiltrees = computed(() => this.filtrees().length);
+
+  /** « 2 offres sur 9 » pendant une recherche ; vide sinon. */
+  protected readonly resumeFiltre = computed(() => {
+    if (!this.filtreActif()) return '';
+    const total = this.donnees()?.offres.length ?? 0;
+    return `${pluriel(this.filtrees().length, 'offre')} sur ${total}`;
   });
 
   protected readonly offres = computed(() => this.parOnglet()[this.ongletActif()]);
@@ -113,6 +150,28 @@ export class PageFonctionPublique {
       .subscribe((dossier) => this.diplomes.set(dossier?.diplomes ?? []));
   }
 
+  protected saisirRecherche(evenement: Event): void {
+    this.recherche.set((evenement.target as HTMLInputElement).value);
+  }
+
+  protected definirAdmissibles(evenement: Event): void {
+    this.admissiblesSeulement.set((evenement.target as HTMLInputElement).checked);
+  }
+
+  /** Vrai si l'offre répond à la recherche et au filtre d'admissibilité en cours. */
+  private passeLesFiltres(o: OffreFonctionPublique): boolean {
+    return (
+      (!this.admissiblesSeulement() || o.verdict === 'Admissible') &&
+      correspond(this.recherche(), o.titre, o.organisme, o.corps.libelle, o.lieu, o.numeroOffre)
+    );
+  }
+
+  /** Retire la recherche et le filtre d'admissibilité. */
+  protected effacerFiltres(): void {
+    this.recherche.set('');
+    this.admissiblesSeulement.set(false);
+  }
+
   protected changerOnglet(id: string): void {
     this.ongletActif.set(id as Onglet);
   }
@@ -139,6 +198,8 @@ export class PageFonctionPublique {
       .closed.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((offre) => {
         if (!offre) return;
+        // Une offre ajoutée ou modifiée ne doit pas disparaître derrière une recherche en cours.
+        if (!this.passeLesFiltres(offre)) this.effacerFiltres();
         this.remplacer(offre);
         this.notifications.succes(donnees.offre ? 'Offre enregistrée.' : `Offre ajoutée : ${this.libellesVerdict[offre.verdict].toLowerCase()}.`);
       });
@@ -190,6 +251,7 @@ export class PageFonctionPublique {
   /** Offres arrivées par une alerte : elles rejoignent la liste, triées par priorité. */
   protected alerteImportee(offres: OffreFonctionPublique[]): void {
     for (const offre of offres) this.remplacer(offre);
+    this.effacerFiltres();
     this.ongletActif.set('aFaire');
   }
 

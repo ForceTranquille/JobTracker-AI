@@ -5,7 +5,11 @@
   <p meta class="profil">
     {{ profil() }} · <a routerLink="/diplomes">Gérer mes diplômes</a>
   </p>
-  <button actions appBouton variante="primaire" icone="ajouter" type="button" (click)="ajouter()">Ajouter une offre</button>
+  <div actions class="entete-actions">
+    <a appBouton variante="secondaire" iconeFin="lienExterne" [href]="adresseEmploisEnLigne" target="_blank"
+      rel="noopener noreferrer">Chercher sur Emplois en ligne<span class="visuellement-masque"> (nouvel onglet)</span></a>
+    <button appBouton variante="primaire" icone="ajouter" type="button" (click)="ajouter()">Ajouter une offre</button>
+  </div>
 </app-entete-page>
 
 @switch (etat()) {
@@ -21,15 +25,41 @@
   @default {
     <app-import-alerte [offres]="donnees()?.offres ?? []" (importees)="alerteImportee($event)" />
 
+    @if ((donnees()?.offres?.length ?? 0) > 0 || filtreActif()) {
+      <div class="barre" role="search" aria-label="Rechercher dans vos offres">
+        <div class="saisie-recherche recherche">
+          <app-icone nom="recherche" />
+          <label class="visuellement-masque" for="fp-recherche">Rechercher par poste, organisme, corps d’emploi ou lieu</label>
+          <input id="fp-recherche" class="saisie" type="search" placeholder="Poste, organisme, corps d’emploi ou lieu"
+            autocomplete="off" [value]="recherche()" (input)="saisirRecherche($event)" />
+        </div>
+        <label class="filtre-case">
+          <input type="checkbox" [checked]="admissiblesSeulement()" (change)="definirAdmissibles($event)" />
+          <span>Admissible seulement</span>
+        </label>
+        <p class="resume" aria-live="polite">{{ resumeFiltre() }}</p>
+      </div>
+    }
+
     <app-onglets libelle="Offres de la fonction publique" [onglets]="onglets()" [actif]="ongletActif()"
       (actifChange)="changerOnglet($event)" />
 
     <div [id]="'panneau-' + ongletActif()" role="tabpanel" [attr.aria-labelledby]="'onglet-' + ongletActif()">
-      @if (offres().length === 0) {
+      @if (offres().length === 0 && filtreActif()) {
+        <app-etat-vide icone="recherche"
+          [titre]="nombreFiltrees() > 0 ? 'Rien dans cet onglet' : 'Aucune offre ne correspond'"
+          [message]="nombreFiltrees() > 0
+            ? 'Les offres qui correspondent sont dans un autre onglet : voyez les compteurs ci-dessus.'
+            : 'Essayez d’autres mots, ou retirez le filtre « Admissible seulement ».'">
+          <button appBouton icone="fermer" type="button" (click)="effacerFiltres()">Effacer les filtres</button>
+        </app-etat-vide>
+      } @else if (offres().length === 0) {
         @switch (ongletActif()) {
           @case ('aFaire') {
             <app-etat-vide icone="offres" titre="Aucune offre à faire"
-              message="Ajoutez une offre trouvée sur Emplois en ligne : JobTracker vous dit si vous êtes admissible.">
+              message="Cherchez sur Emplois en ligne, puis ajoutez l’offre ici ou importez votre alerte courriel : JobTracker vous dit si vous êtes admissible.">
+              <a appBouton iconeFin="lienExterne" [href]="adresseEmploisEnLigne" target="_blank"
+                rel="noopener noreferrer">Chercher sur Emplois en ligne<span class="visuellement-masque"> (nouvel onglet)</span></a>
               <button appBouton variante="primaire" icone="ajouter" type="button" (click)="ajouter()">Ajouter une offre</button>
             </app-etat-vide>
           }
@@ -44,13 +74,13 @@
         }
       } @else {
         <ul class="offres" aria-label="Offres">
-          @for (offre of offres(); track offre.id; let i = $index) {
+          @for (offre of offres(); track offre.id) {
             @let ech = echeance(offre);
             <li class="offre" [class]="'offre offre--' + offre.verdict.toLowerCase()">
               <article [attr.aria-labelledby]="'offre-titre-' + offre.id">
                 <header class="offre__entete">
                   @if (ongletActif() === 'aFaire') {
-                    <span class="offre__rang chiffres"><span class="visuellement-masque">Priorité </span>{{ i + 1 }}</span>
+                    <span class="offre__rang chiffres"><span class="visuellement-masque">Priorité </span>{{ rangs().get(offre.id) }}</span>
                   }
                   <div class="offre__titres">
                     <h2 class="offre__titre" [id]="'offre-titre-' + offre.id">{{ offre.titre }}</h2>

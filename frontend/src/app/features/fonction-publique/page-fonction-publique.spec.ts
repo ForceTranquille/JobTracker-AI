@@ -119,6 +119,68 @@ describe('PageFonctionPublique', () => {
     expect([...racine.querySelectorAll('.offre__titre')].map((t) => t.textContent?.trim())).toEqual(['Analyste fonctionnel']);
   });
 
+  it('filtre par mot (sans tenir compte des accents) et par admissibilité, compteurs compris', async () => {
+    const compteurAFaire = () => racine.querySelector('#onglet-aFaire')?.textContent?.replace(/\D/g, '');
+    const champ = racine.querySelector<HTMLInputElement>('#fp-recherche')!;
+    champ.value = 'analyste';
+    champ.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect([...racine.querySelectorAll('.offre__titre')].map((t) => t.textContent?.trim())).toEqual(['Analyste fonctionnel']);
+    expect(racine.textContent).toContain('1 offre sur 4');
+    expect(compteurAFaire()).toBe('1');
+    // Le rang reste celui de la liste complète : l'analyste est la 2e priorité.
+    expect(racine.querySelector('.offre__rang')?.textContent).toContain('2');
+
+    champ.value = 'revenu quebec';
+    champ.dispatchEvent(new Event('input'));
+    const caseAdmissible = racine.querySelector<HTMLInputElement>('.filtre-case input')!;
+    caseAdmissible.checked = true;
+    caseAdmissible.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect([...racine.querySelectorAll('.offre__titre')].map((t) => t.textContent?.trim())).toEqual(['Technicien en informatique']);
+  });
+
+  it('propose d’effacer la recherche quand rien ne correspond', async () => {
+    const champ = racine.querySelector<HTMLInputElement>('#fp-recherche')!;
+    champ.value = 'pilote';
+    champ.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(racine.textContent).toContain('Aucune offre ne correspond');
+
+    [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Effacer les filtres'))!.click();
+    await fixture.whenStable();
+    expect(racine.querySelectorAll('.offre__titre')).toHaveLength(2);
+  });
+
+  it('signale que les offres trouvées sont dans un autre onglet', async () => {
+    const champ = racine.querySelector<HTMLInputElement>('#fp-recherche')!;
+    champ.value = 'envoyee';
+    champ.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(racine.textContent).toContain('Rien dans cet onglet');
+  });
+
+  it('retire les filtres quand une alerte est importée, pour montrer les nouvelles offres', async () => {
+    const champ = racine.querySelector<HTMLInputElement>('#fp-recherche')!;
+    champ.value = 'analyste';
+    champ.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    (fixture.componentInstance as unknown as { alerteImportee(o: OffreFonctionPublique[]): void }).alerteImportee([
+      { ...OFFRE, id: 'o9', titre: 'Technicien en réseau', priorite: 90 },
+    ]);
+    await fixture.whenStable();
+
+    expect(racine.querySelector<HTMLInputElement>('#fp-recherche')!.value).toBe('');
+    expect(racine.textContent).toContain('Technicien en réseau');
+  });
+
+  it('ouvre Emplois en ligne dans un nouvel onglet', () => {
+    const lien = racine.querySelector<HTMLAnchorElement>('a[href="https://emplois.carrieres.gouv.qc.ca/"]')!;
+    expect(lien.target).toBe('_blank');
+    expect(lien.rel).toContain('noopener');
+  });
+
   it('ne présente aucune violation d’accessibilité', async () => {
     const resultat = await axe.run(racine, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
