@@ -8,6 +8,7 @@
  *   {nom}
  *   {titre}
  *   {coordonnees}          ville · courriel · téléphone · liens, tirés du profil (vide s'ils n'y sont pas)
+ *   {coordonneesLignes}    les mêmes, une par ligne
  *   {#introduction}        lignes placées avant la première section
  *   {texte}
  *   {/introduction}
@@ -16,6 +17,7 @@
  *   {#elements}
  *   {#entete}
  *   {texte}                ligne d'en-tête de poste (« Employeur, ville (dates) : poste »)
+ *                          ou, séparément : {entreprise}, {periode} (dates) et {poste}
  *   {/entete}
  *   {#puce}
  *   {texte}                élément de liste
@@ -35,6 +37,13 @@ import { BlocCv } from './export-cv';
 /** Élément d'une section : un seul des trois indicateurs est vrai. */
 export interface ElementGabarit {
   texte: string;
+  /**
+   * En-tête de poste découpé : « TELUS Santé, Montréal (2021 – 2024) : Développeur » donne l'employeur, la période
+   * et le poste, pour placer les dates à droite dans un gabarit. Vides pour une puce ou un paragraphe.
+   */
+  entreprise: string;
+  periode: string;
+  poste: string;
   entete: boolean;
   puce: boolean;
   paragraphe: boolean;
@@ -55,6 +64,8 @@ export interface DonneesGabarit {
   titre: string;
   /** Ligne de coordonnées du profil (balise {coordonnees}) ; vide si le profil n'en a pas. */
   coordonnees: string;
+  /** Les mêmes coordonnées, une par ligne (balise {coordonneesLignes}), pour un bloc empilé. */
+  coordonneesLignes: string;
   introduction: { texte: string }[];
   sections: SectionGabarit[];
 }
@@ -90,7 +101,14 @@ export interface VerificationGabarit {
  * puces est un en-tête de poste, comme dans la mise en page par défaut.
  */
 export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
-  const donnees: DonneesGabarit = { nom: '', titre: '', coordonnees: '', introduction: [], sections: [] };
+  const donnees: DonneesGabarit = {
+    nom: '',
+    titre: '',
+    coordonnees: '',
+    coordonneesLignes: '',
+    introduction: [],
+    sections: [],
+  };
   let section: SectionGabarit | null = null;
 
   blocs.forEach((bloc, index) => {
@@ -99,7 +117,11 @@ export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
         donnees.nom ||= bloc.texte;
         return;
       case 'coordonnees':
-        donnees.coordonnees ||= bloc.texte;
+        if (!donnees.coordonnees) {
+          donnees.coordonnees = bloc.texte;
+          // Le saut de ligne devient un vrai retour à la ligne Word (option linebreaks de docxtemplater).
+          donnees.coordonneesLignes = bloc.texte.split(/\s+·\s+/).join('\n');
+        }
         return;
       case 'section':
         section = { titre: bloc.texte, elements: [] };
@@ -118,6 +140,7 @@ export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
         // TypeScript ne voit pas l'affectation faite dans un appel précédent du rappel : il croit section toujours null.
         (section as SectionGabarit).elements.push({
           texte: bloc.texte,
+          ...(entete ? decouperEntete(bloc.texte) : { entreprise: '', periode: '', poste: '' }),
           entete,
           puce: bloc.type === 'puce',
           paragraphe: bloc.type === 'paragraphe' && !entete,
@@ -126,6 +149,23 @@ export function donneesGabarit(blocs: readonly BlocCv[]): DonneesGabarit {
     }
   });
   return donnees;
+}
+
+/**
+ * Découpe un en-tête de poste « Employeur, ville (période) : poste ». La période est la dernière parenthèse qui
+ * contient une année (ou un repère à compléter comme « [année] »). Sans période, le texte avant « : » est
+ * l'employeur ; sans rien de reconnaissable, tout le texte est l'employeur.
+ */
+export function decouperEntete(texte: string): { entreprise: string; periode: string; poste: string } {
+  const m = /^(.*?)\s*\(([^()]*)\)\s*(?::\s*(.*))?$/.exec(texte);
+  if (m && /\d|\[/.test(m[2])) {
+    return { entreprise: m[1].replace(/[\s,]+$/, ''), periode: m[2].trim(), poste: (m[3] ?? '').trim() };
+  }
+  const deuxPoints = texte.indexOf(' : ');
+  if (deuxPoints > 0) {
+    return { entreprise: texte.slice(0, deuxPoints).trim(), periode: '', poste: texte.slice(deuxPoints + 3).trim() };
+  }
+  return { entreprise: texte.trim(), periode: '', poste: '' };
 }
 
 /** Forme minimale des erreurs de docxtemplater, qui n'exporte pas de type pour elles. */

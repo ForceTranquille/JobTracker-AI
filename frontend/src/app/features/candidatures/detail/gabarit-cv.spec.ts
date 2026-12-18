@@ -3,6 +3,7 @@ import PizZip from 'pizzip';
 
 import { analyserCv } from './export-cv';
 import {
+  decouperEntete,
   donneesGabarit,
   ErreurGabarit,
   genererGabaritExemple,
@@ -73,7 +74,15 @@ describe('gabarit Word du CV', () => {
     expect(donnees.introduction).toEqual([{ texte: 'Sainte-Julienne (Québec)' }]);
     expect(donnees.sections.map((s) => s.titre)).toEqual(['Profil', 'Expérience professionnelle', 'Compétences clés']);
     expect(donnees.sections[0].elements).toEqual([
-      { texte: "Développeur full stack cumulant 5 ans d'expérience.", entete: false, puce: false, paragraphe: true },
+      {
+        texte: "Développeur full stack cumulant 5 ans d'expérience.",
+        entreprise: '',
+        periode: '',
+        poste: '',
+        entete: false,
+        puce: false,
+        paragraphe: true,
+      },
     ]);
     expect(donnees.sections[1].elements.map((e) => [e.texte, e.entete, e.puce])).toEqual([
       ['TELUS Santé, Montréal (2021 – 2024) : analyste-programmeur', true, false],
@@ -95,8 +104,40 @@ describe('gabarit Word du CV', () => {
     expect(sansTitre.coordonnees).toBe('Laval');
   });
 
+  it('découpe l’en-tête de poste en employeur, période et poste', () => {
+    expect(decouperEntete('TELUS Santé (anciennement Morneau Shepell), Montréal (2021 – 2024) : Développeur')).toEqual({
+      entreprise: 'TELUS Santé (anciennement Morneau Shepell), Montréal',
+      periode: '2021 – 2024',
+      poste: 'Développeur',
+    });
+    expect(decouperEntete('Observatoire Hydro-Québec (2026, projet de cours)')).toEqual({
+      entreprise: 'Observatoire Hydro-Québec',
+      periode: '2026, projet de cours',
+      poste: '',
+    });
+    expect(decouperEntete('Acme (anciennement Beta) : Analyste')).toEqual({
+      entreprise: 'Acme (anciennement Beta)',
+      periode: '',
+      poste: 'Analyste',
+    });
+    expect(decouperEntete('Projet libre')).toEqual({ entreprise: 'Projet libre', periode: '', poste: '' });
+  });
+
+  it('empile les coordonnées une par ligne pour {coordonneesLignes}', () => {
+    const donnees = donneesGabarit(analyserCv('# Rabi\nTitre\n> Laval, QC · a@b.ca · github.com/rabi\n## Profil'));
+    expect(donneesGabarit(analyserCv('# R')).coordonneesLignes).toBe('');
+    expect(donnees.coordonneesLignes).toBe('Laval, QC\na@b.ca\ngithub.com/rabi');
+  });
+
   it('tolère un CV sans titre ni section', () => {
-    expect(donneesGabarit(analyserCv('# Rabi'))).toEqual({ nom: 'Rabi', titre: '', coordonnees: '', introduction: [], sections: [] });
+    expect(donneesGabarit(analyserCv('# Rabi'))).toEqual({
+      nom: 'Rabi',
+      titre: '',
+      coordonnees: '',
+      coordonneesLignes: '',
+      introduction: [],
+      sections: [],
+    });
   });
 
   it('remplit le gabarit d’exemple sans laisser de balise', async () => {
