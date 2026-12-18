@@ -266,17 +266,43 @@ public sealed class GenererCvAdapteCommandHandler(
                 return;
             }
 
-            if (ligne.StartsWith(PrefixeCoordonnees.TrimEnd(), StringComparison.Ordinal) || _coordonneeDansTexte.IsMatch(ligne))
+            if (ligne.StartsWith(PrefixeCoordonnees.TrimEnd(), StringComparison.Ordinal))
             {
                 lignes.RemoveAt(i);
                 i--;
+                continue;
+            }
+
+            if (!_coordonneeDansTexte.IsMatch(ligne))
+            {
+                continue;
+            }
+
+            // On retire les coordonnées, pas la ligne : « Développeur .NET | github.com/rabi » garde son titre.
+            var reste = _coordonneeDansTexte.Replace(ligne, " ");
+            reste = _etiquetteCoordonnee.Replace(reste, " ");
+            reste = Regex.Replace(reste, @"\s*[|·•,;–/]+\s*(?=[|·•,;–/]|$)|^\s*[|·•,;–/-]+\s*", " ").Trim();
+            reste = Regex.Replace(reste, @"\s{2,}", " ").Trim(' ', '|', '·', '•', ',', ';', '–', '-', '/');
+            if (reste.Count(char.IsLetter) < 3)
+            {
+                lignes.RemoveAt(i);
+                i--;
+            }
+            else
+            {
+                lignes[i] = reste;
             }
         }
     }
 
     /// <summary>Courriel, numéro de téléphone nord-américain, ou lien LinkedIn ou GitHub.</summary>
     private static readonly Regex _coordonneeDansTexte = new(
-        @"[^\s@]+@[^\s@]+\.[^\s@]+|\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b|linkedin\.com/|github\.com/",
+        @"[^\s@]+@[^\s@]+\.[^\s@]+|\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b|(?:https?://)?(?:www\.)?(?:linkedin|github)\.com/\S*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary>Étiquettes qui accompagnent souvent une coordonnée (« Courriel : », « Tél. : »).</summary>
+    private static readonly Regex _etiquetteCoordonnee = new(
+        @"\b(courriel|e-?mail|t[ée]l[ée]phone|t[ée]l\.?|cell(ulaire)?|linkedin|github|portfolio)\s*:?",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Marqueur de la ligne de coordonnées dans le CV adapté (reconnu par le frontend).</summary>

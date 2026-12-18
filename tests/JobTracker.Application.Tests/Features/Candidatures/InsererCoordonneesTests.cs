@@ -66,4 +66,14 @@ public class InsererCoordonneesTests
             "# Rabi Marhoum\nDéveloppeur .NET\n> Sainte-Julienne, QC · rabi@exemple.com\n\n## Profil\nJoignable au 514 555-0199.",
             resultat);
     }
+
+    [Fact]
+    public void InsererCoordonnees_TitreQuiCiteUnLien_GardeSonTitre()
+    {
+        const string cv = "# Rabi Marhoum\nDéveloppeur .NET | github.com/rabi\nCourriel : rabi@vieux.com\n## Profil";
+
+        var resultat = GenererCvAdapteCommandHandler.InsererCoordonnees(cv, _coordonnees);
+
+        Assert.Equal("# Rabi Marhoum\nDéveloppeur .NET\n> Sainte-Julienne, QC · rabi@exemple.com\n## Profil", resultat);
+    }
 }

@@ -39,7 +39,9 @@ export function analyserCv(texte: string): BlocCv[] {
     if (!ligne) {
       continue;
     }
-    if (/^>\s*/.test(ligne)) {
+    // La ligne « > » n'est une ligne de coordonnées que dans l'en-tête ; plus bas, c'est un paragraphe ordinaire.
+    const dansEntete = !blocs.some((b) => b.type === 'section');
+    if (dansEntete && /^>\s*/.test(ligne)) {
       const coordonnees = nettoyer(ligne.replace(/^>\s*/, ''));
       if (coordonnees) blocs.push({ type: 'coordonnees', texte: coordonnees });
     } else if (/^#\s+/.test(ligne)) {
@@ -133,7 +135,7 @@ export function htmlCv(blocs: readonly BlocCv[], titre: string, urlBandeau: stri
 body { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.35; color: #${ENCRE}; margin: 0; }
 h1 { font-size: 22pt; margin: 0; color: #${ENCRE}; }
 .titre { font-size: 13pt; font-weight: 700; color: #${BLEU_FONCE}; margin: 0 0 6pt; }
-.coordonnees { font-size: 9.5pt; color: #595959; margin: -3pt 0 6pt; }
+.coordonnees { font-size: 9.5pt; color: #${GRIS}; margin: -3pt 0 6pt; }
 .poste { font-weight: 700; margin: 8pt 0 2pt; }
 .bandeau { display: block; width: 100%; height: 0.36in; object-fit: cover; margin: 0 0 8pt; }
 h2 { font-size: 11pt; text-transform: uppercase; color: #${BLEU_FONCE};

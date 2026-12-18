@@ -66,4 +66,9 @@ describe('export du CV', () => {
     const html = htmlCv(analyserCv('# A\nTitre\n## Profil'), 'CV', 'bandeau.png');
     expect(html).toContain('<p class="titre">Titre</p><img class="bandeau"');
   });
+
+  it('garde une ligne « > » placée dans une section comme un paragraphe', () => {
+    const blocs = analyserCv('# A\nTitre\n## Expérience\n> Migration de 40 services');
+    expect(blocs[3]).toEqual({ type: 'paragraphe', texte: '> Migration de 40 services' });
+  });
 });

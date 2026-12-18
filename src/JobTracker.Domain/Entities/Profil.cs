@@ -104,6 +104,12 @@ public sealed class Profil : BaseEntity
         string? linkedIn,
         string? siteWeb)
     {
+        // Une coordonnée tient sur une ligne du CV : un retour à la ligne y créerait de fausses sections.
+        if (new[] { courriel, telephone, localite, linkedIn, siteWeb }.Any(v => v is not null && v.Any(char.IsControl)))
+        {
+            throw new DomainException("Une coordonnée doit tenir sur une seule ligne.");
+        }
+
         var courrielNettoye = Guard.Optionnel(courriel, nameof(Courriel), LongueurMaxCoordonnee);
         if (courrielNettoye is not null && !EstCourrielValide(courrielNettoye))
         {

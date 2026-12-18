@@ -354,12 +354,41 @@ public static partial class LecteurAlerteCourriel
         return lignes;
     }
 
+    /// <summary>
+    /// Adresse d'origine d'un lien « Liens fiables » d'Outlook (<c>*.safelinks.protection.outlook.com/?url=…</c>),
+    /// ou <c>null</c> s'il ne s'agit pas d'un tel lien.
+    /// </summary>
+    private static string? LienOriginalOutlook(Uri uri)
+    {
+        if (!uri.Host.EndsWith(".safelinks.protection.outlook.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        foreach (var parametre in uri.Query.TrimStart('?').Split('&'))
+        {
+            if (parametre.StartsWith("url=", StringComparison.OrdinalIgnoreCase))
+            {
+                return Uri.UnescapeDataString(parametre[4..].Replace('+', ' ')).Trim();
+            }
+        }
+
+        return null;
+    }
+
     private static string? NettoyerUrl(string url)
     {
         var propre = url.TrimEnd('.', ',', ';', ')', '>', '"', '\'');
         if (!Uri.TryCreate(propre, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
         {
             return null;
+        }
+
+        // Outlook.com réécrit les liens des courriels reçus (« Liens fiables ») : l'adresse d'origine est dans le
+        // paramètre « url ». Elle passe ensuite les mêmes contrôles que n'importe quel lien.
+        if (LienOriginalOutlook(uri) is { } original)
+        {
+            return original == propre ? null : NettoyerUrl(original);
         }
 
         var hote = uri.Host.ToLowerInvariant();

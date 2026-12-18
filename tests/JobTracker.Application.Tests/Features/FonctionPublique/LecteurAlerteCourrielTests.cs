@@ -40,6 +40,20 @@ public class LecteurAlerteCourrielTests
     }
 
     [Fact]
+    public void Lit_les_liens_reecrits_par_Outlook_sans_accepter_un_lien_etranger_deguise()
+    {
+        const string html = """
+            <a href="https://na01.safelinks.protection.outlook.com/?url=https%3A%2F%2Femplois.carrieres.gouv.qc.ca%2Fplateforme-emploi%2Foffre%2F123456&amp;data=05%7C02&amp;reserved=0">Technicienne ou technicien en informatique</a><br>Revenu Québec<br>
+            <a href="https://na01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexemple-hameconnage.com%2Foffre%2F999&amp;data=05">Offre urgente</a>
+            """;
+
+        var offre = Assert.Single(LecteurAlerteCourriel.Lire(Octets(html)));
+
+        Assert.Equal("https://emplois.carrieres.gouv.qc.ca/plateforme-emploi/offre/123456", offre.Url);
+        Assert.Equal("Revenu Québec", offre.Organisme);
+    }
+
+    [Fact]
     public void Lit_un_courriel_eml_en_quoted_printable()
     {
         var eml = """
